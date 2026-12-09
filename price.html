@@ -176,7 +176,7 @@
   /* ===== 列印（強制單頁 A4）===== */
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   @media print {
-    @page { size: A4; margin: 0; }
+    @page { size: A4 portrait; margin: 0 !important; }
     html, body {
       width: 210mm !important;
       height: 297mm !important;
@@ -185,32 +185,40 @@
       background: #fff !important;
       overflow: hidden !important;
     }
+    /* 只印出 A4 紙，其餘全部隱藏，避免被算成第二頁 */
+    body * { visibility: hidden !important; }
+    .a4-paper, .a4-paper * { visibility: visible !important; }
     .paper-wrap {
       padding: 0 !important;
       margin: 0 !important;
       overflow: hidden !important;
       display: block !important;
-      width: 210mm !important;
-      height: 297mm !important;
+      width: 0 !important;
+      height: 0 !important;
     }
     .a4-paper {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
       margin: 0 !important;
       margin-bottom: 0 !important;
       box-shadow: none !important;
       width: 210mm !important;
       height: 297mm !important;
+      max-height: 297mm !important;
       transform: none !important;
       overflow: hidden !important;
-      position: relative !important;
-      left: 0 !important;
-      top: 0 !important;
+      background: #fff !important;
     }
-    .drag-handle, .resize-grip, .no-print, .add-row-btn, .grid-toggle, #controls { display: none !important; }
+    .drag-handle, .resize-grip, .no-print, .add-row-btn, .grid-toggle, #controls {
+      display: none !important;
+      visibility: hidden !important;
+    }
     .a4-paper::before { display: none !important; }
     .card { box-shadow: none !important; outline: none !important; }
     .card:hover { outline: none !important; }
     input { border: none !important; padding: 2px !important; background: transparent !important; }
-    .table-body { overflow: visible !important; padding-bottom: 0 !important; }
+    .table-body { overflow: hidden !important; padding-bottom: 0 !important; }
   }
 
   /* ===== 螢幕預覽 ===== */
@@ -610,7 +618,7 @@
 <!-- 控制按鈕 -->
 <div id="controls" class="no-print">
   <button class="grid-toggle" id="gridToggle" onclick="toggleGrid()">⊞ 顯示網格</button>
-  <button class="print-btn" onclick="window.print()">🖨️ 列印 / 另存 PDF</button>
+  <button class="print-btn" onclick="printPriceList()">🖨️ 列印 / 另存 PDF</button>
   <button class="reset-btn" onclick="resetLayout()">↺ 重設版面</button>
 </div>
 
@@ -1040,17 +1048,34 @@ document.addEventListener('DOMContentLoaded', function() {
     setTimeout(updatePaperScale, 200);
   });
   // 列印前強制取消縮放與多餘 margin，避免變成兩頁
-  window.addEventListener('beforeprint', function() {
+  function preparePrintLayout() {
     const paper = document.getElementById('paper');
     if (!paper) return;
     paper.style.transform = 'none';
     paper.style.marginBottom = '0';
+    paper.style.margin = '0';
     paper.style.setProperty('--paper-scale', '1');
-  });
+  }
+  window.addEventListener('beforeprint', preparePrintLayout);
   window.addEventListener('afterprint', function() {
     updatePaperScale();
   });
 });
+
+// 列印（先還原尺寸再呼叫系統列印）
+function printPriceList() {
+  const paper = document.getElementById('paper');
+  if (paper) {
+    paper.style.transform = 'none';
+    paper.style.marginBottom = '0';
+    paper.style.margin = '0';
+    paper.style.setProperty('--paper-scale', '1');
+  }
+  // 等一幀讓樣式生效
+  setTimeout(function() {
+    window.print();
+  }, 50);
+}
 </script>
 </body>
 </html>
