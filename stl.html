@@ -948,6 +948,9 @@
       <button type="button" class="btn export-option" id="exportStlBtn" style="width:100%;min-height:44px;margin-top:8px;">
         ⬇️ 下載 STL 檔案
       </button>
+      <button type="button" class="btn export-option" id="exportJsRecipeBtn" style="width:100%;min-height:44px;margin-top:8px;">
+        📋 複製 JS（參數化・短碼）
+      </button>
       <button type="button" class="btn export-option" id="exportJsB64Btn" style="width:100%;min-height:44px;margin-top:8px;">
         📋 複製 JS（base64・精簡）
       </button>
@@ -955,8 +958,8 @@
         📋 複製 JS（易讀・三角形座標）
       </button>
       <div class="dim-hint" style="margin-top:10px;">
-        兩種 JS 都是 function generateSTL()，可貼到「腳本」執行。<br>
-        base64 最短；易讀版與範例相同結構，座標可直接查看。
+        參數化短碼：同軸圓柱挖孔會匯出易讀參數（可改數字）。<br>
+        base64：任意網格備份；易讀版：三角形座標列表。
       </div>
     </div>
     <div class="dim-foot">
@@ -1376,6 +1379,7 @@ window.addEventListener('load', function() {
   document.getElementById('exportClose').addEventListener('click', closeExportModal);
   document.getElementById('exportCancel').addEventListener('click', closeExportModal);
   document.getElementById('exportStlBtn').addEventListener('click', exportSTL);
+  document.getElementById('exportJsRecipeBtn').addEventListener('click', function() { exportAsJS('recipe'); });
   document.getElementById('exportJsB64Btn').addEventListener('click', function() { exportAsJS('base64'); });
   document.getElementById('exportJsReadableBtn').addEventListener('click', function() { exportAsJS('readable'); });
   document.getElementById('exportModal').addEventListener('click', function(e) {
@@ -1522,12 +1526,13 @@ window.addEventListener('load', function() {
     setTimeout(function() {
       try {
         var runner = new Function(
+          '__recipesToSTL',
           code +
           '\n;' +
           'if (typeof generateSTL === "function") return generateSTL();' +
           'throw new Error("請定義 function generateSTL() { ... return ArrayBuffer; }");'
         );
-        var result = runner();
+        var result = runner(recipesToSTLBuffer);
 
         var buffer = null;
         if (result instanceof ArrayBuffer) {
@@ -1539,7 +1544,7 @@ window.addEventListener('load', function() {
           var reader = new FileReader();
           reader.onload = function() {
             try {
-              loadSTL(reader.result, 'js_generated.stl');
+              loadSTL(reader.result, 'js_generated.stl', true);
               setJsStatus('已載入生成的模型', 'ok');
               closeJsModal();
               toast('已從 JS 腳本載入模型');
@@ -1563,7 +1568,7 @@ window.addEventListener('load', function() {
           throw new Error('產生的資料太短，不是有效的 binary STL');
         }
 
-        loadSTL(buffer, 'js_generated.stl');
+        loadSTL(buffer, 'js_generated.stl', true);
         setJsStatus('已載入生成的模型', 'ok');
         closeJsModal();
         toast('已從 JS 腳本載入模型');
@@ -1862,6 +1867,7 @@ window.addEventListener('load', function() {
             selected.updateMatrixWorld(true);
             if (selectionBox) selectionBox.update();
             syncPanelToObject(selected);
+            syncRecipeTransform(selected);
           }
         } else {
           controls.enabled = true;
@@ -2320,6 +2326,685 @@ window.addEventListener('load', function() {
     });
   }
 
+
+  // ---------------- 建模歷程 recipe ----------------
+  function getTransformRecipe(obj) {
+    return {
+      p: [
+        Math.round(obj.position.x * 10) / 10,
+        Math.round(obj.position.y * 10) / 10,
+        Math.round(obj.position.z * 10) / 10
+      ],
+      r: [
+        Math.round(THREE.MathUtils.radToDeg(obj.rotation.x)),
+        Math.round(THREE.MathUtils.radToDeg(obj.rotation.y)),
+        Math.round(THREE.MathUtils.radToDeg(obj.rotation.z))
+      ],
+      s: Math.round(obj.scale.x * 100) / 100
+    };
+  }
+
+  function syncRecipeTransform(obj) {
+    if (!obj || !obj.userData.recipe) return;
+    obj.userData.recipe.transform = getTransformRecipe(obj);
+  }
+
+  function cloneRecipe(r) {
+    return r ? JSON.parse(JSON.stringify(r)) : null;
+  }
+
+  function setRecipe(obj, recipe) {
+    if (!obj) return;
+    obj.userData.recipe = recipe ? cloneRecipe(recipe) : null;
+  }
+
+  function getRecipe(obj) {
+    if (!obj) return null;
+    if (obj.userData.recipe) return obj.userData.recipe;
+    return null;
+  }
+
+  // 從物件名稱嘗試還原基本幾何參數（防止歷程遺失時被烘焙成超長 base64）
+  function tryRecoverRecipe(obj) {
+    if (!obj) return null;
+    if (obj.userData.recipe && obj.userData.recipe.kind === 'prim') {
+      return cloneRecipe(obj.userData.recipe);
+    }
+    if (obj.userData.recipe && obj.userData.recipe.kind === 'csg') {
+      return cloneRecipe(obj.userData.recipe);
+    }
+    if (obj.userData.recipe && obj.userData.recipe.kind === 'extrude') {
+      return cloneRecipe(obj.userData.recipe);
+    }
+
+    var name = obj.userData.name || '';
+    var color = '#63b8ff';
+    try {
+      var m0 = firstMaterial(obj);
+      if (m0 && m0.color) color = '#' + m0.color.getHexString();
+    } catch (e) {}
+
+    var tf = getTransformRecipe(obj);
+    var m;
+
+    // 圓柱 Ø40/33.8 h20
+    m = name.match(/Ø\s*([\d.]+)\s*\/\s*([\d.]+)\s*h\s*([\d.]+)/i);
+    if (m) {
+      return {
+        kind: 'prim', shape: 'cylinder',
+        params: { dt: parseFloat(m[1]), db: parseFloat(m[2]), h: parseFloat(m[3]) },
+        color: color, transform: tf
+      };
+    }
+    // 球體 Ø20
+    m = name.match(/球體\s*Ø\s*([\d.]+)/i);
+    if (m) {
+      return {
+        kind: 'prim', shape: 'sphere',
+        params: { d: parseFloat(m[1]) },
+        color: color, transform: tf
+      };
+    }
+    // 圓錐 Ø20 h20
+    m = name.match(/圓錐\s*Ø\s*([\d.]+)\s*h\s*([\d.]+)/i);
+    if (m) {
+      return {
+        kind: 'prim', shape: 'cone',
+        params: { d: parseFloat(m[1]), h: parseFloat(m[2]) },
+        color: color, transform: tf
+      };
+    }
+    // 立方體 20×20×20
+    m = name.match(/立方體\s*([\d.]+)×([\d.]+)×([\d.]+)/);
+    if (m) {
+      return {
+        kind: 'prim', shape: 'box',
+        params: { w: parseFloat(m[1]), h: parseFloat(m[2]), d: parseFloat(m[3]) },
+        color: color, transform: tf
+      };
+    }
+    // 圓環 Ø30/8
+    m = name.match(/圓環\s*Ø\s*([\d.]+)\s*\/\s*([\d.]+)/i);
+    if (m) {
+      return {
+        kind: 'prim', shape: 'torus',
+        params: { D: parseFloat(m[1]), d: parseFloat(m[2]) },
+        color: color, transform: tf
+      };
+    }
+    return obj.userData.recipe ? cloneRecipe(obj.userData.recipe) : null;
+  }
+
+  function recipeOrBake(obj) {
+    var r = tryRecoverRecipe(obj);
+    if (r && r.kind !== 'mesh') return r;
+    if (r && r.kind === 'mesh' && r.stlBase64) return r;
+    // 最後手段：烘焙（會變長）
+    var buf = meshToSTLBuffer(obj);
+    return {
+      kind: 'mesh',
+      stlBase64: buf ? arrayBufferToBase64(buf) : '',
+      color: '#63b8ff',
+      transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
+    };
+  }
+
+  function applyTransformRecipe(mesh, tf) {
+    if (!tf) return;
+    var p = tf.p || [0, 0, 0];
+    var r = tf.r || [0, 0, 0];
+    var s = (tf.s > 0) ? tf.s : 1;
+    mesh.position.set(p[0] || 0, p[1] || 0, p[2] || 0);
+    mesh.rotation.set((r[0] || 0) * DEG, (r[1] || 0) * DEG, (r[2] || 0) * DEG);
+    mesh.scale.setScalar(s);
+    mesh.updateMatrixWorld(true);
+  }
+
+  function geometryFromPrim(shape, params) {
+    var p = params || {};
+    switch (shape) {
+      case 'box':
+        return new THREE.BoxGeometry(p.w || 1, p.h || 1, p.d || 1);
+      case 'sphere':
+        return new THREE.SphereGeometry((p.d || 1) / 2, 32, 24);
+      case 'cylinder':
+        return new THREE.CylinderGeometry((p.dt || 1) / 2, (p.db || 1) / 2, p.h || 1, 32);
+      case 'cone':
+        return new THREE.ConeGeometry((p.d || 1) / 2, p.h || 1, 32);
+      case 'torus':
+        return new THREE.TorusGeometry((p.D || 1) / 2, (p.d || 0.2) / 2, 16, 48);
+      case 'plane':
+        return new THREE.PlaneGeometry(p.w || 1, p.h || 1, 1, 1);
+      default:
+        return new THREE.BoxGeometry(1, 1, 1);
+    }
+  }
+
+  function meshFromRecipe(recipe) {
+    if (!recipe) return null;
+    var color = recipe.color || '#63b8ff';
+    var mesh = null;
+
+    if (recipe.kind === 'prim') {
+      var geo = geometryFromPrim(recipe.shape, recipe.params);
+      geo.computeVertexNormals();
+      mesh = new THREE.Mesh(geo, makeMaterial(color));
+      applyTransformRecipe(mesh, recipe.transform);
+      return mesh;
+    }
+
+    if (recipe.kind === 'extrude') {
+      var pts = recipe.points || [];
+      if (pts.length < 3) return null;
+      var shape2 = new THREE.Shape();
+      shape2.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i < pts.length; i++) shape2.lineTo(pts[i][0], pts[i][1]);
+      shape2.closePath();
+      var geoE = new THREE.ExtrudeGeometry(shape2, {
+        depth: recipe.height || 1,
+        bevelEnabled: false,
+        curveSegments: 24
+      });
+      geoE.rotateX(-Math.PI / 2);
+      geoE.computeVertexNormals();
+      mesh = new THREE.Mesh(geoE, makeMaterial(color));
+      applyTransformRecipe(mesh, recipe.transform);
+      return mesh;
+    }
+
+    if (recipe.kind === 'mesh' && recipe.stlBase64) {
+      try {
+        var bin = atob(recipe.stlBase64);
+        var buf = new ArrayBuffer(bin.length);
+        var view = new Uint8Array(buf);
+        for (var i = 0; i < bin.length; i++) view[i] = bin.charCodeAt(i);
+        var loader = new THREE.STLLoader();
+        var geoS = loader.parse(buf);
+        geoS.computeVertexNormals();
+        mesh = new THREE.Mesh(geoS, makeMaterial(color));
+        applyTransformRecipe(mesh, recipe.transform);
+        return mesh;
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
+    }
+
+    if (recipe.kind === 'csg') {
+      var meshA = meshFromRecipe(recipe.a);
+      var meshB = meshFromRecipe(recipe.b);
+      if (!meshA || !meshB || !CSG) return meshA || meshB;
+      meshA.updateMatrixWorld(true);
+      meshB.updateMatrixWorld(true);
+      var geoA = extractMergedGeometry(meshA);
+      var geoB = extractMergedGeometry(meshB);
+      if (!geoA || !geoB) return null;
+      if (!geoA.attributes.normal) geoA.computeVertexNormals();
+      if (!geoB.attributes.normal) geoB.computeVertexNormals();
+      var tmpA = new THREE.Mesh(geoA, makeMaterial(color));
+      var tmpB = new THREE.Mesh(geoB, makeMaterial(color));
+      var bspA = CSG.fromMesh(tmpA);
+      var bspB = CSG.fromMesh(tmpB);
+      var resultBsp = (recipe.op === 'union') ? bspA.union(bspB) : bspA.subtract(bspB);
+      var resultGeo = CSG.toMesh(resultBsp, new THREE.Matrix4(), makeMaterial(color)).geometry;
+      resultGeo.computeVertexNormals();
+      mesh = new THREE.Mesh(resultGeo, makeMaterial(color));
+      applyTransformRecipe(mesh, recipe.transform);
+      return mesh;
+    }
+
+    return null;
+  }
+
+  function meshToSTLBuffer(rootMesh) {
+    var tris = [];
+    var vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    rootMesh.updateMatrixWorld(true);
+    rootMesh.traverse(function(child) {
+      if (!child.isMesh || !child.geometry) return;
+      var geo = child.geometry;
+      var pos = geo.attributes.position;
+      if (!pos) return;
+      var index = geo.index;
+      var m = child.matrixWorld;
+      var total = index ? index.count : pos.count;
+      for (var i = 0; i + 2 < total; i += 3) {
+        var ia = index ? index.getX(i) : i;
+        var ib = index ? index.getX(i + 1) : i + 1;
+        var ic = index ? index.getX(i + 2) : i + 2;
+        vA.fromBufferAttribute(pos, ia).applyMatrix4(m);
+        vB.fromBufferAttribute(pos, ib).applyMatrix4(m);
+        vC.fromBufferAttribute(pos, ic).applyMatrix4(m);
+        tris.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+      }
+    });
+    var count = tris.length / 9;
+    if (!count) return null;
+    var buf = new ArrayBuffer(84 + count * 50);
+    var dv = new DataView(buf);
+    var header = 'Recipe STL';
+    for (var hi = 0; hi < 80; hi++) dv.setUint8(hi, hi < header.length ? header.charCodeAt(hi) : 0);
+    dv.setUint32(80, count, true);
+    var off = 84;
+    var n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    for (var i = 0; i < count; i++) {
+      var b = i * 9;
+      e1.set(tris[b+3]-tris[b], tris[b+4]-tris[b+1], tris[b+5]-tris[b+2]);
+      e2.set(tris[b+6]-tris[b], tris[b+7]-tris[b+1], tris[b+8]-tris[b+2]);
+      n.crossVectors(e1, e2);
+      if (n.lengthSq() > 0) n.normalize();
+      dv.setFloat32(off, n.x, true); off += 4;
+      dv.setFloat32(off, n.y, true); off += 4;
+      dv.setFloat32(off, n.z, true); off += 4;
+      for (var k = 0; k < 9; k++) { dv.setFloat32(off, tris[b + k], true); off += 4; }
+      dv.setUint16(off, 0, true); off += 2;
+    }
+    return buf;
+  }
+
+  function recipesToSTLBuffer(recipes) {
+    if (!recipes || !recipes.length) return null;
+    // 多個物件：合併所有三角形
+    var group = new THREE.Group();
+    recipes.forEach(function(r) {
+      var m = meshFromRecipe(r);
+      if (m) group.add(m);
+    });
+    if (!group.children.length) return null;
+    return meshToSTLBuffer(group);
+  }
+
+  function collectSceneRecipes() {
+    var list = [];
+    objects.forEach(function(o) {
+      syncRecipeTransform(o);
+      var r = recipeOrBake(o);
+      if (r) list.push(cloneRecipe(r));
+    });
+    return list;
+  }
+
+
+
+
+  function numParam(v, fallback) {
+    var n = parseFloat(v);
+    if (!isFinite(n)) n = fallback;
+    return Math.round(n * 1000) / 1000;
+  }
+
+  function formatNum(n) {
+    var x = Math.round(n * 1000) / 1000;
+    return String(x);
+  }
+
+  // 判斷整棵歷程是否只含 prim + csg（可輸出易讀短碼）
+  function recipeIsCleanTree(r) {
+    if (!r) return false;
+    if (r.kind === 'prim') return true;
+    if (r.kind === 'csg') return recipeIsCleanTree(r.a) && recipeIsCleanTree(r.b);
+    return false;
+  }
+
+  // 同軸圓柱挖孔 → 最易讀的參數化短碼
+  function buildHollowCylinderJS(outer, inner) {
+    var pa = outer.params || {}, pb = inner.params || {};
+    var outerTop = numParam(pa.dt, 0), outerBot = numParam(pa.db, 0), height = numParam(pa.h, 0);
+    var innerTop = numParam(pb.dt, 0), innerBot = numParam(pb.db, 0);
+    if (!(outerTop > 0 && outerBot > 0 && height > 0 && innerTop > 0 && innerBot > 0)) return null;
+
+    var lines = [
+      'function generateSTL() {',
+      '  // ===== 參數設定（可直接改數字）=====',
+      '  const SEG = 128;                      // 圓周分段，越大越圓滑',
+      '  const OUTER_TOP_D = ' + formatNum(outerTop) + ';           // 頂部外徑',
+      '  const OUTER_BOT_D = ' + formatNum(outerBot) + ';         // 底部外徑',
+      '  const INNER_TOP_D = ' + formatNum(innerTop) + ';         // 頂部內徑',
+      '  const INNER_BOT_D = ' + formatNum(innerBot) + ';         // 底部內徑',
+      '  const H = ' + formatNum(height) + ';                     // 高度',
+      '',
+      '  const R_TOP = OUTER_TOP_D / 2;',
+      '  const R_BOT = OUTER_BOT_D / 2;',
+      '  const R_IN_TOP = INNER_TOP_D / 2;',
+      '  const R_IN_BOT = INNER_BOT_D / 2;',
+      '',
+      '  const tris = [];',
+      '  // 座標：X/Y 為截面圓，Z 為高度（0 ~ H）',
+      '  const V = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];',
+      '  const A = i => 2 * Math.PI * i / SEG;',
+      '',
+      '  for (let i = 0; i < SEG; i++) {',
+      '    const a0 = A(i), a1 = A(i + 1);',
+      '    // 外側頂點',
+      '    const bo0 = V(R_BOT, a0, 0),  bo1 = V(R_BOT, a1, 0);',
+      '    const to0 = V(R_TOP, a0, H),  to1 = V(R_TOP, a1, H);',
+      '    // 內側頂點',
+      '    const bi0 = V(R_IN_BOT, a0, 0), bi1 = V(R_IN_BOT, a1, 0);',
+      '    const ti0 = V(R_IN_TOP, a0, H), ti1 = V(R_IN_TOP, a1, H);',
+      '',
+      '    // 1) 外側面',
+      '    tris.push([bo0, bo1, to1], [bo0, to1, to0]);',
+      '    // 2) 內側面（反向）',
+      '    tris.push([bi0, ti0, ti1], [bi0, ti1, bi1]);',
+      '    // 3) 底部環',
+      '    tris.push([bo0, bi0, bi1], [bo0, bi1, bo1]);',
+      '    // 4) 頂部環',
+      '    tris.push([to0, to1, ti1], [to0, ti1, ti0]);',
+      '  }',
+      '',
+      '  function calcNormal(v1, v2, v3) {',
+      '    const ux = v2[0]-v1[0], uy = v2[1]-v1[1], uz = v2[2]-v1[2];',
+      '    const vx = v3[0]-v1[0], vy = v3[1]-v1[1], vz = v3[2]-v1[2];',
+      '    let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;',
+      '    const len = Math.sqrt(nx*nx + ny*ny + nz*nz);',
+      '    if (len === 0) return [0, 0, 0];',
+      '    return [nx/len, ny/len, nz/len];',
+      '  }',
+      '',
+      '  const count = tris.length;',
+      '  const buffer = new ArrayBuffer(84 + count * 50);',
+      '  const dv = new DataView(buffer);',
+      '  for (let hi = 0; hi < 80; hi++) dv.setUint8(hi, 0);',
+      '  dv.setUint32(80, count, true);',
+      '  let offset = 84;',
+      '  for (const tri of tris) {',
+      '    const n = calcNormal(tri[0], tri[1], tri[2]);',
+      '    dv.setFloat32(offset, n[0], true); offset += 4;',
+      '    dv.setFloat32(offset, n[1], true); offset += 4;',
+      '    dv.setFloat32(offset, n[2], true); offset += 4;',
+      '    for (const p of tri) {',
+      '      dv.setFloat32(offset, p[0], true); offset += 4;',
+      '      dv.setFloat32(offset, p[1], true); offset += 4;',
+      '      dv.setFloat32(offset, p[2], true); offset += 4;',
+      '    }',
+      '    dv.setUint16(offset, 0, true); offset += 2;',
+      '  }',
+      '  return buffer;',
+      '}'
+    ];
+    return lines.join('\n');
+  }
+
+  function isCoaxialCylinderSubtract(r) {
+    if (!r || r.kind !== 'csg' || r.op !== 'subtract') return false;
+    if (!r.a || r.a.kind !== 'prim' || r.a.shape !== 'cylinder') return false;
+    if (!r.b || r.b.kind !== 'prim' || r.b.shape !== 'cylinder') return false;
+    var ta = r.a.transform || {}, tb = r.b.transform || {};
+    var p1 = ta.p || [0,0,0], p2 = tb.p || [0,0,0];
+    var r1 = ta.r || [0,0,0], r2 = tb.r || [0,0,0];
+    var eps = 0.1;
+    if (Math.abs(numParam(p1[0],0) - numParam(p2[0],0)) > eps) return false;
+    if (Math.abs(numParam(p1[2],0) - numParam(p2[2],0)) > eps) return false;
+    if (Math.abs(numParam(r1[0],0) - numParam(r2[0],0)) > 1) return false;
+    if (Math.abs(numParam(r1[1],0) - numParam(r2[1],0)) > 1) return false;
+    if (Math.abs(numParam(r1[2],0) - numParam(r2[2],0)) > 1) return false;
+    return true;
+  }
+
+  // 將任意 prim/csg 樹轉成易讀註解 + 參數表 + 可執行重建
+  function tryBuildCleanParametricJS(recipes) {
+    if (!recipes || !recipes.length) return null;
+
+    // 單一：同軸圓柱挖孔（最常見）
+    if (recipes.length === 1 && isCoaxialCylinderSubtract(recipes[0])) {
+      var code = buildHollowCylinderJS(recipes[0].a, recipes[0].b);
+      if (code) return code;
+    }
+
+    // 多個／其他布林：只要整棵都是 prim+csg，就輸出「參數表 + 操作說明」的易讀版
+    for (var i = 0; i < recipes.length; i++) {
+      if (!recipeIsCleanTree(recipes[i])) return null;
+    }
+
+    // 若其中有同軸挖孔，優先展開成 hollow 寫法（只取第一個）
+    if (recipes.length === 1 && recipes[0].kind === 'csg' && recipes[0].op === 'subtract') {
+      if (recipes[0].a && recipes[0].a.kind === 'prim' && recipes[0].a.shape === 'cylinder' &&
+          recipes[0].b && recipes[0].b.kind === 'prim' && recipes[0].b.shape === 'cylinder') {
+        var code2 = buildHollowCylinderJS(recipes[0].a, recipes[0].b);
+        if (code2) return code2;
+      }
+    }
+
+    // 一般情況：輸出清楚的參數表 + 精簡 recipe（仍可執行）
+    return buildAnnotatedRecipeJS(recipes);
+  }
+
+  function describePrim(r, name) {
+    var p = r.params || {};
+    var t = (r.transform && r.transform.p) ? r.transform.p : [0,0,0];
+    if (r.shape === 'cylinder') {
+      return name + '：圓柱 頂徑=' + formatNum(numParam(p.dt,0)) +
+        ' 底徑=' + formatNum(numParam(p.db,0)) +
+        ' 高=' + formatNum(numParam(p.h,0)) +
+        ' 位置=[' + formatNum(numParam(t[0],0)) + ',' + formatNum(numParam(t[1],0)) + ',' + formatNum(numParam(t[2],0)) + ']';
+    }
+    if (r.shape === 'box') {
+      return name + '：立方體 ' + formatNum(numParam(p.w,0)) + '×' + formatNum(numParam(p.h,0)) + '×' + formatNum(numParam(p.d,0));
+    }
+    if (r.shape === 'sphere') {
+      return name + '：球 直徑=' + formatNum(numParam(p.d,0));
+    }
+    if (r.shape === 'cone') {
+      return name + '：圓錐 底徑=' + formatNum(numParam(p.d,0)) + ' 高=' + formatNum(numParam(p.h,0));
+    }
+    return name + '：' + (r.shape || 'prim');
+  }
+
+  function collectPrimComments(r, prefix, lines) {
+    if (!r) return;
+    if (r.kind === 'prim') {
+      lines.push('  // ' + describePrim(r, prefix));
+      return;
+    }
+    if (r.kind === 'csg') {
+      collectPrimComments(r.a, prefix + 'A', lines);
+      collectPrimComments(r.b, prefix + 'B', lines);
+      lines.push('  // 操作 ' + prefix + '：' + (r.op === 'union' ? '合併 A∪B' : '相減 A−B'));
+    }
+  }
+
+  function buildAnnotatedRecipeJS(recipes) {
+    var comments = ['function generateSTL() {', '  // ===== 建模說明（方便閱讀／修改參數請改 recipes）====='];
+    for (var i = 0; i < recipes.length; i++) {
+      comments.push('  // --- 物件 ' + (i + 1) + ' ---');
+      collectPrimComments(recipes[i], '', comments);
+    }
+    comments.push('  // ==============================================');
+    comments.push('  var recipes = ' + JSON.stringify(recipes) + ';');
+    comments.push('  if (typeof __recipesToSTL === "function") {');
+    comments.push('    try { return __recipesToSTL(recipes); } catch (e) {}');
+    comments.push('  }');
+    comments.push('  if (typeof __portableRecipesToSTL === "function") {');
+    comments.push('    return __portableRecipesToSTL(recipes);');
+    comments.push('  }');
+    comments.push('  throw new Error("請在 STL 瀏覽器腳本視窗執行");');
+    comments.push('}');
+    // 附上 portable 引擎（與 buildRecipeJsCode 相同能力）
+    var body = comments.join('\n');
+    // 重用 buildRecipeJsCode 的引擎部分：先生成完整再改 generateSTL
+    var full = buildRecipeJsCode(recipes);
+    // full 已含 portable + generateSTL；改為在開頭加上說明註解
+    var annotate = comments.slice(0, -1); // without closing
+    // 更簡單：回傳 hollow 失敗時用帶註解的 buildRecipeJsCode
+    var eng = buildRecipeJsCode(recipes);
+    var note = [
+      '// ===== 建模說明 ====='
+    ];
+    for (var j = 0; j < recipes.length; j++) {
+      var tmp = [];
+      collectPrimComments(recipes[j], '', tmp);
+      note = note.concat(tmp);
+    }
+    note.push('// ==================');
+    note.push('// 下方 recipes 可改 params 數字；同軸圓柱相減會自動挖孔');
+    note.push('');
+    return note.join('\n') + '\n' + eng;
+  }
+
+  function buildRecipeJsCode(recipes) {
+    var json = JSON.stringify(recipes);
+    // 匯出自帶純 JS 重建引擎：任何瀏覽器可跑；若在本工具執行則優先用精確 CSG
+    var engine = [
+      'function __portableRecipesToSTL(recipes) {',
+      '  var SEG = 64;',
+      '  var tris = [];',
+      '  function addTri(a, b, c) { tris.push([a, b, c]); }',
+      '  function xform(p, tf) {',
+      '    if (!tf) return p;',
+      '    var s = (tf.s > 0) ? tf.s : 1;',
+      '    var x = p[0] * s, y = p[1] * s, z = p[2] * s;',
+      '    var rx = (tf.r && tf.r[0] || 0) * Math.PI / 180;',
+      '    var ry = (tf.r && tf.r[1] || 0) * Math.PI / 180;',
+      '    var rz = (tf.r && tf.r[2] || 0) * Math.PI / 180;',
+      '    // ZYX',
+      '    var x1 = x * Math.cos(rz) - y * Math.sin(rz), y1 = x * Math.sin(rz) + y * Math.cos(rz), z1 = z;',
+      '    var x2 = x1 * Math.cos(ry) + z1 * Math.sin(ry), y2 = y1, z2 = -x1 * Math.sin(ry) + z1 * Math.cos(ry);',
+      '    var x3 = x2, y3 = y2 * Math.cos(rx) - z2 * Math.sin(rx), z3 = y2 * Math.sin(rx) + z2 * Math.cos(rx);',
+      '    var px = (tf.p && tf.p[0]) || 0, py = (tf.p && tf.p[1]) || 0, pz = (tf.p && tf.p[2]) || 0;',
+      '    return [x3 + px, y3 + py, z3 + pz];',
+      '  }',
+      '  function mapTris(list, tf) {',
+      '    return list.map(function(t) { return [xform(t[0], tf), xform(t[1], tf), xform(t[2], tf)]; });',
+      '  }',
+      '  function cylTris(dt, db, h, solid) {',
+      '    var rt = dt / 2, rb = db / 2, out = [];',
+      '    for (var i = 0; i < SEG; i++) {',
+      '      var a0 = 2 * Math.PI * i / SEG, a1 = 2 * Math.PI * (i + 1) / SEG;',
+      '      var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);',
+      '      // Y 軸朝上（與 Three.js CylinderGeometry 一致）',
+      '      var b0 = [rb * c0, 0, rb * s0], b1 = [rb * c1, 0, rb * s1];',
+      '      var t0 = [rt * c0, h, rt * s0], t1 = [rt * c1, h, rt * s1];',
+      '      out.push([b0, b1, t1], [b0, t1, t0]);',
+      '      if (solid) {',
+      '        out.push([[0,0,0], b1, b0]);',
+      '        out.push([[0,h,0], t0, t1]);',
+      '      }',
+      '    }',
+      '    return out;',
+      '  }',
+      '  function boxTris(w, h, d) {',
+      '    var x = w/2, y = h/2, z = d/2;',
+      '    var p = [[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];',
+      '    var f = [[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[2,6,7],[2,7,3],[0,3,7],[0,7,4],[1,5,6],[1,6,2]];',
+      '    return f.map(function(q) { return [p[q[0]], p[q[1]], p[q[2]]]; });',
+      '  }',
+      '  function coneTris(d, h) { return cylTris(0.0001, d, h, true); }',
+      '  function primLocal(r) {',
+      '    if (!r || r.kind !== "prim") return [];',
+      '    var p = r.params || {};',
+      '    if (r.shape === "cylinder") return cylTris(p.dt || 1, p.db || 1, p.h || 1, true);',
+      '    if (r.shape === "box") return boxTris(p.w || 1, p.h || 1, p.d || 1);',
+      '    if (r.shape === "cone") return coneTris(p.d || 1, p.h || 1);',
+      '    if (r.shape === "sphere") {',
+      '      var rad = (p.d || 1) / 2, out = [], stacks = 16, slices = 24;',
+      '      for (var i = 0; i < stacks; i++) {',
+      '        var v0 = -Math.PI/2 + Math.PI * i / stacks, v1 = -Math.PI/2 + Math.PI * (i+1) / stacks;',
+      '        for (var j = 0; j < slices; j++) {',
+      '          var u0 = 2*Math.PI*j/slices, u1 = 2*Math.PI*(j+1)/slices;',
+      '          function sp(v,u){return [rad*Math.cos(v)*Math.cos(u), rad*Math.sin(v), rad*Math.cos(v)*Math.sin(u)];}',
+      '          var a=sp(v0,u0),b=sp(v0,u1),cc=sp(v1,u1),d=sp(v1,u0);',
+      '          out.push([a,b,cc],[a,cc,d]);',
+      '        }',
+      '      }',
+      '      return out;',
+      '    }',
+      '    return [];',
+      '  }',
+      '  // 同軸圓柱相減：生成正確內外壁與上下環（比刪三角形可靠）',
+      '  function hollowCyl(a, b) {',
+      '    var pa = a.params || {}, pb = b.params || {};',
+      '    var dt = pa.dt || 1, db = pa.db || 1, h = pa.h || 1;',
+      '    var idt = pb.dt || 1, idb = pb.db || 1;',
+      '    var rt = dt/2, rb = db/2, irt = idt/2, irb = idb/2;',
+      '    var out = [];',
+      '    for (var i = 0; i < SEG; i++) {',
+      '      var a0 = 2*Math.PI*i/SEG, a1 = 2*Math.PI*(i+1)/SEG;',
+      '      var c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);',
+      '      // Y 軸朝上',
+      '      var bo0=[rb*c0,0,rb*s0], bo1=[rb*c1,0,rb*s1];',
+      '      var to0=[rt*c0,h,rt*s0], to1=[rt*c1,h,rt*s1];',
+      '      var bi0=[irb*c0,0,irb*s0], bi1=[irb*c1,0,irb*s1];',
+      '      var ti0=[irt*c0,h,irt*s0], ti1=[irt*c1,h,irt*s1];',
+      '      out.push([bo0,bo1,to1],[bo0,to1,to0]);',
+      '      out.push([bi0,ti0,ti1],[bi0,ti1,bi1]);',
+      '      out.push([bo0,bi0,bi1],[bo0,bi1,bo1]);',
+      '      out.push([to0,to1,ti1],[to0,ti1,ti0]);',
+      '    }',
+      '    return out;',
+      '  }',
+      '  function sameAxis(a, b) {',
+      '    var ta = a.transform || {}, tb = b.transform || {};',
+      '    var pa = ta.p || [0,0,0], pb = tb.p || [0,0,0];',
+      '    var ra = ta.r || [0,0,0], rb = tb.r || [0,0,0];',
+      '    var eps = 0.05;',
+      '    return Math.abs(pa[0]-pb[0]) < eps && Math.abs(pa[2]-pb[2]) < eps',
+      '      && Math.abs((ra[0]||0)-(rb[0]||0)) < 0.5',
+      '      && Math.abs((ra[1]||0)-(rb[1]||0)) < 0.5',
+      '      && Math.abs((ra[2]||0)-(rb[2]||0)) < 0.5;',
+      '  }',
+      '  function emitRecipe(r) {',
+      '    if (!r) return;',
+      '    if (r.kind === "prim") {',
+      '      tris = tris.concat(mapTris(primLocal(r), r.transform));',
+      '      return;',
+      '    }',
+      '    if (r.kind === "csg" && r.op === "subtract"',
+      '      && r.a && r.a.kind === "prim" && r.a.shape === "cylinder"',
+      '      && r.b && r.b.kind === "prim" && r.b.shape === "cylinder"',
+      '      && sameAxis(r.a, r.b)) {',
+      '      // 用外圓柱的 transform 套在挖孔結果上',
+      '      tris = tris.concat(mapTris(hollowCyl(r.a, r.b), r.a.transform));',
+      '      return;',
+      '    }',
+      '    if (r.kind === "csg" && r.op === "union") {',
+      '      emitRecipe(r.a); emitRecipe(r.b);',
+      '      return;',
+      '    }',
+      '    if (r.kind === "mesh" && r.stlBase64) {',
+      '      // 無法在純引擎解 mesh base64 進三角形流程時跳過（由外層 host 處理）',
+      '      throw new Error("此歷程含 mesh 備份，請在 STL 瀏覽器腳本視窗執行");',
+      '    }',
+      '    throw new Error("不支援的歷程節點，請在 STL 瀏覽器中執行以使用精確 CSG");',
+      '  }',
+      '  for (var i = 0; i < recipes.length; i++) emitRecipe(recipes[i]);',
+      '  if (!tris.length) throw new Error("未產生任何三角形");',
+      '  var buf = new ArrayBuffer(84 + tris.length * 50);',
+      '  var dv = new DataView(buf);',
+      '  var header = "portable recipe STL";',
+      '  for (var hi = 0; hi < 80; hi++) dv.setUint8(hi, hi < header.length ? header.charCodeAt(hi) : 0);',
+      '  dv.setUint32(80, tris.length, true);',
+      '  var off = 84;',
+      '  for (var ti = 0; ti < tris.length; ti++) {',
+      '    var t = tris[ti];',
+      '    var ux = t[1][0]-t[0][0], uy = t[1][1]-t[0][1], uz = t[1][2]-t[0][2];',
+      '    var vx = t[2][0]-t[0][0], vy = t[2][1]-t[0][1], vz = t[2][2]-t[0][2];',
+      '    var nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;',
+      '    var L = Math.sqrt(nx*nx+ny*ny+nz*nz) || 1;',
+      '    dv.setFloat32(off, nx/L, true); off += 4;',
+      '    dv.setFloat32(off, ny/L, true); off += 4;',
+      '    dv.setFloat32(off, nz/L, true); off += 4;',
+      '    for (var k = 0; k < 3; k++) {',
+      '      dv.setFloat32(off, t[k][0], true); off += 4;',
+      '      dv.setFloat32(off, t[k][1], true); off += 4;',
+      '      dv.setFloat32(off, t[k][2], true); off += 4;',
+      '    }',
+      '    dv.setUint16(off, 0, true); off += 2;',
+      '  }',
+      '  return buf;',
+      '}',
+      '',
+      'function generateSTL() {',
+      '  var recipes = ' + json + ';',
+      '  // 在本 STL 瀏覽器中優先用精確 CSG；其他環境用自帶引擎',
+      '  if (typeof __recipesToSTL === "function") {',
+      '    try { return __recipesToSTL(recipes); } catch (e) { /* fall through */ }',
+      '  }',
+      '  return __portableRecipesToSTL(recipes);',
+      '}'
+    ].join('\n');
+    return engine;
+  }
+
   function addObject(obj, name) {
     if (!scene) { init3D(); }
     if (!scene) { toast('3D 引擎無法啟動'); return; }
@@ -2526,6 +3211,7 @@ window.addEventListener('load', function() {
     selected.scale.setScalar(sc);
     selected.updateMatrixWorld(true);
     if (selectionBox) selectionBox.update();
+    syncRecipeTransform(selected);
   }
 
   function nudgeSelected(axis, dir) {
@@ -2537,6 +3223,7 @@ window.addEventListener('load', function() {
     selected.updateMatrixWorld(true);
     if (selectionBox) selectionBox.update();
     syncPanelToObject(selected);
+    syncRecipeTransform(selected);
   }
 
   // ---------------- 一鍵對齊 ----------------
@@ -2559,6 +3246,7 @@ window.addEventListener('load', function() {
     obj.updateMatrixWorld(true);
     if (selectionBox && selected === obj) selectionBox.update();
     if (selected === obj) syncPanelToObject(obj);
+    syncRecipeTransform(obj);
   }
 
   function alignToOrigin() {
@@ -2657,6 +3345,7 @@ window.addEventListener('load', function() {
         m.needsUpdate = true;
       });
     });
+    if (selected.userData.recipe) selected.userData.recipe.color = color;
   }
 
   function applyClipToObject(obj) {
@@ -2842,18 +3531,37 @@ window.addEventListener('load', function() {
 
     var opSymbol = operation === 'union' ? ' + ' : ' - ';
     var newName = selected.userData.name + opSymbol + tool.userData.name;
+
+    // 布林前寫入雙方最新變換到歷程（優先保留 prim 參數，避免烘焙成超長 base64）
+    syncRecipeTransform(selected);
+    syncRecipeTransform(tool);
+    var recipeA = recipeOrBake(selected);
+    var recipeB = recipeOrBake(tool);
+    if (recipeA.kind === 'mesh' || recipeB.kind === 'mesh') {
+      toast('注意：有物件缺少參數歷程，短碼可能較長');
+    }
     
     removeObject(selected); 
     removeObject(tool);
 
     var newMesh = new THREE.Mesh(resultGeo, makeMaterial());
+    setRecipe(newMesh, {
+      kind: 'csg',
+      op: operation === 'union' ? 'union' : 'subtract',
+      a: recipeA,
+      b: recipeB,
+      color: '#63b8ff',
+      transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
+    });
     addObject(newMesh, newName);
     applyMaterial(); applyClipAll(); fitView();
     toast(operation === 'union' ? '合併完成' : '相減完成');
   }
 
   // ---------------- 檔案與建模 ----------------
-  function loadSTL(arrayBuffer, filename) {
+  // append=true：保留場景既有物件，只新增（腳本生成用）
+  // append=false：清空後再載入（上傳 STL 檔用）
+  function loadSTL(arrayBuffer, filename, append) {
     if (!scene) { init3D(); }
     if (!scene) { toast('3D 引擎無法啟動'); return; }
 
@@ -2872,22 +3580,35 @@ window.addEventListener('load', function() {
 
     var center = bbox.getCenter(new THREE.Vector3());
     var size   = bbox.getSize(new THREE.Vector3());
-    geometry.translate(-center.x, -center.y, -center.z);
+    // 附加模式：不強制移到原點，保留模型自身座標，避免與舊物件重疊時難以分辨
+    if (!append) {
+      geometry.translate(-center.x, -center.y, -center.z);
+    }
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
 
     var mesh = new THREE.Mesh(geometry, makeMaterial());
+    try {
+      mesh.userData.recipe = {
+        kind: 'mesh',
+        stlBase64: arrayBufferToBase64(arrayBuffer),
+        color: '#63b8ff',
+        transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
+      };
+    } catch (e) {
+      mesh.userData.recipe = null;
+    }
 
-    clearAllObjects();
-    addObject(mesh, filename);
+    if (!append) clearAllObjects();
+    addObject(mesh, filename || ('腳本模型 ' + (objects.length + 1)));
     fitView();
 
     var tris = geometry.index ? geometry.index.count / 3 : geometry.attributes.position.count / 3;
     if (infoEl) {
-      infoEl.innerHTML = '<strong>' + escapeHtml(filename) + '</strong> · ' + Math.round(tris).toLocaleString() + ' 面 · ' + size.x.toFixed(2) + ' × ' + size.y.toFixed(2) + ' × ' + size.z.toFixed(2);
+      infoEl.innerHTML = '<strong>' + escapeHtml(filename || 'model') + '</strong> · ' + Math.round(tris).toLocaleString() + ' 面 · ' + size.x.toFixed(2) + ' × ' + size.y.toFixed(2) + ' × ' + size.z.toFixed(2);
       infoEl.classList.add('show');
     }
-    toast('已載入 ' + filename);
+    toast(append ? ('已新增 ' + (filename || '模型') + '（保留原有物件）') : ('已載入 ' + filename));
   }
 
   function readFile(file) {
@@ -3125,9 +3846,23 @@ window.addEventListener('load', function() {
     }
   }
 
-  // mode: 'base64' | 'readable'
+  // mode: 'recipe' | 'base64' | 'readable'
   function exportAsJS(mode) {
     try {
+      if (mode === 'recipe') {
+        var recipes = collectSceneRecipes();
+        if (!recipes.length) { toast('沒有可匯出的模型'); return; }
+        // 優先：同軸圓柱挖孔 → 易讀參數化短碼
+        var clean = tryBuildCleanParametricJS(recipes);
+        if (clean) {
+          copyTextToClipboard(clean, '已複製易讀參數化短碼');
+          return;
+        }
+        // 其他歷程：帶自帶引擎的 recipe JSON
+        var codeP = buildRecipeJsCode(recipes);
+        copyTextToClipboard(codeP, '已複製參數化短碼');
+        return;
+      }
       if (mode === 'readable') {
         var tris = collectWorldTriangles();
         if (!tris.length) { toast('沒有可匯出的模型'); return; }
@@ -3385,12 +4120,25 @@ window.addEventListener('load', function() {
     else if (type === 'torus') sizeTag = ' Ø' + vals.D + '/' + vals.d;
     else if (type === 'plane') sizeTag = ' ' + vals.w + '×' + vals.h;
 
+    setRecipe(mesh, {
+      kind: 'prim',
+      shape: type,
+      params: cloneRecipe(vals) || vals,
+      color: color,
+      transform: {
+        p: [snap01(tx), snap01(ty), snap01(tz)],
+        r: [0, 0, 0],
+        s: 1
+      }
+    });
+
     addObject(mesh, (SHAPE_NAMES[type] || '物件') + sizeTag);
     // 同步面板顏色
     var panelColor = document.getElementById('matColor');
     if (panelColor) panelColor.value = color;
     applyTransform();
     applyMaterial();
+    syncRecipeTransform(mesh);
     closeDimModal();
     // 建模後收起編輯面板，避免擋住操作
     setPanelOpen(false);
@@ -3529,9 +4277,24 @@ window.addEventListener('load', function() {
     } catch (err) { toast('無法生成模型，請檢查多邊形是否自交'); return; }
 
     var mesh = new THREE.Mesh(geo, makeMaterial());
+    var pts2 = [];
+    for (var pi = 0; pi < drawPoints.length; pi++) {
+      pts2.push([
+        Math.round(drawPoints[pi].x * 100) / 100,
+        Math.round((-drawPoints[pi].z) * 100) / 100
+      ]);
+    }
+    setRecipe(mesh, {
+      kind: 'extrude',
+      points: pts2,
+      height: height,
+      color: '#63b8ff',
+      transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
+    });
     addObject(mesh, '拉伸體 ' + (objects.length + 1));
     applyTransform();
     applyMaterial();
+    syncRecipeTransform(mesh);
     exitDrawMode();
     toast('已生成拉伸模型');
   }
