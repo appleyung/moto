@@ -422,6 +422,165 @@
     background: rgba(26,31,39,.95);
   }
   #jsModal .js-modal-foot .btn { flex: 1 1 0; min-width: 90px; }
+
+  /* ---------- 尺寸輸入 / 匯出 Modal ---------- */
+  #dimModal,
+  #exportModal {
+    position: fixed; inset: 0; z-index: 190;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.5); backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    padding: 14px;
+  }
+  #dimModal.open,
+  #exportModal.open { display: flex; }
+  #dimModal .dim-box,
+  #exportModal .dim-box {
+    width: min(360px, 100%);
+    background: #1a1f27;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 16px 48px rgba(0,0,0,.5);
+    overflow: hidden;
+  }
+  #dimModal .dim-head,
+  #exportModal .dim-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg,#232a34,#1a1f27);
+  }
+  #dimModal .dim-title,
+  #exportModal .dim-title {
+    font-size: 15px; font-weight: 700; color: #dbe6f3;
+  }
+  #dimModal .dim-close,
+  #exportModal .dim-close {
+    width: 34px; height: 34px; border-radius: 9px;
+    border: 1px solid #38414f; background: var(--btn);
+    color: #c3d0e0; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #dimModal .dim-close:hover,
+  #exportModal .dim-close:hover { background: var(--btn-hover); }
+  #dimModal .dim-body,
+  #exportModal .dim-body {
+    padding: 14px 16px 8px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  #dimModal .dim-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+  #dimModal .dim-row label {
+    flex: 0 0 72px; font-size: 13px; color: #9fb0c6; font-weight: 600;
+  }
+  #dimModal .dim-row input[type=number] {
+    flex: 1; height: 36px; padding: 0 10px;
+    border: 1px solid #38414f; border-radius: 8px;
+    background: #0f1318; color: #dbe6f3;
+    font-size: 14px; font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+  }
+  #dimModal .dim-row input[type=number]:focus { border-color: var(--accent); }
+  #dimModal .dim-hint,
+  #exportModal .dim-hint {
+    font-size: 12px; color: var(--muted); line-height: 1.45;
+    margin-top: 2px;
+  }
+  #dimModal .dim-foot,
+  #exportModal .dim-foot {
+    display: flex; gap: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+  #dimModal .dim-foot .btn,
+  #exportModal .dim-foot .btn { flex: 1 1 0; min-height: 42px; }
+
+  /* 微調按鈕 */
+  .nudge-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .nudge-btn {
+    min-height: 30px;
+    padding: 0 2px;
+    border: 1px solid #38414f;
+    border-radius: 7px;
+    background: #2a323d;
+    color: #c8d6e8;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .nudge-btn:hover { background: #354052; }
+  .nudge-btn:active { transform: scale(0.95); background: #3c4a5e; }
+
+  /* 尺寸視窗顏色列 */
+  #dimModal .dim-color-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 4px;
+  }
+  #dimModal .dim-color-row label {
+    flex: 0 0 72px; font-size: 13px; color: #9fb0c6; font-weight: 600;
+  }
+  #dimModal .dim-swatches {
+    display: flex; flex-wrap: wrap; gap: 6px; flex: 1;
+  }
+  #dimModal .dim-swatch {
+    width: 26px; height: 26px; border-radius: 7px;
+    border: 2px solid transparent; cursor: pointer;
+    padding: 0;
+  }
+  #dimModal .dim-swatch.active {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  #dimModal #dimColor {
+    width: 40px; height: 28px; padding: 0;
+    border: 1px solid #38414f; border-radius: 6px;
+    background: #222932; cursor: pointer;
+  }
+
+  /* 量尺模式 */
+  #measureBar {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 10px calc(14px + env(safe-area-inset-right))
+             calc(12px + env(safe-area-inset-bottom))
+             calc(14px + env(safe-area-inset-left));
+    background: rgba(20,24,31,.97); border-top: 1px solid var(--line);
+    z-index: 55; transform: translateY(105%);
+    transition: transform .28s cubic-bezier(.2,.8,.3,1);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  #measureBar.show { transform: translateY(0); }
+  #measureBar .measure-info {
+    font-size: 13px; color: #9fb0c6; text-align: center;
+    font-variant-numeric: tabular-nums; line-height: 1.55;
+  }
+  #measureBar .measure-info b { color: #5b9cff; font-size: 16px; }
+  #measureBar .measure-info .dim3 { color: #cfe0f5; font-size: 12.5px; }
+  #measureBar .actions { display: flex; gap: 8px; margin-top: 8px; }
+  #measureBar .actions .btn { flex: 1 1 0; min-height: 42px; font-size: 13px; }
+  #btnMeasure.active,
+  #btnGrid.active {
+    background: var(--accent); border-color: #4b83ff; color: #fff;
+  }
+
+  .align-btns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .align-btns .align-btn {
+    min-height: 36px;
+    padding: 0 4px;
+    font-size: 12px;
+    min-width: 0;
+  }
 </style>
 </head>
 <body>
@@ -465,6 +624,30 @@
         <path d="M4 15v5h5"/><path d="M20 15v5h-5"/>
       </svg>
       <span class="label">置中</span>
+    </button>
+
+    <button id="btnMeasure" class="btn" type="button" aria-label="量尺" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 12h18"/><path d="M3 12v3"/><path d="M21 12v3"/>
+        <path d="M7 12v2"/><path d="M11 12v2"/><path d="M15 12v2"/>
+      </svg>
+      <span class="label">量尺</span>
+    </button>
+
+    <button id="btnGrid" class="btn" type="button" aria-label="3D 網格" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/>
+        <path d="M9 3v18"/><path d="M15 3v18"/>
+      </svg>
+      <span class="label">網格</span>
+    </button>
+
+    <button id="btnExportTop" class="btn primary" type="button" aria-label="匯出">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3v12"/><path d="M7 10l5 5 5-5"/>
+        <path d="M5 19h14"/>
+      </svg>
+      <span class="label">匯出</span>
     </button>
 
     <button id="btnEdit" class="btn" type="button" aria-label="編輯模型" aria-expanded="false">
@@ -517,7 +700,7 @@
         <div class="row-cols">
           <!-- 左：位置 -->
           <div class="col">
-            <div class="col-title">位置</div>
+            <div class="col-title">位置（0.1 吸附）</div>
             <div class="row-sm">
               <label class="k">X</label>
               <input type="range" id="posX" min="-500" max="500" step="0.1" value="0">
@@ -532,6 +715,14 @@
               <label class="k">Z</label>
               <input type="range" id="posZ" min="-500" max="500" step="0.1" value="0">
               <input type="number" id="posZn" class="num-input" value="0" step="0.1">
+            </div>
+            <div class="nudge-row" id="nudgeRow">
+              <button type="button" class="nudge-btn" data-axis="x" data-dir="-1">X−</button>
+              <button type="button" class="nudge-btn" data-axis="x" data-dir="1">X+</button>
+              <button type="button" class="nudge-btn" data-axis="y" data-dir="-1">Y−</button>
+              <button type="button" class="nudge-btn" data-axis="y" data-dir="1">Y+</button>
+              <button type="button" class="nudge-btn" data-axis="z" data-dir="-1">Z−</button>
+              <button type="button" class="nudge-btn" data-axis="z" data-dir="1">Z+</button>
             </div>
           </div>
           <!-- 右：旋轉 -->
@@ -553,6 +744,26 @@
               <input type="number" id="rotZn" class="num-input" value="0" step="1">
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- 一鍵對齊 -->
+      <section class="group">
+        <div class="group-title">一鍵對齊</div>
+        <div class="align-btns">
+          <button type="button" class="btn align-btn" id="alignOrigin">移到原點</button>
+          <button type="button" class="btn align-btn" id="alignFloor">底部貼地</button>
+          <button type="button" class="btn align-btn" id="alignCenterY">高度置中</button>
+        </div>
+        <div class="row-sm" style="margin-top:8px;">
+          <label class="long" style="flex:0 0 36px;">目標</label>
+          <select id="alignTargetSelect" aria-label="對齊目標物件"></select>
+        </div>
+        <div class="align-btns" style="margin-top:6px;">
+          <button type="button" class="btn align-btn" id="alignToObj" data-axes="xyz">對齊中心</button>
+          <button type="button" class="btn align-btn" id="alignToObjX" data-axes="x">對齊 X</button>
+          <button type="button" class="btn align-btn" id="alignToObjY" data-axes="y">對齊 Y</button>
+          <button type="button" class="btn align-btn" id="alignToObjZ" data-axes="z">對齊 Z</button>
         </div>
       </section>
 
@@ -651,7 +862,7 @@
 
     <div class="panel-foot">
       <button id="btnReset" class="btn" type="button">重置變換</button>
-      <button id="btnExport" class="btn primary" type="button">下載 STL</button>
+      <button id="btnExport" class="btn primary" type="button">匯出…</button>
     </div>
   </aside>
 
@@ -669,6 +880,15 @@
     <button id="drawUndo" class="btn" type="button">撤銷</button>
     <button id="drawCancel" class="btn" type="button">取消</button>
     <button id="drawFinish" class="btn primary" type="button">完成</button>
+  </div>
+</div>
+
+<!-- 量尺操作條 -->
+<div id="measureBar">
+  <div class="measure-info" id="measureInfo">點擊模型表面取第一點</div>
+  <div class="actions">
+    <button id="measureClear" class="btn" type="button">清除</button>
+    <button id="measureExit" class="btn primary" type="button">結束量尺</button>
   </div>
 </div>
 
@@ -695,6 +915,52 @@
       <button type="button" class="btn" id="jsLoadExample">載入範例</button>
       <button type="button" class="btn" id="jsClear">清空</button>
       <button type="button" class="btn primary" id="jsRun">執行並載入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 尺寸輸入 Modal -->
+<div id="dimModal" aria-hidden="true">
+  <div class="dim-box" role="dialog" aria-labelledby="dimTitle">
+    <div class="dim-head">
+      <span class="dim-title" id="dimTitle">設定尺寸</span>
+      <button type="button" class="dim-close" id="dimClose" aria-label="關閉">✕</button>
+    </div>
+    <div class="dim-body" id="dimFields">
+      <!-- 動態填入欄位 -->
+    </div>
+    <div class="dim-foot">
+      <button type="button" class="btn" id="dimCancel">取消</button>
+      <button type="button" class="btn primary" id="dimConfirm">建立</button>
+    </div>
+  </div>
+</div>
+
+<!-- 匯出選項 Modal -->
+<div id="exportModal" aria-hidden="true">
+  <div class="dim-box" role="dialog" aria-labelledby="exportTitle">
+    <div class="dim-head">
+      <span class="dim-title" id="exportTitle">匯出模型</span>
+      <button type="button" class="dim-close" id="exportClose" aria-label="關閉">✕</button>
+    </div>
+    <div class="dim-body">
+      <div class="dim-hint" id="exportHint">選擇匯出方式</div>
+      <button type="button" class="btn export-option" id="exportStlBtn" style="width:100%;min-height:44px;margin-top:8px;">
+        ⬇️ 下載 STL 檔案
+      </button>
+      <button type="button" class="btn export-option" id="exportJsB64Btn" style="width:100%;min-height:44px;margin-top:8px;">
+        📋 複製 JS（base64）
+      </button>
+      <button type="button" class="btn export-option" id="exportJsPureBtn" style="width:100%;min-height:44px;margin-top:8px;">
+        📋 複製 JS（純數字）
+      </button>
+      <div class="dim-hint" style="margin-top:10px;">
+        兩種 JS 都可貼到「腳本」視窗執行。<br>
+        base64 較短；純數字不需解碼，檔案較大。
+      </div>
+    </div>
+    <div class="dim-foot">
+      <button type="button" class="btn" id="exportCancel" style="flex:1;">取消</button>
     </div>
   </div>
 </div>
@@ -922,6 +1188,9 @@ window.addEventListener('load', function() {
   var drawPoints = [];
   var drawVisuals = null;
   var drawGrid = null;
+  var sceneGrid = null;   // 對齊用 3D 網格
+  var sceneAxes = null;   // 原點座標軸
+  var gridVisible = false;
 
   var CSG = window.CSG;
   var clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
@@ -980,30 +1249,7 @@ window.addEventListener('load', function() {
     if (open) { panel.classList.add('open'); } else { panel.classList.remove('open'); }
     panel.setAttribute('aria-hidden', String(!open));
     btnEdit.setAttribute('aria-expanded', String(open));
-    
-    // 当面板打开时，自动把相机往上拉并稍微拉远，防止遮挡模型
-    if (open && window.innerWidth <= 760 && !app.classList.contains('is-landscape')) {
-      setTimeout(function() {
-        if (!camera || !controls) return;
-        var pRect = panel.getBoundingClientRect();
-        var vRect = viewport.getBoundingClientRect();
-        var visibleH = vRect.height - pRect.height;
-        
-        if (visibleH > 0) {
-          var dist = camera.position.distanceTo(controls.target);
-          var up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
-          // 平移相机，让模型在屏幕上偏上
-          var shift = dist * 0.2;
-          camera.position.addScaledVector(up, -shift);
-          controls.target.addScaledVector(up, -shift);
-          
-          // 稍微拉远一点点
-          var dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
-          camera.position.copy(controls.target).addScaledVector(dir, dist * 1.15);
-          controls.update();
-        }
-      }, 300);
-    }
+    // 不再自動移動相機／畫面，避免每次開編輯都上移
   }
   
   btnEdit.addEventListener('click', function() { setPanelOpen(!panel.classList.contains('open')); });
@@ -1019,6 +1265,31 @@ window.addEventListener('load', function() {
   document.getElementById('btnZoomIn').addEventListener('click', function() { dolly(0.75); });
   document.getElementById('btnZoomOut').addEventListener('click', function() { dolly(1.33); });
   document.getElementById('btnCenter').addEventListener('click', fitView);
+  document.getElementById('btnMeasure').addEventListener('click', function() {
+    if (measureMode) exitMeasureMode();
+    else enterMeasureMode();
+  });
+  document.getElementById('measureClear').addEventListener('click', clearMeasure);
+  document.getElementById('measureExit').addEventListener('click', exitMeasureMode);
+
+  function setGridVisible(on) {
+    gridVisible = !!on;
+    if (!scene) { init3D(); }
+    if (sceneGrid) sceneGrid.visible = gridVisible;
+    if (sceneAxes) sceneAxes.visible = gridVisible;
+    var btn = document.getElementById('btnGrid');
+    if (btn) {
+      btn.classList.toggle('active', gridVisible);
+      btn.setAttribute('aria-pressed', String(gridVisible));
+    }
+    toast(gridVisible ? '已開啟 3D 網格（每格 5）' : '已關閉網格');
+  }
+
+  function toggleGrid() {
+    setGridVisible(!gridVisible);
+  }
+
+  document.getElementById('btnGrid').addEventListener('click', toggleGrid);
 
   // 綁定滑桿與數字框的雙向連動
   function bindInputs(sldId, numId, cb) {
@@ -1100,7 +1371,37 @@ window.addEventListener('load', function() {
   document.getElementById('btnCSGUnion').addEventListener('click', function() { performCSG('union'); });
   document.getElementById('btnCSGSubtract').addEventListener('click', function() { performCSG('subtract'); });
   document.getElementById('btnReset').addEventListener('click', resetTransform);
-  document.getElementById('btnExport').addEventListener('click', exportSTL);
+  document.getElementById('btnExport').addEventListener('click', openExportModal);
+  document.getElementById('btnExportTop').addEventListener('click', openExportModal);
+  document.getElementById('exportClose').addEventListener('click', closeExportModal);
+  document.getElementById('exportCancel').addEventListener('click', closeExportModal);
+  document.getElementById('exportStlBtn').addEventListener('click', exportSTL);
+  document.getElementById('exportJsB64Btn').addEventListener('click', function() { exportAsJS('base64'); });
+  document.getElementById('exportJsPureBtn').addEventListener('click', function() { exportAsJS('pure'); });
+  document.getElementById('exportModal').addEventListener('click', function(e) {
+    if (e.target === document.getElementById('exportModal')) closeExportModal();
+  });
+
+  // 位置微調 ±0.1
+  var nudgeRow = document.getElementById('nudgeRow');
+  if (nudgeRow) {
+    nudgeRow.addEventListener('click', function(e) {
+      var btn = e.target.closest('.nudge-btn');
+      if (!btn) return;
+      var axis = btn.getAttribute('data-axis');
+      var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
+      nudgeSelected(axis, dir);
+    });
+  }
+
+  // 一鍵對齊
+  document.getElementById('alignOrigin').addEventListener('click', alignToOrigin);
+  document.getElementById('alignFloor').addEventListener('click', alignFloor);
+  document.getElementById('alignCenterY').addEventListener('click', alignCenterY);
+  document.getElementById('alignToObj').addEventListener('click', function() { alignToOther('xyz'); });
+  document.getElementById('alignToObjX').addEventListener('click', function() { alignToOther('x'); });
+  document.getElementById('alignToObjY').addEventListener('click', function() { alignToOther('y'); });
+  document.getElementById('alignToObjZ').addEventListener('click', function() { alignToOther('z'); });
 
   // ---------- JS 腳本生成器 ----------
   var jsModal = document.getElementById('jsModal');
@@ -1369,6 +1670,27 @@ window.addEventListener('load', function() {
       drawGrid.visible = false;
       scene.add(drawGrid);
 
+      // 對齊用網格：200×200，每格 5（適合 10–100mm）
+      sceneGrid = new THREE.GridHelper(200, 40, 0x5b9cff, 0x2a3340);
+      if (Array.isArray(sceneGrid.material)) {
+        sceneGrid.material.forEach(function(m) {
+          m.opacity = 0.65; m.transparent = true; m.depthWrite = false;
+        });
+      } else if (sceneGrid.material) {
+        sceneGrid.material.opacity = 0.65;
+        sceneGrid.material.transparent = true;
+        sceneGrid.material.depthWrite = false;
+      }
+      sceneGrid.visible = false;
+      sceneGrid.raycast = function() {};
+      scene.add(sceneGrid);
+
+      // 原點座標軸（X 紅 / Y 綠 / Z 藍）
+      sceneAxes = new THREE.AxesHelper(30);
+      sceneAxes.visible = false;
+      sceneAxes.raycast = function() {};
+      scene.add(sceneAxes);
+
       bindPointerEvents(canvas);
       animate();
     } catch (err) {
@@ -1406,8 +1728,14 @@ window.addEventListener('load', function() {
   var dragOffset = new THREE.Vector3();
   
   var multiTouch = false;
-  var startDist = 0;
-  var startScale = 1;
+  // 雙指：平移畫面 + 捏合縮放視角（不改物件）
+  var panStartMid = null;
+  var panStartTarget = null;
+  var panStartCam = null;
+  var panStartDist = 1;      // 相機到目標的初始距離
+  var pinchStartDist = 0;    // 兩指初始像素距離
+  var panRight = new THREE.Vector3();
+  var panUp = new THREE.Vector3();
 
   function bindPointerEvents(canvas) {
     canvas.addEventListener('pointerdown', function(e) {
@@ -1417,18 +1745,22 @@ window.addEventListener('load', function() {
         downX = e.clientX; downY = e.clientY; downT = performance.now();
         isDraggingModel = false;
         multiTouch = false;
+        panStartMid = null;
+        pinchStartDist = 0;
         
-        // 檢查是否按在已選取的模型上
+        // 量尺模式不拖模型
+        if (measureMode) return;
+
+        // 檢查是否按在已選取的模型上（單指拖移模型）
         if (selected && !drawMode) {
           toNDC(e.clientX, e.clientY);
           var hits = raycaster.intersectObject(selected, true);
           if (hits.length > 0) {
             isDraggingModel = true;
-            controls.enabled = false; // 暫停相機移動
+            controls.enabled = false;
             
             var camDir = new THREE.Vector3();
             camera.getWorldDirection(camDir);
-            // 建立垂直於相機視線的拖拽平面
             dragPlane.setFromNormalAndCoplanarPoint(camDir, selected.position);
             
             var hitPoint = new THREE.Vector3();
@@ -1439,17 +1771,25 @@ window.addEventListener('load', function() {
           }
         }
       } else if (pointers.size === 2) {
+        // 雙指：取消模型拖移，改為平移 / 縮放整個畫面
         multiTouch = true;
         isDraggingModel = false;
-        
-        if (selected && !drawMode) {
-          controls.enabled = false;
-          var pts = Array.from(pointers.values());
-          startDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          startScale = selected.scale.x;
-        } else {
-          controls.enabled = true;
-        }
+        controls.enabled = false;
+
+        var pts = Array.from(pointers.values());
+        panStartMid = {
+          x: (pts[0].x + pts[1].x) / 2,
+          y: (pts[0].y + pts[1].y) / 2
+        };
+        panStartTarget = controls.target.clone();
+        panStartCam = camera.position.clone();
+        panStartDist = camera.position.distanceTo(controls.target);
+        if (panStartDist < 1e-6) panStartDist = 1;
+        pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+
+        // 相機的右 / 上方向（用於螢幕空間平移）
+        panRight.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+        panUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
       }
     });
 
@@ -1457,37 +1797,73 @@ window.addEventListener('load', function() {
       if (!pointers.has(e.pointerId)) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      if (isDraggingModel && pointers.size === 1) {
+      if (isDraggingModel && pointers.size === 1 && !measureMode) {
         toNDC(e.clientX, e.clientY);
         var hitPoint = new THREE.Vector3();
         raycaster.ray.intersectPlane(dragPlane, hitPoint);
         if (hitPoint) {
           selected.position.copy(hitPoint).add(dragOffset);
+          snapPos3(selected.position);
           selected.updateMatrixWorld(true);
           if (selectionBox) selectionBox.update();
           syncPanelToObject(selected);
         }
-      } else if (multiTouch && pointers.size === 2 && selected) {
+      } else if (multiTouch && pointers.size === 2 && panStartMid) {
         var pts = Array.from(pointers.values());
-        var dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        if (startDist > 0) {
-          var factor = dist / startDist;
-          var newScale = startScale * factor;
-          if (newScale > 0.01 && newScale < 500) {
-            selected.scale.set(newScale, newScale, newScale);
-            selected.updateMatrixWorld(true);
-            if (selectionBox) selectionBox.update();
-            syncPanelToObject(selected);
-          }
+        var midX = (pts[0].x + pts[1].x) / 2;
+        var midY = (pts[0].y + pts[1].y) / 2;
+        var dx = midX - panStartMid.x;
+        var dy = midY - panStartMid.y;
+
+        // 捏合縮放：改變相機與目標的距離
+        var curPinch = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        var zoomFactor = 1;
+        if (pinchStartDist > 10) {
+          zoomFactor = pinchStartDist / Math.max(curPinch, 1);
+          // 限制縮放範圍
+          if (zoomFactor < 0.15) zoomFactor = 0.15;
+          if (zoomFactor > 8) zoomFactor = 8;
         }
+        var newDist = panStartDist * zoomFactor;
+        if (newDist < 0.5) newDist = 0.5;
+        if (newDist > 1e6) newDist = 1e6;
+
+        var rect = renderer.domElement.getBoundingClientRect();
+        var vFov = THREE.MathUtils.degToRad(camera.fov);
+        var worldPerPx = (2 * newDist * Math.tan(vFov / 2)) / Math.max(rect.height, 1);
+
+        var move = new THREE.Vector3()
+          .addScaledVector(panRight, -dx * worldPerPx)
+          .addScaledVector(panUp, dy * worldPerPx);
+
+        // 先平移目標，再依新距離放相機
+        var newTarget = panStartTarget.clone().add(move);
+        var dir = new THREE.Vector3().subVectors(panStartCam, panStartTarget).normalize();
+        camera.position.copy(newTarget).addScaledVector(dir, newDist);
+        controls.target.copy(newTarget);
+        controls.update();
       }
     });
 
     var endPointer = function(e) {
       pointers.delete(e.pointerId);
       
+      if (pointers.size < 2) {
+        multiTouch = false;
+        panStartMid = null;
+        pinchStartDist = 0;
+      }
+
       if (pointers.size === 0) {
-        if (isDraggingModel || multiTouch) {
+        if (isDraggingModel) {
+          controls.enabled = true;
+          if (selected) {
+            snapPos3(selected.position);
+            selected.updateMatrixWorld(true);
+            if (selectionBox) selectionBox.update();
+            syncPanelToObject(selected);
+          }
+        } else {
           controls.enabled = true;
         }
         
@@ -1502,7 +1878,7 @@ window.addEventListener('load', function() {
         
         isDraggingModel = false;
         multiTouch = false;
-        startDist = 0;
+        panStartMid = null;
       }
     };
 
@@ -1517,9 +1893,410 @@ window.addEventListener('load', function() {
     raycaster.setFromCamera(pointer2D, camera);
   }
 
+  // ---------------- 量尺 ----------------
+  var measureMode = false;
+  var measurePoints = []; // { pos: Vector3, label, objName }
+  var measureVisuals = null;
+  var measureSnapPoints = []; // { pos, label, objName, kind }
+  var measureSnapVisuals = null;
+
+  function setMeasureInfo(html) {
+    var el = document.getElementById('measureInfo');
+    if (el) el.innerHTML = html;
+  }
+
+  function clearMeasureVisuals() {
+    if (measureVisuals && scene) {
+      scene.remove(measureVisuals);
+      measureVisuals.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+    }
+    measureVisuals = null;
+    if (measureSnapVisuals && scene) {
+      scene.remove(measureSnapVisuals);
+      measureSnapVisuals.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+    }
+    measureSnapVisuals = null;
+  }
+
+  function estimateSceneScale() {
+    var markR = 0.3;
+    if (objects.length) {
+      var box = new THREE.Box3();
+      objects.forEach(function(o) { o.updateMatrixWorld(true); box.expandByObject(o); });
+      if (!box.isEmpty()) {
+        var s = box.getSize(new THREE.Vector3());
+        markR = Math.max(s.x, s.y, s.z) * 0.012;
+        if (markR < 0.15) markR = 0.15;
+      }
+    }
+    return markR;
+  }
+
+  // 從所有物件收集可吸附的特徵點（頂點／圓形 8 點／包圍盒極值）
+  function rebuildMeasureSnaps() {
+    measureSnapPoints = [];
+    if (!objects.length) return;
+
+    var tmpV = new THREE.Vector3();
+    var quant = 1000; // 0.001 精度去重
+
+    objects.forEach(function(root) {
+      root.updateMatrixWorld(true);
+      var objName = root.userData.name || '物件';
+      var box = new THREE.Box3().setFromObject(root);
+      if (!box.isEmpty()) {
+        var c = box.getCenter(new THREE.Vector3());
+        var min = box.min, max = box.max;
+        // 包圍盒中心與 XYZ 極值中點（方便跨物件量軸向）
+        measureSnapPoints.push({ pos: c.clone(), label: '中心', objName: objName, kind: 'box' });
+        measureSnapPoints.push({ pos: new THREE.Vector3(min.x, c.y, c.z), label: 'X最小', objName: objName, kind: 'box' });
+        measureSnapPoints.push({ pos: new THREE.Vector3(max.x, c.y, c.z), label: 'X最大', objName: objName, kind: 'box' });
+        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, min.y, c.z), label: 'Y最小', objName: objName, kind: 'box' });
+        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, max.y, c.z), label: 'Y最大', objName: objName, kind: 'box' });
+        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, c.y, min.z), label: 'Z最小', objName: objName, kind: 'box' });
+        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, c.y, max.z), label: 'Z最大', objName: objName, kind: 'box' });
+      }
+
+      root.traverse(function(child) {
+        if (!child.isMesh || !child.geometry) return;
+        var geo = child.geometry;
+        var posAttr = geo.attributes.position;
+        if (!posAttr) return;
+        var mat = child.matrixWorld;
+        var verts = [];
+        var seen = {};
+        for (var i = 0; i < posAttr.count; i++) {
+          tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(mat);
+          var key = Math.round(tmpV.x * quant) + ',' + Math.round(tmpV.y * quant) + ',' + Math.round(tmpV.z * quant);
+          if (seen[key]) continue;
+          seen[key] = true;
+          verts.push(tmpV.clone());
+        }
+        if (!verts.length) return;
+
+        // 依 Y 分層，偵測圓形截面（>32 點視為圓）
+        var layers = {};
+        var yBin = 0.5; // 0.5 單位一層
+        verts.forEach(function(v) {
+          var yk = Math.round(v.y / yBin) * yBin;
+          var k = yk.toFixed(2);
+          if (!layers[k]) layers[k] = [];
+          layers[k].push(v);
+        });
+
+        var usedInCircle = {};
+        Object.keys(layers).forEach(function(k) {
+          var pts = layers[k];
+          if (pts.length <= 32) return;
+
+          var cx = 0, cz = 0;
+          pts.forEach(function(p) { cx += p.x; cz += p.z; });
+          cx /= pts.length; cz /= pts.length;
+
+          var radii = pts.map(function(p) {
+            return Math.hypot(p.x - cx, p.z - cz);
+          });
+          var meanR = 0;
+          radii.forEach(function(r) { meanR += r; });
+          meanR /= radii.length;
+          if (meanR < 0.05) return;
+
+          var varSum = 0;
+          radii.forEach(function(r) { varSum += (r - meanR) * (r - meanR); });
+          var std = Math.sqrt(varSum / radii.length);
+          // 半徑變異小 → 視為圓
+          if (std > meanR * 0.12) return;
+
+          var yAvg = 0;
+          pts.forEach(function(p) { yAvg += p.y; });
+          yAvg /= pts.length;
+
+          // 只保留 8 個基準點（每 45°）
+          for (var a = 0; a < 8; a++) {
+            var ang = (a / 8) * Math.PI * 2;
+            var px = cx + meanR * Math.cos(ang);
+            var pz = cz + meanR * Math.sin(ang);
+            measureSnapPoints.push({
+              pos: new THREE.Vector3(px, yAvg, pz),
+              label: '圓' + (a * 45) + '°',
+              objName: objName,
+              kind: 'circle'
+            });
+          }
+          // 圓心
+          measureSnapPoints.push({
+            pos: new THREE.Vector3(cx, yAvg, cz),
+            label: '圓心',
+            objName: objName,
+            kind: 'circle'
+          });
+
+          pts.forEach(function(p) {
+            var key = Math.round(p.x * quant) + ',' + Math.round(p.y * quant) + ',' + Math.round(p.z * quant);
+            usedInCircle[key] = true;
+          });
+        });
+
+        // 非圓形的頂點：若數量不多則全部作為吸附點
+        var remain = [];
+        verts.forEach(function(v) {
+          var key = Math.round(v.x * quant) + ',' + Math.round(v.y * quant) + ',' + Math.round(v.z * quant);
+          if (!usedInCircle[key]) remain.push(v);
+        });
+        if (remain.length <= 64) {
+          remain.forEach(function(v) {
+            measureSnapPoints.push({ pos: v, label: '頂點', objName: objName, kind: 'vertex' });
+          });
+        } else {
+          // 太多則只保留外圍抽樣
+          var step = Math.ceil(remain.length / 48);
+          for (var i = 0; i < remain.length; i += step) {
+            measureSnapPoints.push({ pos: remain[i], label: '頂點', objName: objName, kind: 'vertex' });
+          }
+        }
+      });
+    });
+  }
+
+  function showMeasureSnapMarkers() {
+    if (measureSnapVisuals && scene) {
+      scene.remove(measureSnapVisuals);
+      measureSnapVisuals.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      measureSnapVisuals = null;
+    }
+    if (!measureMode || !measureSnapPoints.length || !scene) return;
+
+    measureSnapVisuals = new THREE.Group();
+    measureSnapVisuals.raycast = function() {};
+    var r = estimateSceneScale() * 0.45;
+    var geo = new THREE.SphereGeometry(r, 8, 8);
+    var matCircle = new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.85, depthTest: false });
+    var matBox = new THREE.MeshBasicMaterial({ color: 0x74c0fc, transparent: true, opacity: 0.7, depthTest: false });
+    var matVert = new THREE.MeshBasicMaterial({ color: 0x868e96, transparent: true, opacity: 0.55, depthTest: false });
+
+    measureSnapPoints.forEach(function(sp) {
+      var mat = sp.kind === 'circle' ? matCircle : (sp.kind === 'box' ? matBox : matVert);
+      var m = new THREE.Mesh(geo, mat);
+      m.position.copy(sp.pos);
+      m.renderOrder = 990;
+      m.raycast = function() {};
+      measureSnapVisuals.add(m);
+    });
+    scene.add(measureSnapVisuals);
+  }
+
+  function findNearestSnap(worldHint, clientX, clientY) {
+    if (!measureSnapPoints.length) return null;
+    // 優先：與點擊射線最近的吸附點（螢幕空間）
+    var rect = renderer.domElement.getBoundingClientRect();
+    var best = null;
+    var bestScore = Infinity;
+    var maxPx = Math.max(rect.width, rect.height) * 0.08; // 容許約 8% 螢幕距離
+
+    measureSnapPoints.forEach(function(sp) {
+      var projected = sp.pos.clone().project(camera);
+      if (projected.z < -1 || projected.z > 1) return;
+      var sx = (projected.x * 0.5 + 0.5) * rect.width + rect.left;
+      var sy = (-projected.y * 0.5 + 0.5) * rect.height + rect.top;
+      var dpx = Math.hypot(sx - clientX, sy - clientY);
+      if (dpx > maxPx) return;
+      // 結合與 hint 的世界距離
+      var worldD = worldHint ? sp.pos.distanceTo(worldHint) : 0;
+      var score = dpx + worldD * 0.5;
+      if (score < bestScore) {
+        bestScore = score;
+        best = sp;
+      }
+    });
+    return best;
+  }
+
+  function updateMeasureVisuals() {
+    // 保留吸附點標記，只重畫選取的兩點
+    if (measureVisuals && scene) {
+      scene.remove(measureVisuals);
+      measureVisuals.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      measureVisuals = null;
+    }
+    if (!measurePoints.length || !scene) return;
+
+    measureVisuals = new THREE.Group();
+    measureVisuals.raycast = function() {};
+
+    var markR = estimateSceneScale();
+    var dotGeo = new THREE.SphereGeometry(markR, 12, 12);
+    var colors = [0xff6b6b, 0x51cf66];
+    measurePoints.forEach(function(p, i) {
+      var mat = new THREE.MeshBasicMaterial({ color: colors[i] || 0x5b9cff, depthTest: false });
+      var d = new THREE.Mesh(dotGeo, mat);
+      d.position.copy(p.pos);
+      d.renderOrder = 998;
+      d.raycast = function() {};
+      measureVisuals.add(d);
+    });
+
+    if (measurePoints.length === 2) {
+      var lineGeo = new THREE.BufferGeometry().setFromPoints([measurePoints[0].pos, measurePoints[1].pos]);
+      var lineMat = new THREE.LineBasicMaterial({ color: 0xffd43b, depthTest: false });
+      var line = new THREE.Line(lineGeo, lineMat);
+      line.renderOrder = 997;
+      line.raycast = function() {};
+      measureVisuals.add(line);
+
+      // 軸向輔助線（XYZ 分量）
+      var a = measurePoints[0].pos;
+      var b = measurePoints[1].pos;
+      var midXZ = new THREE.Vector3(b.x, a.y, a.z);
+      var midXYZ = new THREE.Vector3(b.x, b.y, a.z);
+      var axisMatX = new THREE.LineBasicMaterial({ color: 0xff6b6b, depthTest: false, transparent: true, opacity: 0.7 });
+      var axisMatY = new THREE.LineBasicMaterial({ color: 0x51cf66, depthTest: false, transparent: true, opacity: 0.7 });
+      var axisMatZ = new THREE.LineBasicMaterial({ color: 0x4dabf7, depthTest: false, transparent: true, opacity: 0.7 });
+      measureVisuals.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, midXZ]), axisMatX));
+      measureVisuals.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([midXZ, midXYZ]), axisMatY));
+      measureVisuals.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([midXYZ, b]), axisMatZ));
+    }
+
+    scene.add(measureVisuals);
+  }
+
+  function getObjectSizeInfo(obj) {
+    if (!obj) return null;
+    obj.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return null;
+    var size = box.getSize(new THREE.Vector3());
+    return {
+      x: Math.round(size.x * 100) / 100,
+      y: Math.round(size.y * 100) / 100,
+      z: Math.round(size.z * 100) / 100
+    };
+  }
+
+  function refreshMeasureInfo() {
+    if (!measureMode) return;
+    var sizeHtml = '';
+    if (selected) {
+      var sz = getObjectSizeInfo(selected);
+      if (sz) {
+        sizeHtml = '<div class="dim3">選取物件：' +
+          sz.x.toFixed(2) + ' × ' + sz.y.toFixed(2) + ' × ' + sz.z.toFixed(2) + '</div>';
+      }
+    }
+
+    if (measurePoints.length === 0) {
+      setMeasureInfo('點擊吸附點取第 1 點（黃=圓／藍=包圍盒）' + sizeHtml);
+    } else if (measurePoints.length === 1) {
+      var p0 = measurePoints[0];
+      setMeasureInfo(
+        '① ' + escapeHtml(p0.objName) + ' · ' + escapeHtml(p0.label) +
+        '<br>再點第 2 點（可跨物件）' + sizeHtml
+      );
+    } else {
+      var a = measurePoints[0], b = measurePoints[1];
+      var d = a.pos.distanceTo(b.pos);
+      var dx = b.pos.x - a.pos.x;
+      var dy = b.pos.y - a.pos.y;
+      var dz = b.pos.z - a.pos.z;
+      setMeasureInfo(
+        '① ' + escapeHtml(a.objName) + ' · ' + escapeHtml(a.label) +
+        ' → ② ' + escapeHtml(b.objName) + ' · ' + escapeHtml(b.label) +
+        '<br>距離 <b>' + d.toFixed(2) + '</b>' +
+        '　<span style="color:#ff6b6b">ΔX ' + dx.toFixed(2) + '</span>' +
+        '　<span style="color:#51cf66">ΔY ' + dy.toFixed(2) + '</span>' +
+        '　<span style="color:#4dabf7">ΔZ ' + dz.toFixed(2) + '</span>' +
+        sizeHtml
+      );
+    }
+  }
+
+  function addMeasurePoint(clientX, clientY) {
+    if (!scene || !camera) return;
+    if (!measureSnapPoints.length) rebuildMeasureSnaps();
+
+    toNDC(clientX, clientY);
+    var hits = objects.length ? raycaster.intersectObjects(objects, true) : [];
+    var hint = hits.length ? hits[0].point : null;
+
+    var snap = findNearestSnap(hint, clientX, clientY);
+    if (!snap) {
+      toast('請點靠近特徵點（圓點／頂點／包圍盒點）');
+      return;
+    }
+
+    if (measurePoints.length >= 2) measurePoints = [];
+    measurePoints.push({
+      pos: snap.pos.clone(),
+      label: snap.label,
+      objName: snap.objName
+    });
+    updateMeasureVisuals();
+    refreshMeasureInfo();
+  }
+
+  function enterMeasureMode() {
+    if (!scene) { init3D(); }
+    if (!scene) return;
+    if (drawMode) exitDrawMode();
+    measureMode = true;
+    measurePoints = [];
+    clearMeasureVisuals();
+    rebuildMeasureSnaps();
+    showMeasureSnapMarkers();
+    var bar = document.getElementById('measureBar');
+    if (bar) bar.classList.add('show');
+    var btn = document.getElementById('btnMeasure');
+    if (btn) {
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+    setPanelOpen(false);
+    refreshMeasureInfo();
+    toast('量尺：吸附特徵點（圓形僅 8 點）');
+  }
+
+  function exitMeasureMode() {
+    measureMode = false;
+    measurePoints = [];
+    measureSnapPoints = [];
+    clearMeasureVisuals();
+    var bar = document.getElementById('measureBar');
+    if (bar) bar.classList.remove('show');
+    var btn = document.getElementById('btnMeasure');
+    if (btn) {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  function clearMeasure() {
+    measurePoints = [];
+    if (measureVisuals && scene) {
+      scene.remove(measureVisuals);
+      measureVisuals.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      measureVisuals = null;
+    }
+    refreshMeasureInfo();
+  }
+
   function handleTap(clientX, clientY) {
     if (!scene || !camera) { init3D(); return; }
     if (drawMode) { addDrawPoint(clientX, clientY); return; }
+    if (measureMode) { addMeasurePoint(clientX, clientY); return; }
 
     toNDC(clientX, clientY);
     var hits = objects.length ? raycaster.intersectObjects(objects, true) : [];
@@ -1554,6 +2331,10 @@ window.addEventListener('load', function() {
     refreshObjectList();
     selectObject(obj);
     updateHint();
+    if (measureMode) {
+      rebuildMeasureSnaps();
+      showMeasureSnapMarkers();
+    }
   }
 
   function selectObject(obj) {
@@ -1592,6 +2373,8 @@ window.addEventListener('load', function() {
 
     refreshObjectList();
     updateCSGDropdowns();
+    updateAlignDropdown();
+    if (measureMode) refreshMeasureInfo();
   }
 
   function removeObject(obj) {
@@ -1703,19 +2486,151 @@ window.addEventListener('load', function() {
   }
 
   // ---------------- 變換與材質 ----------------
+  // 位置吸附 0.1
+  var SNAP = 0.1;
+  function snap01(v) {
+    return Math.round(v / SNAP) * SNAP;
+  }
+  function snapPos3(vec) {
+    vec.x = snap01(vec.x);
+    vec.y = snap01(vec.y);
+    vec.z = snap01(vec.z);
+    return vec;
+  }
+
   function applyTransform() {
     if (!selected || syncing) return;
     
-    var px = getVal('posX'), py = getVal('posY'), pz = getVal('posZ');
+    var px = snap01(getVal('posX'));
+    var py = snap01(getVal('posY'));
+    var pz = snap01(getVal('posZ'));
     var rx = getVal('rotX'), ry = getVal('rotY'), rz = getVal('rotZ');
     var sc = getVal('scaleNum');
     if (sc <= 0) sc = 0.01;
+
+    // 回寫吸附後的值到面板
+    syncing = true;
+    var setPair = function(sldId, numId, val) {
+      var s = document.getElementById(sldId);
+      var n = document.getElementById(numId);
+      if (s) s.value = val;
+      if (n) n.value = val.toFixed(1);
+    };
+    setPair('posX', 'posXn', px);
+    setPair('posY', 'posYn', py);
+    setPair('posZ', 'posZn', pz);
+    syncing = false;
 
     selected.position.set(px, py, pz);
     selected.rotation.set(rx * DEG, ry * DEG, rz * DEG);
     selected.scale.setScalar(sc);
     selected.updateMatrixWorld(true);
     if (selectionBox) selectionBox.update();
+  }
+
+  function nudgeSelected(axis, dir) {
+    if (!selected) { toast('請先選取物件'); return; }
+    var delta = SNAP * dir;
+    if (axis === 'x') selected.position.x = snap01(selected.position.x + delta);
+    if (axis === 'y') selected.position.y = snap01(selected.position.y + delta);
+    if (axis === 'z') selected.position.z = snap01(selected.position.z + delta);
+    selected.updateMatrixWorld(true);
+    if (selectionBox) selectionBox.update();
+    syncPanelToObject(selected);
+  }
+
+  // ---------------- 一鍵對齊 ----------------
+  function getWorldCenter(obj) {
+    obj.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return obj.position.clone();
+    return box.getCenter(new THREE.Vector3());
+  }
+
+  function getWorldBox(obj) {
+    obj.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(obj);
+  }
+
+  function applyPositionDelta(obj, dx, dy, dz) {
+    obj.position.x = snap01(obj.position.x + dx);
+    obj.position.y = snap01(obj.position.y + dy);
+    obj.position.z = snap01(obj.position.z + dz);
+    obj.updateMatrixWorld(true);
+    if (selectionBox && selected === obj) selectionBox.update();
+    if (selected === obj) syncPanelToObject(obj);
+  }
+
+  function alignToOrigin() {
+    if (!selected) { toast('請先選取物件'); return; }
+    var c = getWorldCenter(selected);
+    applyPositionDelta(selected, -c.x, -c.y, -c.z);
+    toast('已移到原點（中心對齊 0,0,0）');
+  }
+
+  function alignFloor() {
+    if (!selected) { toast('請先選取物件'); return; }
+    var box = getWorldBox(selected);
+    if (box.isEmpty()) return;
+    // 把包圍盒底部移到 Y=0
+    applyPositionDelta(selected, 0, -box.min.y, 0);
+    toast('已底部貼地（Y=0）');
+  }
+
+  function alignCenterY() {
+    if (!selected) { toast('請先選取物件'); return; }
+    var c = getWorldCenter(selected);
+    applyPositionDelta(selected, 0, -c.y, 0);
+    toast('已高度置中（中心 Y=0）');
+  }
+
+  function updateAlignDropdown() {
+    var select = document.getElementById('alignTargetSelect');
+    if (!select) return;
+    var prev = select.value;
+    select.innerHTML = '';
+    if (!selected) {
+      select.innerHTML = '<option value="">請先選取物件</option>';
+      return;
+    }
+    var others = objects.filter(function(o) { return o !== selected; });
+    if (!others.length) {
+      select.innerHTML = '<option value="">無其他物件</option>';
+      return;
+    }
+    others.forEach(function(o) {
+      var opt = document.createElement('option');
+      opt.value = o.uuid;
+      opt.textContent = o.userData.name || '物件';
+      select.appendChild(opt);
+    });
+    if (prev) {
+      for (var i = 0; i < select.options.length; i++) {
+        if (select.options[i].value === prev) { select.value = prev; break; }
+      }
+    }
+  }
+
+  function alignToOther(axes) {
+    if (!selected) { toast('請先選取物件'); return; }
+    var select = document.getElementById('alignTargetSelect');
+    var tid = select ? select.value : '';
+    var target = null;
+    for (var i = 0; i < objects.length; i++) {
+      if (objects[i].uuid === tid) { target = objects[i]; break; }
+    }
+    if (!target) { toast('請選擇要對齊的目標物件'); return; }
+
+    var cSel = getWorldCenter(selected);
+    var cTgt = getWorldCenter(target);
+    var dx = 0, dy = 0, dz = 0;
+    if (!axes || axes.indexOf('x') >= 0) dx = cTgt.x - cSel.x;
+    if (!axes || axes.indexOf('y') >= 0) dy = cTgt.y - cSel.y;
+    if (!axes || axes.indexOf('z') >= 0) dz = cTgt.z - cSel.z;
+    applyPositionDelta(selected, dx, dy, dz);
+
+    var label = (!axes || axes === 'xyz') ? '中心' : axes.toUpperCase();
+    toast('已對齊' + label + ' → ' + (target.userData.name || '目標'));
   }
 
   function applyMaterial() {
@@ -1989,110 +2904,465 @@ window.addEventListener('load', function() {
     reader.readAsArrayBuffer(file);
   }
 
-  function exportSTL() {
-    if (!objects.length) { toast('沒有可匯出的物件'); return; }
-    try {
-      var tris = [];
-      var vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+  function buildSTLBuffer() {
+    if (!objects.length) return null;
+    var tris = [];
+    var vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
 
-      objects.forEach(function(root) {
-        root.updateMatrixWorld(true);
-        root.traverse(function(child) {
-          if (!child.isMesh || !child.geometry) return;
-          var geo = child.geometry;
-          var pos = geo.attributes.position;
-          if (!pos) return;
-          var index = geo.index;
-          var m = child.matrixWorld;
-          var total = index ? index.count : pos.count;
-          for (var i = 0; i + 2 < total; i += 3) {
-            var ia = index ? index.getX(i) : i;
-            var ib = index ? index.getX(i + 1) : i + 1;
-            var ic = index ? index.getX(i + 2) : i + 2;
-            vA.fromBufferAttribute(pos, ia).applyMatrix4(m);
-            vB.fromBufferAttribute(pos, ib).applyMatrix4(m);
-            vC.fromBufferAttribute(pos, ic).applyMatrix4(m);
-            tris.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
-          }
-        });
+    objects.forEach(function(root) {
+      root.updateMatrixWorld(true);
+      root.traverse(function(child) {
+        if (!child.isMesh || !child.geometry) return;
+        var geo = child.geometry;
+        var pos = geo.attributes.position;
+        if (!pos) return;
+        var index = geo.index;
+        var m = child.matrixWorld;
+        var total = index ? index.count : pos.count;
+        for (var i = 0; i + 2 < total; i += 3) {
+          var ia = index ? index.getX(i) : i;
+          var ib = index ? index.getX(i + 1) : i + 1;
+          var ic = index ? index.getX(i + 2) : i + 2;
+          vA.fromBufferAttribute(pos, ia).applyMatrix4(m);
+          vB.fromBufferAttribute(pos, ib).applyMatrix4(m);
+          vC.fromBufferAttribute(pos, ic).applyMatrix4(m);
+          tris.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+        }
       });
+    });
 
-      var count = tris.length / 9;
-      if (!count) { toast('沒有可匯出的三角形'); return; }
+    var count = tris.length / 9;
+    if (!count) return null;
 
-      var buf = new ArrayBuffer(84 + count * 50);
-      var dv  = new DataView(buf);
-      dv.setUint32(80, count, true);
+    var buf = new ArrayBuffer(84 + count * 50);
+    var dv  = new DataView(buf);
+    var header = 'Binary STL from STL Viewer';
+    for (var hi = 0; hi < 80; hi++) {
+      dv.setUint8(hi, hi < header.length ? header.charCodeAt(hi) : 0);
+    }
+    dv.setUint32(80, count, true);
 
-      var off = 84;
-      var n  = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    var off = 84;
+    var n  = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
 
-      for (var i = 0; i < count; i++) {
-        var b = i * 9;
-        e1.set(tris[b+3]-tris[b], tris[b+4]-tris[b+1], tris[b+5]-tris[b+2]);
-        e2.set(tris[b+6]-tris[b], tris[b+7]-tris[b+1], tris[b+8]-tris[b+2]);
-        n.crossVectors(e1, e2);
-        if (n.lengthSq() > 0) n.normalize();
+    for (var i = 0; i < count; i++) {
+      var b = i * 9;
+      e1.set(tris[b+3]-tris[b], tris[b+4]-tris[b+1], tris[b+5]-tris[b+2]);
+      e2.set(tris[b+6]-tris[b], tris[b+7]-tris[b+1], tris[b+8]-tris[b+2]);
+      n.crossVectors(e1, e2);
+      if (n.lengthSq() > 0) n.normalize();
 
-        dv.setFloat32(off, n.x, true); off += 4;
-        dv.setFloat32(off, n.y, true); off += 4;
-        dv.setFloat32(off, n.z, true); off += 4;
-        for (var k = 0; k < 9; k++) { dv.setFloat32(off, tris[b + k], true); off += 4; }
-        dv.setUint16(off, 0, true); off += 2;
-      }
+      dv.setFloat32(off, n.x, true); off += 4;
+      dv.setFloat32(off, n.y, true); off += 4;
+      dv.setFloat32(off, n.z, true); off += 4;
+      for (var k = 0; k < 9; k++) { dv.setFloat32(off, tris[b + k], true); off += 4; }
+      dv.setUint16(off, 0, true); off += 2;
+    }
+    return { buffer: buf, count: count };
+  }
 
-      var blob = new Blob([buf], { type: 'model/stl' });
+  function openExportModal() {
+    if (!objects.length) { toast('沒有可匯出的物件'); return; }
+    var modal = document.getElementById('exportModal');
+    var hint = document.getElementById('exportHint');
+    if (hint) hint.textContent = '目前場景共 ' + objects.length + ' 個物件，選擇匯出方式：';
+    if (modal) {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function closeExportModal() {
+    var modal = document.getElementById('exportModal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function exportSTL() {
+    try {
+      var result = buildSTLBuffer();
+      if (!result) { toast('沒有可匯出的模型'); return; }
+      var blob = new Blob([result.buffer], { type: 'model/stl' });
       var url  = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
       a.download = 'model_edited.stl';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
-      toast('已匯出 ' + count.toLocaleString() + ' 個三角形');
+      closeExportModal();
+      toast('已下載 STL');
     } catch (err) { console.error(err); toast('匯出失敗'); }
+  }
+
+  function arrayBufferToBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var chunk = 0x8000;
+    var parts = [];
+    for (var i = 0; i < bytes.length; i += chunk) {
+      parts.push(String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + chunk, bytes.length))));
+    }
+    return btoa(parts.join(''));
+  }
+
+  function buildPureJsCode(buffer, triCount) {
+    var bytes = new Uint8Array(buffer);
+    // 拆成多段數字陣列，避免單行過長
+    var lines = [];
+    var row = [];
+    for (var i = 0; i < bytes.length; i++) {
+      row.push(String(bytes[i]));
+      if (row.length >= 32) {
+        lines.push(row.join(','));
+        row = [];
+      }
+    }
+    if (row.length) lines.push(row.join(','));
+
+    var body = lines.map(function(line, idx) {
+      return (idx === 0 ? '  var data = [' : '    ') + line +
+        (idx === lines.length - 1 ? '];' : ',');
+    }).join('\n');
+
+    return [
+      '// 由 STL 瀏覽器匯出（純數字）· ' + triCount + ' triangles · ' + bytes.length + ' bytes',
+      'function generateSTL() {',
+      body,
+      '  var buf = new ArrayBuffer(data.length);',
+      '  var view = new Uint8Array(buf);',
+      '  for (var i = 0; i < data.length; i++) view[i] = data[i] & 0xff;',
+      '  return buf;',
+      '}'
+    ].join('\n');
+  }
+
+  function buildBase64JsCode(buffer, triCount) {
+    var b64 = arrayBufferToBase64(buffer);
+    return [
+      '// 由 STL 瀏覽器匯出（base64）· ' + triCount + ' triangles',
+      'function generateSTL() {',
+      '  var b64 = "' + b64 + '";',
+      '  var bin = atob(b64);',
+      '  var buf = new ArrayBuffer(bin.length);',
+      '  var view = new Uint8Array(buf);',
+      '  for (var i = 0; i < bin.length; i++) view[i] = bin.charCodeAt(i);',
+      '  return buf;',
+      '}'
+    ].join('\n');
+  }
+
+  function copyTextToClipboard(code, okMsg) {
+    var done = function(ok) {
+      closeExportModal();
+      if (ok) toast(okMsg || '已複製 JS，可貼到「腳本」視窗');
+      else toast('複製失敗，請手動全選複製');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function() { done(true); }).catch(function() {
+        fallbackCopyText(code, done);
+      });
+    } else {
+      fallbackCopyText(code, done);
+    }
+  }
+
+  // mode: 'base64' | 'pure'
+  function exportAsJS(mode) {
+    try {
+      var result = buildSTLBuffer();
+      if (!result) { toast('沒有可匯出的模型'); return; }
+      var code = (mode === 'pure')
+        ? buildPureJsCode(result.buffer, result.count)
+        : buildBase64JsCode(result.buffer, result.count);
+      var msg = (mode === 'pure')
+        ? '已複製純數字 JS'
+        : '已複製 base64 JS';
+      copyTextToClipboard(code, msg);
+    } catch (err) { console.error(err); toast('匯出 JS 失敗'); }
+  }
+
+  function fallbackCopyText(text, cb) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      cb(!!ok);
+    } catch (e) {
+      cb(false);
+    }
   }
 
   var SHAPE_NAMES = { box: '立方體', sphere: '球體', cylinder: '圓柱', cone: '圓錐', torus: '圓環', plane: '平面' };
 
-  function createPrimitive(type) {
-    if (!scene) { init3D(); }
-    if (!scene) { toast('3D 引擎無法啟動'); return; }
+  // 各形狀的尺寸欄位定義（step 固定 0.1）
+  var SHAPE_DIMS = {
+    box: [
+      { key: 'w', label: '寬度', def: 20 },
+      { key: 'h', label: '高度', def: 20 },
+      { key: 'd', label: '深度', def: 20 }
+    ],
+    sphere: [
+      { key: 'd', label: '直徑', def: 20 }
+    ],
+    cylinder: [
+      { key: 'dt', label: '頂部直徑', def: 20 },
+      { key: 'db', label: '底部直徑', def: 20 },
+      { key: 'h', label: '高度', def: 20 }
+    ],
+    cone: [
+      { key: 'd', label: '底部直徑', def: 20 },
+      { key: 'h', label: '高度', def: 20 }
+    ],
+    torus: [
+      { key: 'D', label: '環直徑', def: 30 },
+      { key: 'd', label: '管直徑', def: 8 }
+    ],
+    plane: [
+      { key: 'w', label: '寬度', def: 20 },
+      { key: 'h', label: '高度', def: 20 }
+    ]
+  };
 
-    // 自適應新模型大小
-    var S = 1;
+  var pendingShapeType = null;
+
+  function guessDefaultSize() {
+    // 預設以 10–100 mm 常用範圍為主
+    var S = 20;
     if (objects.length > 0) {
       var box = new THREE.Box3();
       objects.forEach(function(o) { o.updateMatrixWorld(true); box.expandByObject(o); });
       if (!box.isEmpty()) {
         var s = box.getSize(new THREE.Vector3());
-        S = Math.max(s.x, s.y, s.z) * 0.4; 
+        S = Math.max(s.x, s.y, s.z) * 0.5;
       }
-    } else {
-      var dist = camera.position.distanceTo(controls.target);
-      S = dist * 0.2;
     }
-    if (S <= 0) S = 1;
+    // 限制在合理加工尺寸
+    if (S < 5) S = 10;
+    if (S > 100) S = 40;
+    // 四捨五入到 0.1
+    return Math.round(S * 10) / 10;
+  }
+
+  function openDimModal(type) {
+    var fields = SHAPE_DIMS[type];
+    if (!fields) return;
+
+    pendingShapeType = type;
+    var titleEl = document.getElementById('dimTitle');
+    if (titleEl) titleEl.textContent = '設定尺寸 · ' + (SHAPE_NAMES[type] || type);
+
+    var container = document.getElementById('dimFields');
+    if (!container) return;
+    container.innerHTML = '';
+
+    var base = guessDefaultSize();
+    fields.forEach(function(f) {
+      // 依欄位比例給預設值（直徑／邊長皆以 base 為主）
+      var defVal = f.def;
+      if (type === 'box' || type === 'plane') defVal = base;
+      else if (type === 'sphere') defVal = base;
+      else if (type === 'cylinder') {
+        if (f.key === 'h') defVal = base;
+        else defVal = base;
+      } else if (type === 'cone') {
+        if (f.key === 'h') defVal = base;
+        else defVal = base;
+      } else if (type === 'torus') {
+        if (f.key === 'D') defVal = base;
+        else defVal = Math.round(base * 0.25 * 10) / 10;
+      }
+      if (!(defVal > 0)) defVal = f.def;
+
+      var row = document.createElement('div');
+      row.className = 'dim-row';
+      row.innerHTML =
+        '<label for="dim_' + f.key + '">' + f.label + '</label>' +
+        '<input type="number" id="dim_' + f.key + '" min="0.1" step="0.1" value="' + defVal.toFixed(1) + '">';
+      container.appendChild(row);
+    });
+
+    // 顏色選擇
+    var colorRow = document.createElement('div');
+    colorRow.className = 'dim-color-row';
+    var presets = ['#63b8ff', '#ff6b6b', '#51cf66', '#fcc419', '#cc5de8', '#20c997', '#ff922b', '#e8eef6'];
+    var swatchesHtml = presets.map(function(c, i) {
+      return '<button type="button" class="dim-swatch' + (i === 0 ? ' active' : '') +
+        '" data-color="' + c + '" style="background:' + c + ';" aria-label="顏色 ' + c + '"></button>';
+    }).join('');
+    colorRow.innerHTML =
+      '<label for="dimColor">顏色</label>' +
+      '<input type="color" id="dimColor" value="#63b8ff">' +
+      '<div class="dim-swatches">' + swatchesHtml + '</div>';
+    container.appendChild(colorRow);
+
+    // 色票與 color input 連動
+    var colorInput = colorRow.querySelector('#dimColor');
+    var swatches = colorRow.querySelectorAll('.dim-swatch');
+    swatches.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var c = btn.getAttribute('data-color');
+        if (colorInput) colorInput.value = c;
+        swatches.forEach(function(s) { s.classList.remove('active'); });
+        btn.classList.add('active');
+      });
+    });
+    if (colorInput) {
+      colorInput.addEventListener('input', function() {
+        swatches.forEach(function(s) {
+          s.classList.toggle('active', s.getAttribute('data-color').toLowerCase() === colorInput.value.toLowerCase());
+        });
+      });
+    }
+
+    var hint = document.createElement('div');
+    hint.className = 'dim-hint';
+    hint.textContent = '單位與模型一致（通常為 mm）。位置移動會吸附 0.1 格。';
+    container.appendChild(hint);
+
+    var modal = document.getElementById('dimModal');
+    if (modal) {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    }
+    // 聚焦第一個輸入
+    setTimeout(function() {
+      var first = document.getElementById('dim_' + fields[0].key);
+      if (first) { first.focus(); first.select(); }
+    }, 50);
+  }
+
+  function closeDimModal() {
+    var modal = document.getElementById('dimModal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    pendingShapeType = null;
+  }
+
+  function readDimValues(type) {
+    var fields = SHAPE_DIMS[type];
+    if (!fields) return null;
+    var vals = {};
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      var el = document.getElementById('dim_' + f.key);
+      var v = el ? parseFloat(el.value) : NaN;
+      if (isNaN(v) || v <= 0) {
+        toast(f.label + ' 請輸入大於 0 的數值');
+        if (el) el.focus();
+        return null;
+      }
+      // 四捨五入到 0.1
+      vals[f.key] = Math.round(v * 10) / 10;
+    }
+    return vals;
+  }
+
+  function createPrimitive(type) {
+    if (!scene) { init3D(); }
+    if (!scene) { toast('3D 引擎無法啟動'); return; }
+    if (!SHAPE_DIMS[type]) return;
+    openDimModal(type);
+  }
+
+  function confirmCreatePrimitive() {
+    var type = pendingShapeType;
+    if (!type) return;
+    var vals = readDimValues(type);
+    if (!vals) return;
+
+    if (!scene) { init3D(); }
+    if (!scene) { toast('3D 引擎無法啟動'); return; }
 
     var geo;
     switch (type) {
-      case 'box': geo = new THREE.BoxGeometry(S, S, S); break;
-      case 'sphere': geo = new THREE.SphereGeometry(S / 2, 32, 24); break;
-      case 'cylinder': geo = new THREE.CylinderGeometry(S / 2, S / 2, S, 32); break;
-      case 'cone': geo = new THREE.ConeGeometry(S / 2, S, 32); break;
-      case 'torus': geo = new THREE.TorusGeometry(S / 2, S / 6, 16, 48); break;
-      case 'plane': geo = new THREE.PlaneGeometry(S, S, 1, 1); break;
-      default: return;
+      case 'box':
+        geo = new THREE.BoxGeometry(vals.w, vals.h, vals.d);
+        break;
+      case 'sphere':
+        // 輸入為直徑 → 轉半徑
+        geo = new THREE.SphereGeometry(vals.d / 2, 32, 24);
+        break;
+      case 'cylinder':
+        geo = new THREE.CylinderGeometry(vals.dt / 2, vals.db / 2, vals.h, 32);
+        break;
+      case 'cone':
+        geo = new THREE.ConeGeometry(vals.d / 2, vals.h, 32);
+        break;
+      case 'torus':
+        geo = new THREE.TorusGeometry(vals.D / 2, vals.d / 2, 16, 48);
+        break;
+      case 'plane':
+        geo = new THREE.PlaneGeometry(vals.w, vals.h, 1, 1);
+        break;
+      default:
+        return;
     }
 
     geo.computeVertexNormals();
-    var mesh = new THREE.Mesh(geo, makeMaterial());
-    mesh.position.copy(controls.target);
 
-    addObject(mesh, SHAPE_NAMES[type] || '物件');
+    var colorEl = document.getElementById('dimColor');
+    var color = colorEl && colorEl.value ? colorEl.value : '#63b8ff';
+    var mesh = new THREE.Mesh(geo, makeMaterial(color));
+    // 新建時吸附到 0.1 網格
+    var tx = controls.target.x, ty = controls.target.y, tz = controls.target.z;
+    mesh.position.set(snap01(tx), snap01(ty), snap01(tz));
+
+    // 在名稱中附上主要尺寸，方便辨識（直徑）
+    var sizeTag = '';
+    if (type === 'box') sizeTag = ' ' + vals.w + '×' + vals.h + '×' + vals.d;
+    else if (type === 'sphere') sizeTag = ' Ø' + vals.d;
+    else if (type === 'cylinder') sizeTag = ' Ø' + vals.dt + '/' + vals.db + ' h' + vals.h;
+    else if (type === 'cone') sizeTag = ' Ø' + vals.d + ' h' + vals.h;
+    else if (type === 'torus') sizeTag = ' Ø' + vals.D + '/' + vals.d;
+    else if (type === 'plane') sizeTag = ' ' + vals.w + '×' + vals.h;
+
+    addObject(mesh, (SHAPE_NAMES[type] || '物件') + sizeTag);
+    // 同步面板顏色
+    var panelColor = document.getElementById('matColor');
+    if (panelColor) panelColor.value = color;
     applyTransform();
     applyMaterial();
-    toast('已新增 ' + (SHAPE_NAMES[type] || '物件'));
+    closeDimModal();
+    // 建模後收起編輯面板，避免擋住操作
+    setPanelOpen(false);
+    fitView();
+    toast('已新增 ' + (SHAPE_NAMES[type] || '物件') + sizeTag);
   }
+
+  // 尺寸 Modal 事件
+  (function bindDimModal() {
+    var modal = document.getElementById('dimModal');
+    var btnClose = document.getElementById('dimClose');
+    var btnCancel = document.getElementById('dimCancel');
+    var btnConfirm = document.getElementById('dimConfirm');
+    if (btnClose) btnClose.addEventListener('click', closeDimModal);
+    if (btnCancel) btnCancel.addEventListener('click', closeDimModal);
+    if (btnConfirm) btnConfirm.addEventListener('click', confirmCreatePrimitive);
+    if (modal) {
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal) closeDimModal();
+      });
+    }
+    // Enter 確認
+    document.addEventListener('keydown', function(e) {
+      if (!modal || !modal.classList.contains('open')) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        confirmCreatePrimitive();
+      } else if (e.key === 'Escape') {
+        closeDimModal();
+      }
+    });
+  })();
 
   function enterDrawMode() {
     if (!scene) { init3D(); }
