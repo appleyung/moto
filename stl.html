@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中空圓柱體 STL 生成器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 520px;
+            width: 100%;
+        }
+        h1 {
+            color: #1e3c72;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 26px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+        .info-box {
+            background: #f0f4ff;
+            border-left: 4px solid #2a5298;
+            border-radius: 8px;
+            padding: 15px 20px;
+            margin-bottom: 25px;
+        }
+        .info-box p {
+            margin: 6px 0;
+            color: #333;
+            font-size: 14px;
+        }
+        .info-box strong {
+            color: #1e3c72;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 18px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 6px 20px rgba(42, 82, 152, 0.4);
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(42, 82, 152, 0.5);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+        .btn:disabled {
+            background: #999;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #28a745;
+            min-height: 20px;
+            font-weight: 500;
+        }
+        .dimensions {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 25px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .dim-item {
+            text-align: center;
+            flex: 1;
+            min-width: 100px;
+        }
+        .dim-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #2a5298;
+        }
+        .dim-label {
+            font-size: 12px;
+            color: #888;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚙️ 中空圓柱體 STL 生成器</h1>
+        <p class="subtitle">點擊按鈕直接下載 STL 檔案</p>
+        
+        <div class="info-box">
+            <p><strong>底部外徑：</strong>34 mm</p>
+            <p><strong>頂部外徑：</strong>40 mm</p>
+            <p><strong>內孔直徑：</strong>30.1 mm（上下一致）</p>
+            <p><strong>高度：</strong>100 mm</p>
+        </div>
+
+        <div class="dimensions">
+            <div class="dim-item">
+                <div class="dim-value">34</div>
+                <div class="dim-label">底部外徑 (mm)</div>
+            </div>
+            <div class="dim-item">
+                <div class="dim-value">40</div>
+                <div class="dim-label">頂部外徑 (mm)</div>
+            </div>
+            <div class="dim-item">
+                <div class="dim-value">100</div>
+                <div class="dim-label">高度 (mm)</div>
+            </div>
+        </div>
+
+        <button class="btn" id="downloadBtn" onclick="generateAndDownload()">
+            ⬇️ 下載 STL 檔案
+        </button>
+        <div class="status" id="status"></div>
+    </div>
+
+    <script>
+        // 參數設定
+        const BOTTOM_OUTER_R = 17.0;    // 34 / 2
+        const TOP_OUTER_R = 20.0;       // 40 / 2
+        const INNER_R = 15.05;          // 30.1 / 2
+        const HEIGHT = 100.0;
+        const SEGMENTS = 64;            // 圓周分段數
+
+        /**
+         * 計算三角形法向量
+         */
+        function calculateNormal(v1, v2, v3) {
+            const ux = v2[0] - v1[0], uy = v2[1] - v1[1], uz = v2[2] - v1[2];
+            const vx = v3[0] - v1[0], vy = v3[1] - v1[1], vz = v3[2] - v1[2];
+            let nx = uy * vz - uz * vy;
+            let ny = uz * vx - ux * vz;
+            let nz = ux * vy - uy * vx;
+            const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (len === 0) return [0, 0, 0];
+            return [nx / len, ny / len, nz / len];
+        }
+
+        /**
+         * 生成 STL 二進位資料
+         */
+        function generateSTL() {
+            const triangles = [];
+            const angles = [];
+            for (let i = 0; i < SEGMENTS; i++) {
+                angles.push(2 * Math.PI * i / SEGMENTS);
+            }
+
+            // 建立四組頂點
+            const bottomOuter = [];
+            const topOuter = [];
+            const bottomInner = [];
+            const topInner = [];
+
+            for (let i = 0; i < SEGMENTS; i++) {
+                const a = angles[i];
+                const cos = Math.cos(a);
+                const sin = Math.sin(a);
+                bottomOuter.push([BOTTOM_OUTER_R * cos, BOTTOM_OUTER_R * sin, 0]);
+                topOuter.push([TOP_OUTER_R * cos, TOP_OUTER_R * sin, HEIGHT]);
+                bottomInner.push([INNER_R * cos, INNER_R * sin, 0]);
+                topInner.push([INNER_R * cos, INNER_R * sin, HEIGHT]);
+            }
+
+            // 1. 外側面
+            for (let i = 0; i < SEGMENTS; i++) {
+                const j = (i + 1) % SEGMENTS;
+                triangles.push([bottomOuter[i], bottomOuter[j], topOuter[j]]);
+                triangles.push([bottomOuter[i], topOuter[j], topOuter[i]]);
+            }
+
+            // 2. 內側面（注意頂點順序以獲得朝內法向量）
+            for (let i = 0; i < SEGMENTS; i++) {
+                const j = (i + 1) % SEGMENTS;
+                triangles.push([bottomInner[i], topInner[i], topInner[j]]);
+                triangles.push([bottomInner[i], topInner[j], bottomInner[j]]);
+            }
+
+            // 3. 底部環面（z=0，法向量朝下）
+            for (let i = 0; i < SEGMENTS; i++) {
+                const j = (i + 1) % SEGMENTS;
+                triangles.push([bottomOuter[i], bottomInner[i], bottomInner[j]]);
+                triangles.push([bottomOuter[i], bottomInner[j], bottomOuter[j]]);
+            }
+
+            // 4. 頂部環面（z=HEIGHT，法向量朝上）
+            for (let i = 0; i < SEGMENTS; i++) {
+                const j = (i + 1) % SEGMENTS;
+                triangles.push([topOuter[i], topOuter[j], topInner[j]]);
+                triangles.push([topOuter[i], topInner[j], topInner[i]]);
+            }
+
+            // 建立二進位資料
+            const triangleCount = triangles.length;
+            const bufferSize = 80 + 4 + triangleCount * 50;
+            const buffer = new ArrayBuffer(bufferSize);
+            const view = new DataView(buffer);
+
+            // 標頭（80 bytes）
+            const headerText = 'Hollow cone STL - Bottom OD34 Top OD40 ID30.1 H100';
+            const encoder = new TextEncoder();
+            const headerBytes = encoder.encode(headerText);
+            const headerView = new Uint8Array(buffer, 0, 80);
+            headerView.set(headerBytes.slice(0, 80));
+
+            // 三角形數量
+            view.setUint32(80, triangleCount, true);
+
+            // 寫入三角形
+            let offset = 84;
+            for (const tri of triangles) {
+                const normal = calculateNormal(tri[0], tri[1], tri[2]);
+
+                // 法向量
+                view.setFloat32(offset, normal[0], true); offset += 4;
+                view.setFloat32(offset, normal[1], true); offset += 4;
+                view.setFloat32(offset, normal[2], true); offset += 4;
+
+                // 三個頂點
+                for (const v of tri) {
+                    view.setFloat32(offset, v[0], true); offset += 4;
+                    view.setFloat32(offset, v[1], true); offset += 4;
+                    view.setFloat32(offset, v[2], true); offset += 4;
+                }
+
+                // 屬性位元組計數
+                view.setUint16(offset, 0, true); offset += 2;
+            }
+
+            return buffer;
+        }
+
+        /**
+         * 生成並下載 STL 檔案
+         */
+        function generateAndDownload() {
+            const btn = document.getElementById('downloadBtn');
+            const status = document.getElementById('status');
+
+            try {
+                btn.disabled = true;
+                status.textContent = '⏳ 正在生成 STL 檔案...';
+                status.style.color = '#2a5298';
+
+                // 使用 setTimeout 讓 UI 有機會更新
+                setTimeout(() => {
+                    try {
+                        const buffer = generateSTL();
+                        const blob = new Blob([buffer], { type: 'application/octet-stream' });
+                        const url = URL.createObjectURL(blob);
+
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'hollow_cylinder_OD34-40_ID30.1_H100.stl';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+
+                        // 延遲釋放 URL
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                        status.textContent = '✅ STL 檔案已下載！';
+                        status.style.color = '#28a745';
+                    } catch (err) {
+                        status.textContent = '❌ 生成失敗：' + err.message;
+                        status.style.color = '#dc3545';
+                        console.error(err);
+                    } finally {
+                        btn.disabled = false;
+                    }
+                }, 50);
+            } catch (err) {
+                status.textContent = '❌ 發生錯誤：' + err.message;
+                status.style.color = '#dc3545';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
