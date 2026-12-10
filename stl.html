@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>中空圓柱體 STL 生成器</title>
+    <title>中空圓柱體 STL 生成器（頂部外徑 60mm）</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -113,13 +113,14 @@
 <body>
     <div class="container">
         <h1>⚙️ 中空圓柱體 STL 生成器</h1>
-        <p class="subtitle">點擊按鈕直接下載 STL 檔案</p>
-        
+        <p class="subtitle">頂部外徑 60mm｜圓周 1024 段</p>
+
         <div class="info-box">
             <p><strong>底部外徑：</strong>34 mm</p>
-            <p><strong>頂部外徑：</strong>40 mm</p>
+            <p><strong>頂部外徑：</strong>60 mm</p>
             <p><strong>內孔直徑：</strong>30.1 mm（上下一致）</p>
-            <p><strong>高度：</strong>100 mm</p>
+            <p><strong>高度：</strong>40 mm</p>
+            <p><strong>圓周分段：</strong>1024 段（極平滑）</p>
         </div>
 
         <div class="dimensions">
@@ -128,11 +129,11 @@
                 <div class="dim-label">底部外徑 (mm)</div>
             </div>
             <div class="dim-item">
-                <div class="dim-value">40</div>
+                <div class="dim-value">60</div>
                 <div class="dim-label">頂部外徑 (mm)</div>
             </div>
             <div class="dim-item">
-                <div class="dim-value">100</div>
+                <div class="dim-value">40</div>
                 <div class="dim-label">高度 (mm)</div>
             </div>
         </div>
@@ -146,14 +147,11 @@
     <script>
         // 參數設定
         const BOTTOM_OUTER_R = 17.0;    // 34 / 2
-        const TOP_OUTER_R = 20.0;       // 40 / 2
+        const TOP_OUTER_R = 30.0;       // 60 / 2
         const INNER_R = 15.05;          // 30.1 / 2
-        const HEIGHT = 100.0;
-        const SEGMENTS = 64;            // 圓周分段數
+        const HEIGHT = 40.0;            // 高度 40 mm
+        const SEGMENTS = 1024;          // 圓周分段數 1024，極平滑
 
-        /**
-         * 計算三角形法向量
-         */
         function calculateNormal(v1, v2, v3) {
             const ux = v2[0] - v1[0], uy = v2[1] - v1[1], uz = v2[2] - v1[2];
             const vx = v3[0] - v1[0], vy = v3[1] - v1[1], vz = v3[2] - v1[2];
@@ -165,9 +163,6 @@
             return [nx / len, ny / len, nz / len];
         }
 
-        /**
-         * 生成 STL 二進位資料
-         */
         function generateSTL() {
             const triangles = [];
             const angles = [];
@@ -175,12 +170,7 @@
                 angles.push(2 * Math.PI * i / SEGMENTS);
             }
 
-            // 建立四組頂點
-            const bottomOuter = [];
-            const topOuter = [];
-            const bottomInner = [];
-            const topInner = [];
-
+            const bottomOuter = [], topOuter = [], bottomInner = [], topInner = [];
             for (let i = 0; i < SEGMENTS; i++) {
                 const a = angles[i];
                 const cos = Math.cos(a);
@@ -198,80 +188,66 @@
                 triangles.push([bottomOuter[i], topOuter[j], topOuter[i]]);
             }
 
-            // 2. 內側面（注意頂點順序以獲得朝內法向量）
+            // 2. 內側面
             for (let i = 0; i < SEGMENTS; i++) {
                 const j = (i + 1) % SEGMENTS;
                 triangles.push([bottomInner[i], topInner[i], topInner[j]]);
                 triangles.push([bottomInner[i], topInner[j], bottomInner[j]]);
             }
 
-            // 3. 底部環面（z=0，法向量朝下）
+            // 3. 底部環面
             for (let i = 0; i < SEGMENTS; i++) {
                 const j = (i + 1) % SEGMENTS;
                 triangles.push([bottomOuter[i], bottomInner[i], bottomInner[j]]);
                 triangles.push([bottomOuter[i], bottomInner[j], bottomOuter[j]]);
             }
 
-            // 4. 頂部環面（z=HEIGHT，法向量朝上）
+            // 4. 頂部環面
             for (let i = 0; i < SEGMENTS; i++) {
                 const j = (i + 1) % SEGMENTS;
                 triangles.push([topOuter[i], topOuter[j], topInner[j]]);
                 triangles.push([topOuter[i], topInner[j], topInner[i]]);
             }
 
-            // 建立二進位資料
             const triangleCount = triangles.length;
             const bufferSize = 80 + 4 + triangleCount * 50;
             const buffer = new ArrayBuffer(bufferSize);
             const view = new DataView(buffer);
 
-            // 標頭（80 bytes）
-            const headerText = 'Hollow cone STL - Bottom OD34 Top OD40 ID30.1 H100';
+            const headerText = 'Hollow cone STL - OD34-60 ID30.1 H40 Smooth1024';
             const encoder = new TextEncoder();
             const headerBytes = encoder.encode(headerText);
             const headerView = new Uint8Array(buffer, 0, 80);
             headerView.set(headerBytes.slice(0, 80));
 
-            // 三角形數量
             view.setUint32(80, triangleCount, true);
 
-            // 寫入三角形
             let offset = 84;
             for (const tri of triangles) {
                 const normal = calculateNormal(tri[0], tri[1], tri[2]);
-
-                // 法向量
                 view.setFloat32(offset, normal[0], true); offset += 4;
                 view.setFloat32(offset, normal[1], true); offset += 4;
                 view.setFloat32(offset, normal[2], true); offset += 4;
-
-                // 三個頂點
                 for (const v of tri) {
                     view.setFloat32(offset, v[0], true); offset += 4;
                     view.setFloat32(offset, v[1], true); offset += 4;
                     view.setFloat32(offset, v[2], true); offset += 4;
                 }
-
-                // 屬性位元組計數
                 view.setUint16(offset, 0, true); offset += 2;
             }
 
             return buffer;
         }
 
-        /**
-         * 生成並下載 STL 檔案
-         */
         function generateAndDownload() {
             const btn = document.getElementById('downloadBtn');
             const status = document.getElementById('status');
 
             try {
                 btn.disabled = true;
-                status.textContent = '⏳ 正在生成 STL 檔案...';
+                status.textContent = '⏳ 正在生成 STL 檔案（1024 段，可能需要幾秒）...';
                 status.style.color = '#2a5298';
 
-                // 使用 setTimeout 讓 UI 有機會更新
                 setTimeout(() => {
                     try {
                         const buffer = generateSTL();
@@ -280,12 +256,11 @@
 
                         const a = document.createElement('a');
                         a.href = url;
-                        a.download = 'hollow_cylinder_OD34-40_ID30.1_H100.stl';
+                        a.download = 'hollow_cylinder_OD34-60_ID30.1_H40_smooth1024.stl';
                         document.body.appendChild(a);
                         a.click();
                         document.body.removeChild(a);
 
-                        // 延遲釋放 URL
                         setTimeout(() => URL.revokeObjectURL(url), 1000);
 
                         status.textContent = '✅ STL 檔案已下載！';
