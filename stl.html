@@ -1,284 +1,2220 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>中空圓柱體 STL 生成器（頂部外徑 60mm）</title>
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin: 0;
-            padding: 20px;
-            box-sizing: border-box;
-        }
-        .container {
-            background: #ffffff;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-            padding: 40px;
-            max-width: 520px;
-            width: 100%;
-        }
-        h1 {
-            color: #1e3c72;
-            text-align: center;
-            margin-bottom: 10px;
-            font-size: 26px;
-        }
-        .subtitle {
-            text-align: center;
-            color: #666;
-            font-size: 14px;
-            margin-bottom: 30px;
-        }
-        .info-box {
-            background: #f0f4ff;
-            border-left: 4px solid #2a5298;
-            border-radius: 8px;
-            padding: 15px 20px;
-            margin-bottom: 25px;
-        }
-        .info-box p {
-            margin: 6px 0;
-            color: #333;
-            font-size: 14px;
-        }
-        .info-box strong {
-            color: #1e3c72;
-        }
-        .btn {
-            display: block;
-            width: 100%;
-            padding: 18px;
-            font-size: 18px;
-            font-weight: bold;
-            color: #fff;
-            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-            box-shadow: 0 6px 20px rgba(42, 82, 152, 0.4);
-        }
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(42, 82, 152, 0.5);
-        }
-        .btn:active {
-            transform: translateY(0);
-        }
-        .btn:disabled {
-            background: #999;
-            box-shadow: none;
-            cursor: not-allowed;
-            transform: none;
-        }
-        .status {
-            text-align: center;
-            margin-top: 20px;
-            font-size: 14px;
-            color: #28a745;
-            min-height: 20px;
-            font-weight: 500;
-        }
-        .dimensions {
-            display: flex;
-            justify-content: space-around;
-            margin-top: 25px;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .dim-item {
-            text-align: center;
-            flex: 1;
-            min-width: 100px;
-        }
-        .dim-value {
-            font-size: 20px;
-            font-weight: bold;
-            color: #2a5298;
-        }
-        .dim-label {
-            font-size: 12px;
-            color: #888;
-            margin-top: 4px;
-        }
-    </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1a1f27" />
+<title>STL 瀏覽器 · 穩定建模版</title>
+<style>
+  :root{
+    --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
+    --accent:#2f6df6; --text:#e8eef6; --muted:#8b9bb1;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0; padding:0; height:100%; width:100%; overflow:hidden;
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",Roboto,Arial,sans-serif;
+    overscroll-behavior:none; -webkit-user-select:none; user-select:none;
+  }
+  #app{ position:fixed; inset:0; display:flex; flex-direction:column; }
+
+  /* ---------- 頂部工具列 (直屏) ---------- */
+  #toolbar{
+    flex:0 0 auto; display:flex; align-items:center; gap:8px;
+    padding:8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
+    padding-top:calc(8px + env(safe-area-inset-top));
+    background:linear-gradient(180deg,#232a34,#1a1f27);
+    border-bottom:1px solid var(--line);
+    box-shadow:0 3px 14px rgba(0,0,0,.45);
+    z-index:50; overflow-x:auto; overflow-y:hidden;
+    -webkit-overflow-scrolling:touch; scrollbar-width:none;
+    transition:transform .26s cubic-bezier(.2,.8,.3,1), opacity .2s;
+  }
+  #toolbar::-webkit-scrollbar{ display:none; }
+
+  .btn{
+    flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-height:44px; padding:0 14px; border:1px solid #38414f; border-radius:11px;
+    background:var(--btn); color:#dbe6f3; font-size:14px; font-weight:600; line-height:1;
+    font-family:inherit; cursor:pointer; white-space:nowrap;
+    transition:background .15s, border-color .15s, transform .06s;
+  }
+  .btn:hover{ background:var(--btn-hover); border-color:#4a5a70; }
+  .btn:active{ transform:scale(.95); background:#3c4a5e; }
+  .btn.primary{ background:var(--accent); border-color:#4b83ff; color:#fff;
+    box-shadow:0 2px 10px rgba(47,109,246,.35); }
+  .btn.primary:hover{ background:#3f7dff; border-color:#6a9bff; }
+  .btn svg{ width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2;
+    stroke-linecap:round; stroke-linejoin:round; }
+
+  /* ---------- 浮動展開按鈕 ---------- */
+  #fabMenu {
+    position: fixed;
+    left: calc(10px + env(safe-area-inset-left));
+    top: calc(10px + env(safe-area-inset-top));
+    width: 46px; height: 46px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: #fff;
+    border: 1px solid #4b83ff;
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,.45);
+    cursor: pointer;
+  }
+  #fabMenu:active { transform: scale(0.92); }
+  #fabMenu svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+  #app.toolbar-collapsed #fabMenu { display: flex; }
+  #app.toolbar-collapsed #toolbar {
+    transform: translateY(-100%); opacity: 0; pointer-events: none;
+  }
+
+  /* ---------- 3D 視圖 ---------- */
+  #viewport{
+    position:relative; flex:1 1 auto; min-height:0; overflow:hidden;
+    touch-action:none;
+    background:radial-gradient(circle at 50% 32%,#1e2836 0%,#121620 55%,#0d1016 100%);
+  }
+  #viewport canvas{ display:block; width:100%; height:100%; }
+  #viewport.dragging::after{
+    content:"放開以載入 STL 檔案"; position:absolute; inset:12px;
+    display:flex; align-items:center; justify-content:center;
+    border:2px dashed #4b83ff; border-radius:16px;
+    background:rgba(47,109,246,.12); color:#a8c6ff;
+    font-size:15px; font-weight:600; pointer-events:none; z-index:5;
+  }
+
+  #hint{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:10px;
+    padding:24px; text-align:center; color:#7d8ba1;
+    font-size:15px; line-height:1.9; pointer-events:none; z-index:3;
+  }
+  #hint .big{ font-size:17px; color:#9db0c9; font-weight:600; }
+  #hint .icon{ opacity:.55; margin-bottom:6px; }
+  #hint .icon svg{ width:56px; height:56px; fill:none; stroke:#7d8ba1;
+    stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+
+  #info{
+    position:absolute; left:0; right:0; bottom:0;
+    padding:10px calc(14px + env(safe-area-inset-right))
+             calc(10px + env(safe-area-inset-bottom))
+             calc(14px + env(safe-area-inset-left));
+    font-size:12.5px; line-height:1.6; color:#9fb0c6;
+    font-variant-numeric:tabular-nums;
+    background:linear-gradient(0deg,rgba(10,13,18,.9) 0%,rgba(10,13,18,0) 100%);
+    pointer-events:none; opacity:0; transition:opacity .3s ease; z-index:4;
+    word-break:break-all;
+  }
+  #info.show{ opacity:1; }
+  #info strong{ color:#cfe0f5; font-weight:600; }
+
+  /* ---------- 編輯面板 ---------- */
+  #panel{
+    position:absolute; top:0; right:0; bottom:0;
+    width:min(380px,92vw); display:flex; flex-direction:column;
+    background:rgba(20,24,31,.97); border-left:1px solid var(--line);
+    box-shadow:-6px 0 26px rgba(0,0,0,.45);
+    transform:translateX(103%);
+    transition:transform .28s cubic-bezier(.2,.8,.3,1);
+    z-index:45; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+  #panel.open{ transform:translateX(0); }
+  .panel-head{
+    flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    padding:12px 14px; border-bottom:1px solid var(--line);
+  }
+  .panel-title{ font-size:14px; font-weight:700; letter-spacing:.02em; color:#dbe6f3; }
+  .panel-close{
+    width:34px; height:34px; border-radius:9px; border:1px solid #38414f;
+    background:var(--btn); color:#c3d0e0; font-size:15px; line-height:1;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .panel-close:hover{ background:var(--btn-hover); }
+  .panel-body{
+    flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:6px 14px 16px; overscroll-behavior:contain;
+  }
+  .panel-body::-webkit-scrollbar{ width:6px; }
+  .panel-body::-webkit-scrollbar-thumb{ background:#39424f; border-radius:3px; }
+
+  .group{ padding:10px 0 6px; border-bottom:1px solid rgba(46,54,68,.7); }
+  .group:last-child{ border-bottom:none; }
+
+  /* 左右分欄佈局 */
+  .row-cols { display: flex; gap: 12px; margin-bottom: 6px; }
+  .col { flex: 1; min-width: 0; }
+  .col-title {
+    font-size: 11px; font-weight: 700; letter-spacing: .12em;
+    color: #6f8199; text-transform: uppercase; margin-bottom: 6px;
+  }
+  
+  .group-title{
+    font-size:11px; font-weight:700; letter-spacing:.12em;
+    color:#6f8199; text-transform:uppercase; margin:2px 0 8px;
+  }
+
+  /* 緊湊行 */
+  .row-sm { display:flex; align-items:center; gap:4px; padding:2px 0; min-height:28px; }
+  .row-sm > label.k { flex:0 0 12px; font-size:11px; color:var(--muted); font-weight:600; text-align:center; }
+  .row-sm > label.long { flex:0 0 36px; font-size:12px; color:var(--muted); }
+
+  /* 數字輸入框 */
+  .num-input {
+    flex:0 0 44px; width:44px; height:26px; 
+    padding:0 2px; border:1px solid #38414f; border-radius:6px; 
+    background:#1a1f27; color:#dbe6f3; 
+    text-align:center; font-size:11px; font-family:inherit;
+    font-variant-numeric:tabular-nums;
+    outline:none;
+  }
+  .num-input:focus { border-color:var(--accent); }
+
+  /* 滑桿 */
+  input[type=range]{
+    flex:1 1 auto; min-width:0; -webkit-appearance:none; appearance:none;
+    height:26px; margin:0; background:transparent; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{ height:3px; border-radius:2px; background:#3a4453; }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:14px; height:14px; margin-top:-5.5px;
+    border-radius:50%; background:#5b9cff; border:2px solid rgba(255,255,255,.25);
+    box-shadow:0 1px 4px rgba(0,0,0,.55);
+  }
+  input[type=range]::-moz-range-track{ height:3px; border-radius:2px; background:#3a4453; }
+  input[type=range]::-moz-range-thumb{
+    width:12px; height:12px; border:none; border-radius:50%; background:#5b9cff;
+    box-shadow:0 1px 4px rgba(0,0,0,.55);
+  }
+  
+  input[type=color]{
+    flex:0 0 40px; width:40px; height:28px; padding:0; border:1px solid #38414f;
+    border-radius:6px; background:#222932; cursor:pointer;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper{ padding:2px; }
+  input[type=color]::-webkit-color-swatch{ border:none; border-radius:4px; }
+
+  select{
+    flex:1; height:32px; padding:0 6px; border:1px solid #38414f;
+    border-radius:8px; background:#222932; color:#dbe6f3;
+    font-size:12.5px; font-family:inherit;
+  }
+  .switch{ display:inline-flex; align-items:center; gap:6px;
+    font-size:12.5px; color:#b9c7d8; cursor:pointer; }
+  .switch input{ width:16px; height:16px; accent-color:var(--accent); }
+
+  .shape-buttons{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px;
+  }
+  .shape-buttons button{
+    min-height:38px; padding:0 4px; border:1px solid #38414f; border-radius:9px;
+    background:#2a323d; color:#dbe6f3; font-size:12px; cursor:pointer;
+    font-family:inherit; transition:background .15s, transform .06s;
+  }
+  .shape-buttons button:hover{ background:#354052; }
+  .shape-buttons button:active{ transform:scale(.95); }
+
+  .object-list{ display:flex; flex-direction:column; gap:5px; max-height:160px; overflow-y:auto; }
+  .object-list::-webkit-scrollbar{ width:6px; }
+  .object-list::-webkit-scrollbar-thumb{ background:#39424f; border-radius:3px; }
+  .obj-item{
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    padding:7px 10px; border:1px solid #2e3644; border-radius:8px;
+    background:#222932; font-size:12.5px; color:#b9c7d8;
+    cursor:pointer; transition:background .15s, border-color .15s;
+  }
+  .obj-item:hover{ background:#2a323d; }
+  .obj-item.active{ border-color:var(--accent); background:rgba(47,109,246,.15); color:#dbe6f3; }
+  .obj-item .obj-name{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .obj-item .obj-del{
+    flex:0 0 auto; width:24px; height:24px; min-height:0; padding:0;
+    border-radius:6px; border:1px solid #38414f; background:#2a323d;
+    color:#c3d0e0; font-size:12px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .obj-item .obj-del:hover{ background:#4a2a2a; border-color:#7a3a3a; color:#ff9999; }
+
+  .panel-foot{
+    flex:0 0 auto; display:flex; gap:8px;
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line); background:rgba(26,31,39,.9);
+  }
+  .panel-foot .btn{ flex:1 1 0; min-width:0; padding:0 8px; font-size:13px; }
+
+  /* ---------- 繪製操作條 ---------- */
+  #drawBar{
+    position:fixed; left:0; right:0; bottom:0;
+    padding:10px calc(14px + env(safe-area-inset-right))
+             calc(12px + env(safe-area-inset-bottom))
+             calc(14px + env(safe-area-inset-left));
+    background:rgba(20,24,31,.97); border-top:1px solid var(--line);
+    z-index:55; transform:translateY(105%);
+    transition:transform .28s cubic-bezier(.2,.8,.3,1);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+  #drawBar.show{ transform:translateY(0); }
+  #drawBar .draw-info{
+    font-size:12.5px; color:#9fb0c6; margin-bottom:8px; text-align:center;
+    font-variant-numeric:tabular-nums;
+  }
+  #drawBar .draw-info b{ color:#5b9cff; }
+  #drawBar .row-sm{ margin-bottom:6px; }
+  #drawBar .actions{ display:flex; gap:8px; margin-top:8px; }
+  #drawBar .actions .btn{ flex:1 1 0; min-height:42px; font-size:13px; }
+
+  /* ---------- Toast ---------- */
+  #toast{
+    position:fixed; left:50%; bottom:88px; transform:translate(-50%,12px);
+    max-width:82vw; padding:11px 18px; border-radius:12px;
+    background:rgba(8,11,16,.92); border:1px solid #38414f;
+    color:#fff; font-size:14px; text-align:center;
+    opacity:0; pointer-events:none;
+    transition:opacity .25s, transform .25s; z-index:70;
+  }
+  #toast.show{ opacity:1; transform:translate(-50%,0); }
+
+  /* ===================================================== */
+  /* 手機 / 平板：面板改為底部抽屜 */
+  /* ===================================================== */
+  @media (max-width:760px){
+    #panel{
+      top:auto; left:0; right:0; bottom:0; width:auto;
+      max-height: 42vh; /* 進一步壓縮高度，減少遮擋 */
+      border-left:none; border-top:1px solid var(--line);
+      border-radius:16px 16px 0 0; transform:translateY(103%);
+      box-shadow:0 -8px 30px rgba(0,0,0,.5);
+    }
+    #panel.open{ transform:translateY(0); }
+    .panel-head{ padding:12px 14px; position:relative; }
+    .panel-head::before{
+      content:""; position:absolute; left:50%; top:5px;
+      width:42px; height:4px; border-radius:2px;
+      background:#3d4757; transform:translateX(-50%);
+    }
+  }
+
+  @media (max-width:480px){
+    #toolbar{ gap:6px; padding-left:calc(8px + env(safe-area-inset-left));
+              padding-right:calc(8px + env(safe-area-inset-right)); }
+    .btn{ min-height:42px; padding:0 10px; font-size:12.5px; gap:4px; }
+    .btn svg{ width:17px; height:17px; }
+    #hint{ font-size:14px; }
+  }
+  @media (max-width:350px){
+    .btn .label{ display:none; }
+    .btn{ padding:0 11px; }
+  }
+
+  /* ===================================================== */
+  /* 手機橫屏 */
+  /* ===================================================== */
+  .is-landscape #toolbar {
+    position:fixed; left:0; top:0; bottom:0;
+    width:94px;
+    flex-direction:column; align-items:stretch; gap:6px;
+    padding:10px 6px;
+    padding-left:calc(6px + env(safe-area-inset-left));
+    padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    border-right:1px solid var(--line); border-bottom:none;
+    border-radius:0; box-shadow:4px 0 20px rgba(0,0,0,.4);
+    overflow-y:auto; overflow-x:hidden;
+    transform:translateX(0);
+  }
+  .is-landscape.toolbar-collapsed #toolbar {
+    transform: translateX(-100%); opacity: 0; pointer-events: none;
+  }
+  .is-landscape #toolbar .btn {
+    width:100%; min-height:42px; padding:0 6px;
+    font-size:11.5px; gap:4px; justify-content:flex-start;
+  }
+  .is-landscape #toolbar .btn svg { width:16px; height:16px; flex:0 0 auto; }
+  .is-landscape #toolbar .btn .label { font-size:11px; }
+
+  .is-landscape #panel {
+    top:0; bottom:0; right:0; left:auto;
+    width:min(380px,50vw); max-height:none;
+    border-left:1px solid var(--line); border-top:none;
+    border-radius:0; transform:translateX(103%);
+    box-shadow:-6px 0 26px rgba(0,0,0,.45);
+  }
+  .is-landscape #panel.open { transform:translateX(0); }
+  .is-landscape .panel-head { padding:12px 14px; }
+  .is-landscape .panel-head::before { display:none; }
+
+  .is-landscape #hint { font-size:13px; padding:16px; }
+  .is-landscape #hint .icon svg { width:42px; height:42px; }
+
+  /* ---------- JS 腳本生成器 Modal ---------- */
+  #jsModal {
+    position: fixed; inset: 0; z-index: 200;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.55); backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    padding: 12px;
+  }
+  #jsModal.open { display: flex; }
+  #jsModal .js-modal-box {
+    width: min(720px, 100%);
+    max-height: min(92vh, 900px);
+    display: flex; flex-direction: column;
+    background: #1a1f27;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55);
+    overflow: hidden;
+  }
+  #jsModal .js-modal-head {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg,#232a34,#1a1f27);
+  }
+  #jsModal .js-modal-title {
+    font-size: 15px; font-weight: 700; color: #dbe6f3;
+  }
+  #jsModal .js-modal-close {
+    width: 34px; height: 34px; border-radius: 9px;
+    border: 1px solid #38414f; background: var(--btn);
+    color: #c3d0e0; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #jsModal .js-modal-close:hover { background: var(--btn-hover); }
+  #jsModal .js-modal-body {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 12px 16px 0;
+    gap: 8px;
+  }
+  #jsModal .js-hint {
+    font-size: 12.5px; color: var(--muted); line-height: 1.55;
+  }
+  #jsModal .js-hint code {
+    background: #222932; padding: 1px 6px; border-radius: 4px;
+    color: #8ab4ff; font-size: 12px;
+  }
+  #jsCode {
+    flex: 1 1 auto; min-height: 220px;
+    width: 100%; resize: vertical;
+    padding: 12px 14px;
+    border: 1px solid #38414f; border-radius: 10px;
+    background: #0f1318; color: #d8e4f5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 12.5px; line-height: 1.5;
+    outline: none;
+  }
+  #jsCode:focus { border-color: var(--accent); }
+  #jsModal .js-status {
+    min-height: 18px;
+    font-size: 12.5px; color: #9fb0c6;
+  }
+  #jsModal .js-status.err { color: #ff8a8a; }
+  #jsModal .js-status.ok { color: #6ddea5; }
+  #jsModal .js-modal-foot {
+    flex: 0 0 auto;
+    display: flex; gap: 8px; flex-wrap: wrap;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(26,31,39,.95);
+  }
+  #jsModal .js-modal-foot .btn { flex: 1 1 0; min-width: 90px; }
+</style>
 </head>
 <body>
-    <div class="container">
-        <h1>⚙️ 中空圓柱體 STL 生成器</h1>
-        <p class="subtitle">頂部外徑 60mm｜圓周 1024 段</p>
 
-        <div class="info-box">
-            <p><strong>底部外徑：</strong>34 mm</p>
-            <p><strong>頂部外徑：</strong>60 mm</p>
-            <p><strong>內孔直徑：</strong>30.1 mm（上下一致）</p>
-            <p><strong>高度：</strong>40 mm</p>
-            <p><strong>圓周分段：</strong>1024 段（極平滑）</p>
-        </div>
+<div id="app">
 
-        <div class="dimensions">
-            <div class="dim-item">
-                <div class="dim-value">34</div>
-                <div class="dim-label">底部外徑 (mm)</div>
-            </div>
-            <div class="dim-item">
-                <div class="dim-value">60</div>
-                <div class="dim-label">頂部外徑 (mm)</div>
-            </div>
-            <div class="dim-item">
-                <div class="dim-value">40</div>
-                <div class="dim-label">高度 (mm)</div>
-            </div>
-        </div>
+  <!-- ===== 頂部/左側工具列 ===== -->
+  <header id="toolbar">
+    <button id="btnCollapseMenu" class="btn" type="button" aria-label="收起工具列">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      <span class="label">收起</span>
+    </button>
 
-        <button class="btn" id="downloadBtn" onclick="generateAndDownload()">
-            ⬇️ 下載 STL 檔案
-        </button>
-        <div class="status" id="status"></div>
+    <button id="btnUpload" class="btn primary" type="button" aria-label="上傳檔案">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 16.5V4.5"/><path d="M7 9.5l5-5 5 5"/>
+        <path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16"/>
+      </svg>
+      <span class="label">上傳檔案</span>
+    </button>
+
+    <button id="btnZoomIn" class="btn" type="button" aria-label="放大">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/>
+        <path d="M10.5 7.8v5.4M7.8 10.5h5.4"/>
+      </svg>
+      <span class="label">放大</span>
+    </button>
+
+    <button id="btnZoomOut" class="btn" type="button" aria-label="縮小">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/>
+        <path d="M7.8 10.5h5.4"/>
+      </svg>
+      <span class="label">縮小</span>
+    </button>
+
+    <button id="btnCenter" class="btn" type="button" aria-label="置中">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9V4h5"/><path d="M20 9V4h-5"/>
+        <path d="M4 15v5h5"/><path d="M20 15v5h-5"/>
+      </svg>
+      <span class="label">置中</span>
+    </button>
+
+    <button id="btnEdit" class="btn" type="button" aria-label="編輯模型" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 8h10M4 16h6"/><circle cx="18" cy="8" r="2.4"/>
+        <circle cx="14" cy="16" r="2.4"/>
+      </svg>
+      <span class="label">編輯</span>
+    </button>
+
+    <button id="btnJs" class="btn" type="button" aria-label="JS 腳本生成">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/><path d="M14 6l-4 12"/>
+      </svg>
+      <span class="label">腳本</span>
+    </button>
+  </header>
+
+  <!-- 浮動展開按鈕 (收起後顯示) -->
+  <button id="fabMenu" type="button" aria-label="展開工具列">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+
+  <!-- ===== 3D 視圖 ===== -->
+  <main id="viewport">
+    <div id="hint">
+      <div class="icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.8 21 7.6v8.8L12 21.2 3 16.4V7.6z"/>
+          <path d="M3 7.6 12 12.4l9-4.8"/><path d="M12 12.4v8.8"/>
+        </svg>
+      </div>
+      <div class="big">尚未載入模型</div>
+      <div>點擊「上傳檔案」選擇 STL 檔<br>或直接把 .stl 檔案拖曳進來<br>也可以點「編輯」→ 建模開始繪製</div>
+    </div>
+    <div id="info"></div>
+  </main>
+
+  <!-- ===== 編輯面板 ===== -->
+  <aside id="panel" aria-hidden="true" aria-label="編輯模型">
+    <div class="panel-head">
+      <span class="panel-title">編輯模型</span>
+      <button id="panelClose" class="panel-close" type="button" aria-label="關閉面板">✕</button>
     </div>
 
-    <script>
-        // 參數設定
-        const BOTTOM_OUTER_R = 17.0;    // 34 / 2
-        const TOP_OUTER_R = 30.0;       // 60 / 2
-        const INNER_R = 15.05;          // 30.1 / 2
-        const HEIGHT = 40.0;            // 高度 40 mm
-        const SEGMENTS = 1024;          // 圓周分段數 1024，極平滑
+    <div class="panel-body">
 
-        function calculateNormal(v1, v2, v3) {
-            const ux = v2[0] - v1[0], uy = v2[1] - v1[1], uz = v2[2] - v1[2];
-            const vx = v3[0] - v1[0], vy = v3[1] - v1[1], vz = v3[2] - v1[2];
-            let nx = uy * vz - uz * vy;
-            let ny = uz * vx - ux * vz;
-            let nz = ux * vy - uy * vx;
-            const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
-            if (len === 0) return [0, 0, 0];
-            return [nx / len, ny / len, nz / len];
+      <!-- 變換 (左右分欄) -->
+      <section class="group">
+        <div class="row-cols">
+          <!-- 左：位置 -->
+          <div class="col">
+            <div class="col-title">位置</div>
+            <div class="row-sm">
+              <label class="k">X</label>
+              <input type="range" id="posX" min="-500" max="500" step="0.1" value="0">
+              <input type="number" id="posXn" class="num-input" value="0" step="0.1">
+            </div>
+            <div class="row-sm">
+              <label class="k">Y</label>
+              <input type="range" id="posY" min="-500" max="500" step="0.1" value="0">
+              <input type="number" id="posYn" class="num-input" value="0" step="0.1">
+            </div>
+            <div class="row-sm">
+              <label class="k">Z</label>
+              <input type="range" id="posZ" min="-500" max="500" step="0.1" value="0">
+              <input type="number" id="posZn" class="num-input" value="0" step="0.1">
+            </div>
+          </div>
+          <!-- 右：旋轉 -->
+          <div class="col">
+            <div class="col-title">旋轉（度）</div>
+            <div class="row-sm">
+              <label class="k">X</label>
+              <input type="range" id="rotX" min="-180" max="180" step="1" value="0">
+              <input type="number" id="rotXn" class="num-input" value="0" step="1">
+            </div>
+            <div class="row-sm">
+              <label class="k">Y</label>
+              <input type="range" id="rotY" min="-180" max="180" step="1" value="0">
+              <input type="number" id="rotYn" class="num-input" value="0" step="1">
+            </div>
+            <div class="row-sm">
+              <label class="k">Z</label>
+              <input type="range" id="rotZ" min="-180" max="180" step="1" value="0">
+              <input type="number" id="rotZn" class="num-input" value="0" step="1">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-title">縮放</div>
+        <div class="row-sm">
+          <label class="long" for="scaleSld" style="flex:0 0 32px;">倍率</label>
+          <input type="range" id="scaleSld" min="-100" max="100" step="1" value="0">
+          <input type="number" id="scaleNum" class="num-input" value="1.00" step="0.1">
+        </div>
+      </section>
+
+      <!-- 材質 -->
+      <section class="group">
+        <div class="group-title">材質</div>
+        <div class="row-sm" style="margin-bottom:4px;">
+          <label class="long" for="matColor">顏色</label>
+          <input type="color" id="matColor" value="#63b8ff">
+          <label class="switch" style="margin-left:auto; margin-right:2px;">
+            <input type="checkbox" id="wire"> 線框
+          </label>
+        </div>
+        <div class="row-sm">
+          <label class="long" for="metalSld">金屬度</label>
+          <input type="range" id="metalSld" min="0" max="1" step="0.01" value="0.18">
+          <input type="number" id="metalNum" class="num-input" value="0.18" step="0.01">
+        </div>
+        <div class="row-sm">
+          <label class="long" for="roughSld">粗糙度</label>
+          <input type="range" id="roughSld" min="0" max="1" step="0.01" value="0.55">
+          <input type="number" id="roughNum" class="num-input" value="0.55" step="0.01">
+        </div>
+        <div class="row-sm">
+          <label class="long" for="opacitySld">不透明度</label>
+          <input type="range" id="opacitySld" min="0.1" max="1" step="0.01" value="1">
+          <input type="number" id="opacityNum" class="num-input" value="1.00" step="0.01">
+        </div>
+      </section>
+
+      <!-- 剖面 -->
+      <section class="group">
+        <div class="group-title">剖面檢視</div>
+        <div class="row-sm">
+          <label class="switch"><input type="checkbox" id="clipOn"> 開啟</label>
+          <select id="clipAxis" aria-label="剖面軸向" style="flex:0 0 60px; height:28px;">
+            <option value="x">X 軸</option>
+            <option value="y">Y 軸</option>
+            <option value="z" selected>Z 軸</option>
+          </select>
+          <input type="range" id="clipPos" min="-100" max="100" step="0.1" value="0">
+          <input type="number" id="clipPosn" class="num-input" value="0" step="0.1">
+        </div>
+      </section>
+
+      <!-- 建模 -->
+      <section class="group">
+        <div class="group-title">建模 · 基本幾何</div>
+        <div class="shape-buttons">
+          <button type="button" data-shape="box">立方體</button>
+          <button type="button" data-shape="sphere">球體</button>
+          <button type="button" data-shape="cylinder">圓柱</button>
+          <button type="button" data-shape="cone">圓錐</button>
+          <button type="button" data-shape="torus">圓環</button>
+          <button type="button" data-shape="plane">平面</button>
+        </div>
+        <button id="btnDraw" class="btn" type="button" style="width:100%">
+          <svg viewBox="0 0 24 24"><path d="M4 19l5-14 6 9 5-4"/></svg>
+          <span>繪製多邊形 → 拉伸</span>
+        </button>
+      </section>
+
+      <!-- 物件列表 -->
+      <section class="group">
+        <div class="group-title">物件列表 (點擊選取)</div>
+        <div id="objectList" class="object-list"></div>
+      </section>
+
+      <!-- 布林運算 (合併 / 相減) -->
+      <section class="group">
+        <div class="group-title">布林運算 (合併 / 相減)</div>
+        <div class="row-sm">
+          <label class="long" style="flex:0 0 32px;">目標</label>
+          <span id="csgTargetName" style="font-size:12px;color:#5b9cff;flex:1;overflow:hidden;text-overflow:ellipsis;">未選取</span>
+        </div>
+        <div class="row-sm">
+          <label class="long" style="flex:0 0 32px;">工具</label>
+          <select id="csgToolSelect" aria-label="選擇工具物件"></select>
+        </div>
+        <div class="row-sm" style="gap:6px; margin-top:4px;">
+          <button id="btnCSGUnion" class="btn" style="flex:1;min-height:36px;font-size:12.5px;">合併</button>
+          <button id="btnCSGSubtract" class="btn" style="flex:1;min-height:36px;font-size:12.5px;">相減</button>
+        </div>
+      </section>
+
+    </div>
+
+    <div class="panel-foot">
+      <button id="btnReset" class="btn" type="button">重置變換</button>
+      <button id="btnExport" class="btn primary" type="button">下載 STL</button>
+    </div>
+  </aside>
+
+</div>
+
+<!-- 繪製模式底部操作條 -->
+<div id="drawBar">
+  <div class="draw-info">點擊 3D 視圖添加頂點 · 目前 <b id="drawCount">0</b> 點</div>
+  <div class="row-sm">
+    <label for="drawHeight" style="flex:0 0 46px; font-size:12px;">高度</label>
+    <input type="range" id="drawHeight" min="0.1" max="10" step="0.1" value="1">
+    <input type="number" id="drawHeightNum" class="num-input" value="1.0" step="0.1">
+  </div>
+  <div class="actions">
+    <button id="drawUndo" class="btn" type="button">撤銷</button>
+    <button id="drawCancel" class="btn" type="button">取消</button>
+    <button id="drawFinish" class="btn primary" type="button">完成</button>
+  </div>
+</div>
+
+<!-- 隱藏的上傳輸入 -->
+<input type="file" id="fileInput" accept=".stl,model/stl,application/sla,application/octet-stream" hidden />
+<div id="toast"></div>
+
+<!-- JS 腳本生成器 Modal -->
+<div id="jsModal" aria-hidden="true">
+  <div class="js-modal-box" role="dialog" aria-labelledby="jsModalTitle">
+    <div class="js-modal-head">
+      <span class="js-modal-title" id="jsModalTitle">JS STL 生成器</span>
+      <button type="button" class="js-modal-close" id="jsModalClose" aria-label="關閉">✕</button>
+    </div>
+    <div class="js-modal-body">
+      <div class="js-hint">
+        在下方貼上會產生 binary STL 的 JavaScript。<br>
+        請定義 <code>function generateSTL() { ... return arrayBuffer; }</code>，然後按「執行並載入」。
+      </div>
+      <textarea id="jsCode" spellcheck="false" autocomplete="off"></textarea>
+      <div class="js-status" id="jsStatus"></div>
+    </div>
+    <div class="js-modal-foot">
+      <button type="button" class="btn" id="jsLoadExample">載入範例</button>
+      <button type="button" class="btn" id="jsClear">清空</button>
+      <button type="button" class="btn primary" id="jsRun">執行並載入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 引入核心庫 (使用 r137 穩定版) -->
+<script src="https://unpkg.com/three@0.137.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.137.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://unpkg.com/three@0.137.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://unpkg.com/three@0.137.0/examples/js/utils/BufferGeometryUtils.js"></script>
+
+<!-- ==================================================== -->
+<!-- 內嵌輕量級 CSG 庫 (不依賴外部網路，確保布林運算 100% 可用)  -->
+<!-- ==================================================== -->
+<script>
+(function(window){
+  var CSG = function() {
+    this.polygons = [];
+  };
+  CSG.prototype.clone = function() {
+    var csg = new CSG();
+    csg.polygons = this.polygons.map(function(p) { return p.clone(); });
+    return csg;
+  };
+  CSG.prototype.toPolygons = function() { return this.polygons; };
+  CSG.prototype.union = function(csg) {
+    var a = new CSG.Node(this.clone().polygons);
+    var b = new CSG.Node(csg.clone().polygons);
+    a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert();
+    a.build(b.allPolygons());
+    return CSG.fromPolygons(a.allPolygons());
+  };
+  CSG.prototype.subtract = function(csg) {
+    var a = new CSG.Node(this.clone().polygons);
+    var b = new CSG.Node(csg.clone().polygons);
+    a.invert(); a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert();
+    a.build(b.allPolygons()); a.invert();
+    return CSG.fromPolygons(a.allPolygons());
+  };
+  CSG.prototype.intersect = function(csg) {
+    var a = new CSG.Node(this.clone().polygons);
+    var b = new CSG.Node(csg.clone().polygons);
+    a.invert(); b.clipTo(a); b.invert(); a.clipTo(b); b.clipTo(a);
+    a.build(b.allPolygons()); a.invert();
+    return CSG.fromPolygons(a.allPolygons());
+  };
+  CSG.fromPolygons = function(polygons) {
+    var csg = new CSG();
+    csg.polygons = polygons;
+    return csg;
+  };
+
+  CSG.Vertex = function(pos, normal) {
+    this.pos = new THREE.Vector3().copy(pos);
+    this.normal = new THREE.Vector3().copy(normal || new THREE.Vector3());
+  };
+  CSG.Vertex.prototype.clone = function() { return new CSG.Vertex(this.pos, this.normal); };
+  CSG.Vertex.prototype.flip = function() { this.normal.negate(); };
+  CSG.Vertex.prototype.interpolate = function(other, t) {
+    return new CSG.Vertex(this.pos.clone().lerp(other.pos, t), this.normal.clone().lerp(other.normal, t));
+  };
+
+  CSG.Plane = function(normal, w) { this.normal = normal; this.w = w; };
+  CSG.Plane.fromPoints = function(a, b, c) {
+    var n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+    if (n.lengthSq() > 0) n.normalize();
+    return new CSG.Plane(n, n.dot(a));
+  };
+  CSG.Plane.prototype.clone = function() { return new CSG.Plane(this.normal.clone(), this.w); };
+  CSG.Plane.prototype.flip = function() { this.normal.negate(); this.w = -this.w; };
+  CSG.Plane.prototype.splitPolygon = function(polygon, coplanarFront, coplanarBack, front, back) {
+    var COPLANAR = 0, FRONT = 1, BACK = 2, SPANNING = 3;
+    var polygonType = 0;
+    var types = [];
+    for (var i = 0; i < polygon.vertices.length; i++) {
+      var t = this.normal.dot(polygon.vertices[i].pos) - this.w;
+      var type = (t < -CSG.Plane.EPSILON) ? BACK : (t > CSG.Plane.EPSILON) ? FRONT : COPLANAR;
+      polygonType |= type;
+      types.push(type);
+    }
+    switch (polygonType) {
+      case COPLANAR:
+        (this.normal.dot(polygon.plane.normal) > 0 ? coplanarFront : coplanarBack).push(polygon);
+        break;
+      case FRONT: front.push(polygon); break;
+      case BACK: back.push(polygon); break;
+      case SPANNING:
+        var f = [], b = [];
+        for (var i = 0; i < polygon.vertices.length; i++) {
+          var j = (i + 1) % polygon.vertices.length;
+          var ti = types[i], tj = types[j];
+          var vi = polygon.vertices[i], vj = polygon.vertices[j];
+          if (ti != BACK) f.push(vi);
+          if (ti != FRONT) b.push(ti != BACK ? vi.clone() : vi);
+          if ((ti | tj) == SPANNING) {
+            var div = this.normal.dot(new THREE.Vector3().subVectors(vj.pos, vi.pos));
+            var t = 0;
+            if (Math.abs(div) > 1e-6) {
+               t = (this.w - this.normal.dot(vi.pos)) / div;
+            }
+            var v = vi.interpolate(vj, t);
+            f.push(v); b.push(v.clone());
+          }
         }
+        if (f.length >= 3) front.push(new CSG.Polygon(f, polygon.shared));
+        if (b.length >= 3) back.push(new CSG.Polygon(b, polygon.shared));
+        break;
+    }
+  };
+  CSG.Plane.EPSILON = 1e-5;
 
-        function generateSTL() {
-            const triangles = [];
-            const angles = [];
-            for (let i = 0; i < SEGMENTS; i++) {
-                angles.push(2 * Math.PI * i / SEGMENTS);
-            }
+  CSG.Polygon = function(vertices, shared) { this.vertices = vertices; this.shared = shared; this.plane = CSG.Plane.fromPoints(vertices[0].pos, vertices[1].pos, vertices[2].pos); };
+  CSG.Polygon.prototype.clone = function() { return new CSG.Polygon(this.vertices.map(function(v){return v.clone();}), this.shared); };
+  CSG.Polygon.prototype.flip = function() { this.vertices.reverse().map(function(v) { v.flip(); }); this.plane.flip(); };
 
-            const bottomOuter = [], topOuter = [], bottomInner = [], topInner = [];
-            for (let i = 0; i < SEGMENTS; i++) {
-                const a = angles[i];
-                const cos = Math.cos(a);
-                const sin = Math.sin(a);
-                bottomOuter.push([BOTTOM_OUTER_R * cos, BOTTOM_OUTER_R * sin, 0]);
-                topOuter.push([TOP_OUTER_R * cos, TOP_OUTER_R * sin, HEIGHT]);
-                bottomInner.push([INNER_R * cos, INNER_R * sin, 0]);
-                topInner.push([INNER_R * cos, INNER_R * sin, HEIGHT]);
-            }
+  CSG.Node = function(polygons) { this.plane = null; this.front = null; this.back = null; this.polygons = []; if (polygons) this.build(polygons); };
+  CSG.Node.prototype.clone = function() { var node = new CSG.Node(); node.plane = this.plane && this.plane.clone(); node.front = this.front && this.front.clone(); node.back = this.back && this.back.clone(); node.polygons = this.polygons.map(function(p) { return p.clone(); }); return node; };
+  CSG.Node.prototype.invert = function() {
+    for (var i = 0; i < this.polygons.length; i++) this.polygons[i].flip();
+    if (this.plane) this.plane.flip();
+    if (this.front) this.front.invert();
+    if (this.back) this.back.invert();
+    var temp = this.front; this.front = this.back; this.back = temp;
+  };
+  CSG.Node.prototype.clipPolygons = function(polygons) {
+    if (!this.plane) return polygons.slice();
+    var front = [], back = [];
+    for (var i = 0; i < polygons.length; i++) this.plane.splitPolygon(polygons[i], front, back, front, back);
+    if (this.front) front = this.front.clipPolygons(front);
+    if (this.back) back = this.back.clipPolygons(back); else back = [];
+    return front.concat(back);
+  };
+  CSG.Node.prototype.clipTo = function(bsp) { this.polygons = bsp.clipPolygons(this.polygons); if (this.front) this.front.clipTo(bsp); if (this.back) this.back.clipTo(bsp); };
+  CSG.Node.prototype.allPolygons = function() { var polygons = this.polygons.slice(); if (this.front) polygons = polygons.concat(this.front.allPolygons()); if (this.back) polygons = polygons.concat(this.back.allPolygons()); return polygons; };
+  CSG.Node.prototype.build = function(polygons) {
+    if (!polygons.length) return;
+    if (!this.plane) this.plane = polygons[0].plane.clone();
+    var front = [], back = [];
+    for (var i = 0; i < polygons.length; i++) this.plane.splitPolygon(polygons[i], this.polygons, this.polygons, front, back);
+    if (front.length) { if (!this.front) this.front = new CSG.Node(); this.front.build(front); }
+    if (back.length) { if (!this.back) this.back = new CSG.Node(); this.back.build(back); }
+  };
 
-            // 1. 外側面
-            for (let i = 0; i < SEGMENTS; i++) {
-                const j = (i + 1) % SEGMENTS;
-                triangles.push([bottomOuter[i], bottomOuter[j], topOuter[j]]);
-                triangles.push([bottomOuter[i], topOuter[j], topOuter[i]]);
-            }
+  CSG.fromMesh = function(mesh) {
+    var geometry = mesh.geometry;
+    var polygons = [];
+    var matrix = mesh.matrixWorld;
+    var normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
 
-            // 2. 內側面
-            for (let i = 0; i < SEGMENTS; i++) {
-                const j = (i + 1) % SEGMENTS;
-                triangles.push([bottomInner[i], topInner[i], topInner[j]]);
-                triangles.push([bottomInner[i], topInner[j], bottomInner[j]]);
-            }
+    if (geometry.index) {
+      var pos = geometry.attributes.position;
+      var norm = geometry.attributes.normal;
+      var idx = geometry.index;
+      for (var i = 0; i < idx.count; i += 3) {
+        var v1 = new THREE.Vector3().fromBufferAttribute(pos, idx.getX(i)).applyMatrix4(matrix);
+        var v2 = new THREE.Vector3().fromBufferAttribute(pos, idx.getX(i+1)).applyMatrix4(matrix);
+        var v3 = new THREE.Vector3().fromBufferAttribute(pos, idx.getX(i+2)).applyMatrix4(matrix);
+        var n1 = norm ? new THREE.Vector3().fromBufferAttribute(norm, idx.getX(i)).applyMatrix3(normalMatrix).normalize() : new THREE.Vector3();
+        var n2 = norm ? new THREE.Vector3().fromBufferAttribute(norm, idx.getX(i+1)).applyMatrix3(normalMatrix).normalize() : new THREE.Vector3();
+        var n3 = norm ? new THREE.Vector3().fromBufferAttribute(norm, idx.getX(i+2)).applyMatrix3(normalMatrix).normalize() : new THREE.Vector3();
+        polygons.push(new CSG.Polygon([new CSG.Vertex(v1, n1), new CSG.Vertex(v2, n2), new CSG.Vertex(v3, n3)]));
+      }
+    } else {
+      var pos = geometry.attributes.position;
+      var norm = geometry.attributes.normal;
+      for (var i = 0; i < pos.count; i += 3) {
+        var v1 = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(matrix);
+        var v2 = new THREE.Vector3().fromBufferAttribute(pos, i+1).applyMatrix4(matrix);
+        var v3 = new THREE.Vector3().fromBufferAttribute(pos, i+2).applyMatrix4(matrix);
+        var n1 = norm ? new THREE.Vector3().fromBufferAttribute(norm, i).applyMatrix3(normalMatrix).normalize() : new THREE.Vector3();
+        var n2 = norm ? new THREE.Vector3().fromBufferAttribute(norm, i+1).applyMatrix3(normalMatrix).normalize() : new THREE.Vector3();
+        var n3 = norm ? new THREE.Vector3().fromBufferAttribute(norm, i+2).applyMatrix3(normalMatrix).normalize() : new THREE.Vector3();
+        polygons.push(new CSG.Polygon([new CSG.Vertex(v1, n1), new CSG.Vertex(v2, n2), new CSG.Vertex(v3, n3)]));
+      }
+    }
+    return CSG.fromPolygons(polygons);
+  };
 
-            // 3. 底部環面
-            for (let i = 0; i < SEGMENTS; i++) {
-                const j = (i + 1) % SEGMENTS;
-                triangles.push([bottomOuter[i], bottomInner[i], bottomInner[j]]);
-                triangles.push([bottomOuter[i], bottomInner[j], bottomOuter[j]]);
-            }
+  CSG.toMesh = function(csg, matrix, material) {
+    var geometry = new THREE.BufferGeometry();
+    var positions = [];
+    var normals = [];
+    csg.polygons.forEach(function(polygon) {
+      var vertices = polygon.vertices;
+      for (var i = 2; i < vertices.length; i++) {
+        var v1 = vertices[0], v2 = vertices[i - 1], v3 = vertices[i];
+        positions.push(v1.pos.x, v1.pos.y, v1.pos.z, v2.pos.x, v2.pos.y, v2.pos.z, v3.pos.x, v3.pos.y, v3.pos.z);
+        normals.push(v1.normal.x, v1.normal.y, v1.normal.z, v2.normal.x, v2.normal.y, v2.normal.z, v3.normal.x, v3.normal.y, v3.normal.z);
+      }
+    });
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    if (matrix) geometry.applyMatrix4(matrix);
+    return new THREE.Mesh(geometry, material);
+  };
 
-            // 4. 頂部環面
-            for (let i = 0; i < SEGMENTS; i++) {
-                const j = (i + 1) % SEGMENTS;
-                triangles.push([topOuter[i], topOuter[j], topInner[j]]);
-                triangles.push([topOuter[i], topInner[j], topInner[i]]);
-            }
+  window.CSG = CSG;
+})(window);
+</script>
 
-            const triangleCount = triangles.length;
-            const bufferSize = 80 + 4 + triangleCount * 50;
-            const buffer = new ArrayBuffer(bufferSize);
-            const view = new DataView(buffer);
+<script>
+window.addEventListener('load', function() {
+  if (typeof THREE === 'undefined') {
+    document.getElementById('hint').innerHTML = '<div class="big" style="color:#ff9999;">載入失敗</div><div>無法載入 3D 模組，請確認網路後重試。</div>';
+    return;
+  }
 
-            const headerText = 'Hollow cone STL - OD34-60 ID30.1 H40 Smooth1024';
-            const encoder = new TextEncoder();
-            const headerBytes = encoder.encode(headerText);
-            const headerView = new Uint8Array(buffer, 0, 80);
-            headerView.set(headerBytes.slice(0, 80));
+  // ---------------- DOM ----------------
+  var app       = document.getElementById('app');
+  var viewport  = document.getElementById('viewport');
+  var hintEl    = document.getElementById('hint');
+  var infoEl    = document.getElementById('info');
+  var fileInput = document.getElementById('fileInput');
+  var toastEl   = document.getElementById('toast');
+  var panel     = document.getElementById('panel');
 
-            view.setUint32(80, triangleCount, true);
+  // ---------------- 全局 ----------------
+  var renderer = null, scene = null, camera = null, controls = null;
+  var objects = [];
+  var selected = null;
+  var selectionBox = null;
+  var toastTimer = null;
+  var syncing = false;
 
-            let offset = 84;
-            for (const tri of triangles) {
-                const normal = calculateNormal(tri[0], tri[1], tri[2]);
-                view.setFloat32(offset, normal[0], true); offset += 4;
-                view.setFloat32(offset, normal[1], true); offset += 4;
-                view.setFloat32(offset, normal[2], true); offset += 4;
-                for (const v of tri) {
-                    view.setFloat32(offset, v[0], true); offset += 4;
-                    view.setFloat32(offset, v[1], true); offset += 4;
-                    view.setFloat32(offset, v[2], true); offset += 4;
-                }
-                view.setUint16(offset, 0, true); offset += 2;
-            }
+  var drawMode = false;
+  var drawPoints = [];
+  var drawVisuals = null;
+  var drawGrid = null;
 
-            return buffer;
+  var CSG = window.CSG;
+  var clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+  var raycaster = new THREE.Raycaster();
+  var pointer2D = new THREE.Vector2();
+  var DEG = Math.PI / 180;
+
+  // ---------------- 輔助 ----------------
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { toastEl.classList.remove('show'); }, 2400);
+  }
+  
+  function getVal(id) { 
+    var el = document.getElementById(id);
+    return el ? (parseFloat(el.value) || 0) : 0;
+  }
+  
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // ---------------- 動態橫豎屏偵測 ----------------
+  function checkOrientation() {
+    if (window.innerWidth > window.innerHeight && window.innerHeight < 640) {
+      app.classList.add('is-landscape');
+      if (!sessionStorage.getItem('toolbarOpened')) {
+        app.classList.add('toolbar-collapsed');
+      }
+    } else {
+      app.classList.remove('is-landscape');
+      app.classList.remove('toolbar-collapsed');
+    }
+  }
+  window.addEventListener('resize', checkOrientation);
+  window.addEventListener('orientationchange', function() {
+    setTimeout(checkOrientation, 300);
+  });
+
+  // ---------------- UI 綁定 ----------------
+  document.getElementById('btnCollapseMenu').addEventListener('click', function() {
+    app.classList.add('toolbar-collapsed');
+    sessionStorage.setItem('toolbarOpened', '');
+  });
+  document.getElementById('fabMenu').addEventListener('click', function() {
+    app.classList.remove('toolbar-collapsed');
+    sessionStorage.setItem('toolbarOpened', '1');
+  });
+
+  var btnEdit = document.getElementById('btnEdit');
+  function setPanelOpen(open) {
+    if (open) { panel.classList.add('open'); } else { panel.classList.remove('open'); }
+    panel.setAttribute('aria-hidden', String(!open));
+    btnEdit.setAttribute('aria-expanded', String(open));
+    
+    // 当面板打开时，自动把相机往上拉并稍微拉远，防止遮挡模型
+    if (open && window.innerWidth <= 760 && !app.classList.contains('is-landscape')) {
+      setTimeout(function() {
+        if (!camera || !controls) return;
+        var pRect = panel.getBoundingClientRect();
+        var vRect = viewport.getBoundingClientRect();
+        var visibleH = vRect.height - pRect.height;
+        
+        if (visibleH > 0) {
+          var dist = camera.position.distanceTo(controls.target);
+          var up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+          // 平移相机，让模型在屏幕上偏上
+          var shift = dist * 0.2;
+          camera.position.addScaledVector(up, -shift);
+          controls.target.addScaledVector(up, -shift);
+          
+          // 稍微拉远一点点
+          var dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+          camera.position.copy(controls.target).addScaledVector(dir, dist * 1.15);
+          controls.update();
         }
+      }, 300);
+    }
+  }
+  
+  btnEdit.addEventListener('click', function() { setPanelOpen(!panel.classList.contains('open')); });
+  document.getElementById('panelClose').addEventListener('click', function() { setPanelOpen(false); });
 
-        function generateAndDownload() {
-            const btn = document.getElementById('downloadBtn');
-            const status = document.getElementById('status');
+  document.getElementById('btnUpload').addEventListener('click', function() { fileInput.click(); });
+  fileInput.addEventListener('change', function(e) {
+    var f = e.target.files && e.target.files[0];
+    if (f) readFile(f);
+    fileInput.value = '';
+  });
 
+  document.getElementById('btnZoomIn').addEventListener('click', function() { dolly(0.75); });
+  document.getElementById('btnZoomOut').addEventListener('click', function() { dolly(1.33); });
+  document.getElementById('btnCenter').addEventListener('click', fitView);
+
+  // 綁定滑桿與數字框的雙向連動
+  function bindInputs(sldId, numId, cb) {
+    var sld = document.getElementById(sldId);
+    var num = document.getElementById(numId);
+    if (!sld || !num) return;
+
+    var update = function(val, fromNum) {
+      if (cb) cb(val);
+    };
+
+    sld.addEventListener('input', function() {
+      num.value = parseFloat(sld.value).toFixed(2);
+      update(parseFloat(sld.value), false);
+    });
+
+    num.addEventListener('input', function() {
+      var v = parseFloat(num.value);
+      if (!isNaN(v)) {
+        sld.value = v;
+        update(v, true);
+      }
+    });
+  }
+
+  // 位置
+  bindInputs('posX', 'posXn', applyTransform);
+  bindInputs('posY', 'posYn', applyTransform);
+  bindInputs('posZ', 'posZn', applyTransform);
+  
+  // 旋轉
+  bindInputs('rotX', 'rotXn', applyTransform);
+  bindInputs('rotY', 'rotYn', applyTransform);
+  bindInputs('rotZ', 'rotZn', applyTransform);
+
+  // 縮放 (滑桿 -100 ~ 100 映射到 0.1 ~ 10 倍)
+  var scaleSld = document.getElementById('scaleSld');
+  var scaleNum = document.getElementById('scaleNum');
+  scaleSld.addEventListener('input', function() {
+    var v = parseFloat(scaleSld.value);
+    var sc = Math.pow(10, v / 100);
+    scaleNum.value = sc.toFixed(2);
+    applyTransform();
+  });
+  scaleNum.addEventListener('input', function() {
+    var sc = parseFloat(scaleNum.value);
+    if (sc > 0) {
+      var v = Math.log10(sc) * 100;
+      if (v < -100) v = -100;
+      if (v > 100) v = 100;
+      scaleSld.value = v;
+      applyTransform();
+    }
+  });
+
+  // 材質
+  bindInputs('metalSld', 'metalNum', applyMaterial);
+  bindInputs('roughSld', 'roughNum', applyMaterial);
+  bindInputs('opacitySld', 'opacityNum', applyMaterial);
+  bindInputs('clipPos', 'clipPosn', applyClipAll);
+
+  var elMatColor = document.getElementById('matColor');
+  if (elMatColor) elMatColor.addEventListener('input', applyMaterial);
+  var elWire = document.getElementById('wire');
+  if (elWire) elWire.addEventListener('change', applyMaterial);
+  var elClipOn = document.getElementById('clipOn');
+  if (elClipOn) elClipOn.addEventListener('change', applyClipAll);
+  var elClipAxis = document.getElementById('clipAxis');
+  if (elClipAxis) elClipAxis.addEventListener('change', applyClipAll);
+
+  // 其他按鈕
+  var shapeBtns = document.querySelectorAll('.shape-buttons button');
+  for (var i = 0; i < shapeBtns.length; i++) {
+    (function(btn) {
+      btn.addEventListener('click', function() { createPrimitive(btn.getAttribute('data-shape')); });
+    })(shapeBtns[i]);
+  }
+  document.getElementById('btnDraw').addEventListener('click', enterDrawMode);
+  document.getElementById('btnCSGUnion').addEventListener('click', function() { performCSG('union'); });
+  document.getElementById('btnCSGSubtract').addEventListener('click', function() { performCSG('subtract'); });
+  document.getElementById('btnReset').addEventListener('click', resetTransform);
+  document.getElementById('btnExport').addEventListener('click', exportSTL);
+
+  // ---------- JS 腳本生成器 ----------
+  var jsModal = document.getElementById('jsModal');
+  var jsCodeEl = document.getElementById('jsCode');
+  var jsStatusEl = document.getElementById('jsStatus');
+
+  var JS_EXAMPLE = [
+    '// 中空圓錐台範例：底部外徑 34mm、頂部外徑 60mm、內孔 30.1mm、高 40mm',
+    'function generateSTL() {',
+    '  const BOTTOM_OUTER_R = 17.0;',
+    '  const TOP_OUTER_R = 30.0;',
+    '  const INNER_R = 15.05;',
+    '  const HEIGHT = 40.0;',
+    '  const SEGMENTS = 256; // 可改成 1024 更平滑',
+    '',
+    '  function calculateNormal(v1, v2, v3) {',
+    '    const ux = v2[0] - v1[0], uy = v2[1] - v1[1], uz = v2[2] - v1[2];',
+    '    const vx = v3[0] - v1[0], vy = v3[1] - v1[1], vz = v3[2] - v1[2];',
+    '    let nx = uy * vz - uz * vy;',
+    '    let ny = uz * vx - ux * vz;',
+    '    let nz = ux * vy - uy * vx;',
+    '    const len = Math.sqrt(nx * nx + ny * ny + nz * nz);',
+    '    if (len === 0) return [0, 0, 0];',
+    '    return [nx / len, ny / len, nz / len];',
+    '  }',
+    '',
+    '  const triangles = [];',
+    '  const angles = [];',
+    '  for (let i = 0; i < SEGMENTS; i++) angles.push(2 * Math.PI * i / SEGMENTS);',
+    '',
+    '  const bottomOuter = [], topOuter = [], bottomInner = [], topInner = [];',
+    '  for (let i = 0; i < SEGMENTS; i++) {',
+    '    const a = angles[i], cos = Math.cos(a), sin = Math.sin(a);',
+    '    bottomOuter.push([BOTTOM_OUTER_R * cos, BOTTOM_OUTER_R * sin, 0]);',
+    '    topOuter.push([TOP_OUTER_R * cos, TOP_OUTER_R * sin, HEIGHT]);',
+    '    bottomInner.push([INNER_R * cos, INNER_R * sin, 0]);',
+    '    topInner.push([INNER_R * cos, INNER_R * sin, HEIGHT]);',
+    '  }',
+    '',
+    '  for (let i = 0; i < SEGMENTS; i++) {',
+    '    const j = (i + 1) % SEGMENTS;',
+    '    // 外側面',
+    '    triangles.push([bottomOuter[i], bottomOuter[j], topOuter[j]]);',
+    '    triangles.push([bottomOuter[i], topOuter[j], topOuter[i]]);',
+    '    // 內側面（反向）',
+    '    triangles.push([bottomInner[i], topInner[i], topInner[j]]);',
+    '    triangles.push([bottomInner[i], topInner[j], bottomInner[j]]);',
+    '    // 底部環',
+    '    triangles.push([bottomOuter[i], bottomInner[i], bottomInner[j]]);',
+    '    triangles.push([bottomOuter[i], bottomInner[j], bottomOuter[j]]);',
+    '    // 頂部環',
+    '    triangles.push([topOuter[i], topOuter[j], topInner[j]]);',
+    '    triangles.push([topOuter[i], topInner[j], topInner[i]]);',
+    '  }',
+    '',
+    '  const triangleCount = triangles.length;',
+    '  const buffer = new ArrayBuffer(80 + 4 + triangleCount * 50);',
+    '  const view = new DataView(buffer);',
+    '  const header = new TextEncoder().encode("JS generated hollow frustum");',
+    '  new Uint8Array(buffer, 0, 80).set(header.slice(0, 80));',
+    '  view.setUint32(80, triangleCount, true);',
+    '',
+    '  let offset = 84;',
+    '  for (const tri of triangles) {',
+    '    const n = calculateNormal(tri[0], tri[1], tri[2]);',
+    '    view.setFloat32(offset, n[0], true); offset += 4;',
+    '    view.setFloat32(offset, n[1], true); offset += 4;',
+    '    view.setFloat32(offset, n[2], true); offset += 4;',
+    '    for (const v of tri) {',
+    '      view.setFloat32(offset, v[0], true); offset += 4;',
+    '      view.setFloat32(offset, v[1], true); offset += 4;',
+    '      view.setFloat32(offset, v[2], true); offset += 4;',
+    '    }',
+    '    view.setUint16(offset, 0, true); offset += 2;',
+    '  }',
+    '  return buffer;',
+    '}'
+  ].join('\n');
+
+  function setJsStatus(msg, type) {
+    if (!jsStatusEl) return;
+    jsStatusEl.textContent = msg || '';
+    jsStatusEl.className = 'js-status' + (type ? ' ' + type : '');
+  }
+
+  function openJsModal() {
+    if (!jsModal) return;
+    if (jsCodeEl && !jsCodeEl.value.trim()) {
+      jsCodeEl.value = JS_EXAMPLE;
+    }
+    setJsStatus('');
+    jsModal.classList.add('open');
+    jsModal.setAttribute('aria-hidden', 'false');
+    setTimeout(function() {
+      if (jsCodeEl) jsCodeEl.focus();
+    }, 50);
+  }
+
+  function closeJsModal() {
+    if (!jsModal) return;
+    jsModal.classList.remove('open');
+    jsModal.setAttribute('aria-hidden', 'true');
+  }
+
+  function runJsCode() {
+    if (!jsCodeEl) return;
+    var code = jsCodeEl.value;
+    if (!code || !code.trim()) {
+      setJsStatus('請先輸入或載入範例程式碼', 'err');
+      return;
+    }
+
+    setJsStatus('正在執行…');
+    var btn = document.getElementById('jsRun');
+    if (btn) btn.disabled = true;
+
+    // 讓 UI 有機會更新狀態文字
+    setTimeout(function() {
+      try {
+        var runner = new Function(
+          code +
+          '\n;' +
+          'if (typeof generateSTL === "function") return generateSTL();' +
+          'throw new Error("請定義 function generateSTL() { ... return ArrayBuffer; }");'
+        );
+        var result = runner();
+
+        var buffer = null;
+        if (result instanceof ArrayBuffer) {
+          buffer = result;
+        } else if (result && result.buffer instanceof ArrayBuffer) {
+          buffer = result.buffer.slice(result.byteOffset, result.byteOffset + result.byteLength);
+        } else if (result instanceof Blob) {
+          // 若回傳 Blob，用 FileReader 讀取
+          var reader = new FileReader();
+          reader.onload = function() {
             try {
-                btn.disabled = true;
-                status.textContent = '⏳ 正在生成 STL 檔案（1024 段，可能需要幾秒）...';
-                status.style.color = '#2a5298';
-
-                setTimeout(() => {
-                    try {
-                        const buffer = generateSTL();
-                        const blob = new Blob([buffer], { type: 'application/octet-stream' });
-                        const url = URL.createObjectURL(blob);
-
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = 'hollow_cylinder_OD34-60_ID30.1_H40_smooth1024.stl';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-
-                        setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-                        status.textContent = '✅ STL 檔案已下載！';
-                        status.style.color = '#28a745';
-                    } catch (err) {
-                        status.textContent = '❌ 生成失敗：' + err.message;
-                        status.style.color = '#dc3545';
-                        console.error(err);
-                    } finally {
-                        btn.disabled = false;
-                    }
-                }, 50);
-            } catch (err) {
-                status.textContent = '❌ 發生錯誤：' + err.message;
-                status.style.color = '#dc3545';
-                btn.disabled = false;
+              loadSTL(reader.result, 'js_generated.stl');
+              setJsStatus('已載入生成的模型', 'ok');
+              closeJsModal();
+              toast('已從 JS 腳本載入模型');
+            } catch (e2) {
+              setJsStatus('載入失敗：' + (e2.message || e2), 'err');
+            } finally {
+              if (btn) btn.disabled = false;
             }
+          };
+          reader.onerror = function() {
+            setJsStatus('讀取 Blob 失敗', 'err');
+            if (btn) btn.disabled = false;
+          };
+          reader.readAsArrayBuffer(result);
+          return;
+        } else {
+          throw new Error('generateSTL() 必須回傳 ArrayBuffer（或 TypedArray / Blob）');
         }
-    </script>
+
+        if (!buffer || buffer.byteLength < 84) {
+          throw new Error('產生的資料太短，不是有效的 binary STL');
+        }
+
+        loadSTL(buffer, 'js_generated.stl');
+        setJsStatus('已載入生成的模型', 'ok');
+        closeJsModal();
+        toast('已從 JS 腳本載入模型');
+      } catch (err) {
+        console.error(err);
+        setJsStatus('執行失敗：' + (err && err.message ? err.message : String(err)), 'err');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }, 30);
+  }
+
+  document.getElementById('btnJs').addEventListener('click', openJsModal);
+  document.getElementById('jsModalClose').addEventListener('click', closeJsModal);
+  document.getElementById('jsRun').addEventListener('click', runJsCode);
+  document.getElementById('jsClear').addEventListener('click', function() {
+    if (jsCodeEl) jsCodeEl.value = '';
+    setJsStatus('');
+  });
+  document.getElementById('jsLoadExample').addEventListener('click', function() {
+    if (jsCodeEl) jsCodeEl.value = JS_EXAMPLE;
+    setJsStatus('已載入範例（中空圓錐台）');
+  });
+  // 點背景關閉
+  jsModal.addEventListener('click', function(e) {
+    if (e.target === jsModal) closeJsModal();
+  });
+  // Esc 關閉
+  window.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && jsModal && jsModal.classList.contains('open')) {
+      closeJsModal();
+    }
+  });
+
+  document.getElementById('drawUndo').addEventListener('click', function() { drawPoints.pop(); updateDrawVisuals(); });
+  document.getElementById('drawCancel').addEventListener('click', exitDrawMode);
+  document.getElementById('drawFinish').addEventListener('click', finishDraw);
+  
+  bindInputs('drawHeight', 'drawHeightNum', null);
+
+  // 拖曳上傳
+  ['dragenter', 'dragover'].forEach(function(evt) {
+    viewport.addEventListener(evt, function(e) { e.preventDefault(); e.stopPropagation(); viewport.classList.add('dragging'); });
+  });
+  ['dragleave', 'dragend'].forEach(function(evt) {
+    viewport.addEventListener(evt, function(e) { e.preventDefault(); e.stopPropagation(); viewport.classList.remove('dragging'); });
+  });
+  viewport.addEventListener('drop', function(e) {
+    e.preventDefault(); e.stopPropagation(); viewport.classList.remove('dragging');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]);
+  });
+  window.addEventListener('dragover', function(e) { e.preventDefault(); }, false);
+  window.addEventListener('drop', function(e) { e.preventDefault(); }, false);
+
+  // ---------------- 初始化 3D ----------------
+  function init3D() {
+    if (scene) return;
+
+    var w = viewport.clientWidth  || window.innerWidth;
+    var h = viewport.clientHeight || window.innerHeight;
+
+    try {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1e7);
+      camera.position.set(4, 3, 5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      renderer.localClippingEnabled = true;
+
+      var canvas = renderer.domElement;
+      canvas.style.display = 'block';
+      canvas.style.touchAction = 'none';
+      viewport.appendChild(canvas);
+
+      controls = new THREE.OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.09;
+      controls.rotateSpeed   = 0.85;
+      controls.zoomSpeed     = 1.0;
+      controls.panSpeed      = 0.8;
+      controls.screenSpacePanning = true;
+      controls.minDistance   = 0;
+      controls.maxDistance   = Infinity;
+      controls.target.set(0, 0, 0);
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.05));
+      var key = new THREE.DirectionalLight(0xffffff, 1.6);
+      key.position.set(1.0, 1.4, 1.2);
+      scene.add(key);
+      var rim = new THREE.DirectionalLight(0x88aaff, 0.7);
+      rim.position.set(-1.2, -0.6, -1.0);
+      scene.add(rim);
+      
+      var camLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      camLight.position.set(0.4, 0.6, 1.0);
+      camera.add(camLight);
+      scene.add(camera);
+
+      drawGrid = new THREE.GridHelper(60, 60, 0x4b83ff, 0x2e3644);
+      drawGrid.material.opacity = 0.55;
+      drawGrid.material.transparent = true;
+      drawGrid.visible = false;
+      scene.add(drawGrid);
+
+      bindPointerEvents(canvas);
+      animate();
+    } catch (err) {
+      console.error('Init WebGL error:', err);
+      hintEl.innerHTML = '<div class="big" style="color:#ff9999;">初始化失敗</div><div>您的瀏覽器不支援 WebGL。</div>';
+    }
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    if (controls) controls.update();
+    if (selectionBox) selectionBox.update();
+    if (renderer && scene && camera) renderer.render(scene, camera);
+  }
+
+  function onResize() {
+    if (!renderer || !camera) return;
+    var w = viewport.clientWidth;
+    var h = viewport.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+  }
+  if (window.ResizeObserver) new ResizeObserver(onResize).observe(viewport);
+  window.addEventListener('resize', onResize);
+
+  // ---------------- 互動事件 (拖拽與縮放) ----------------
+  var pointers = new Map();
+  var downX = 0, downY = 0, downT = 0;
+  
+  var isDraggingModel = false;
+  var dragPlane = new THREE.Plane();
+  var dragOffset = new THREE.Vector3();
+  
+  var multiTouch = false;
+  var startDist = 0;
+  var startScale = 1;
+
+  function bindPointerEvents(canvas) {
+    canvas.addEventListener('pointerdown', function(e) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      
+      if (pointers.size === 1) {
+        downX = e.clientX; downY = e.clientY; downT = performance.now();
+        isDraggingModel = false;
+        multiTouch = false;
+        
+        // 檢查是否按在已選取的模型上
+        if (selected && !drawMode) {
+          toNDC(e.clientX, e.clientY);
+          var hits = raycaster.intersectObject(selected, true);
+          if (hits.length > 0) {
+            isDraggingModel = true;
+            controls.enabled = false; // 暫停相機移動
+            
+            var camDir = new THREE.Vector3();
+            camera.getWorldDirection(camDir);
+            // 建立垂直於相機視線的拖拽平面
+            dragPlane.setFromNormalAndCoplanarPoint(camDir, selected.position);
+            
+            var hitPoint = new THREE.Vector3();
+            raycaster.ray.intersectPlane(dragPlane, hitPoint);
+            if (hitPoint) {
+              dragOffset.copy(selected.position).sub(hitPoint);
+            }
+          }
+        }
+      } else if (pointers.size === 2) {
+        multiTouch = true;
+        isDraggingModel = false;
+        
+        if (selected && !drawMode) {
+          controls.enabled = false;
+          var pts = Array.from(pointers.values());
+          startDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          startScale = selected.scale.x;
+        } else {
+          controls.enabled = true;
+        }
+      }
+    });
+
+    canvas.addEventListener('pointermove', function(e) {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (isDraggingModel && pointers.size === 1) {
+        toNDC(e.clientX, e.clientY);
+        var hitPoint = new THREE.Vector3();
+        raycaster.ray.intersectPlane(dragPlane, hitPoint);
+        if (hitPoint) {
+          selected.position.copy(hitPoint).add(dragOffset);
+          selected.updateMatrixWorld(true);
+          if (selectionBox) selectionBox.update();
+          syncPanelToObject(selected);
+        }
+      } else if (multiTouch && pointers.size === 2 && selected) {
+        var pts = Array.from(pointers.values());
+        var dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (startDist > 0) {
+          var factor = dist / startDist;
+          var newScale = startScale * factor;
+          if (newScale > 0.01 && newScale < 500) {
+            selected.scale.set(newScale, newScale, newScale);
+            selected.updateMatrixWorld(true);
+            if (selectionBox) selectionBox.update();
+            syncPanelToObject(selected);
+          }
+        }
+      }
+    });
+
+    var endPointer = function(e) {
+      pointers.delete(e.pointerId);
+      
+      if (pointers.size === 0) {
+        if (isDraggingModel || multiTouch) {
+          controls.enabled = true;
+        }
+        
+        var dx = e.clientX - downX;
+        var dy = e.clientY - downY;
+        var dist = Math.hypot(dx, dy);
+        var dt = performance.now() - downT;
+        
+        if (!isDraggingModel && !multiTouch && dist < 9 && dt < 500) {
+          handleTap(e.clientX, e.clientY);
+        }
+        
+        isDraggingModel = false;
+        multiTouch = false;
+        startDist = 0;
+      }
+    };
+
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+  }
+
+  function toNDC(clientX, clientY) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    pointer2D.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointer2D.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer2D, camera);
+  }
+
+  function handleTap(clientX, clientY) {
+    if (!scene || !camera) { init3D(); return; }
+    if (drawMode) { addDrawPoint(clientX, clientY); return; }
+
+    toNDC(clientX, clientY);
+    var hits = objects.length ? raycaster.intersectObjects(objects, true) : [];
+
+    if (!hits.length) {
+      if (panel.classList.contains('open')) { setPanelOpen(false); }
+      else { selectObject(null); }
+      return;
+    }
+
+    var obj = hits[0].object;
+    while (obj && objects.indexOf(obj) === -1) obj = obj.parent;
+    if (obj) selectObject(obj);
+  }
+
+  // ---------------- 物件管理 ----------------
+  function makeMaterial(color) {
+    if (color === undefined) color = 0x63b8ff;
+    return new THREE.MeshStandardMaterial({
+      color: color, metalness: 0.18, roughness: 0.55, side: THREE.DoubleSide
+    });
+  }
+
+  function addObject(obj, name) {
+    if (!scene) { init3D(); }
+    if (!scene) { toast('3D 引擎無法啟動'); return; }
+
+    obj.userData.name = name || ('物件 ' + (objects.length + 1));
+    objects.push(obj);
+    scene.add(obj);
+    applyClipToObject(obj);
+    refreshObjectList();
+    selectObject(obj);
+    updateHint();
+  }
+
+  function selectObject(obj) {
+    if (selected === obj && obj !== null) return;
+    selected = obj;
+
+    if (selectionBox) {
+      scene.remove(selectionBox);
+      if (selectionBox.geometry) selectionBox.geometry.dispose();
+      if (selectionBox.material) selectionBox.material.dispose();
+      selectionBox = null;
+    }
+
+    if (obj) {
+      selectionBox = new THREE.BoxHelper(obj, 0x5b9cff);
+      selectionBox.material.depthTest = false;
+      selectionBox.material.transparent = true;
+      selectionBox.renderOrder = 999;
+      selectionBox.raycast = function() {};
+      scene.add(selectionBox);
+      syncPanelToObject(obj);
+    } else {
+      syncing = true;
+      ['posX','posY','posZ','rotX','rotY','rotZ','clipPos'].forEach(function(id) { 
+        var el = document.getElementById(id);
+        if (el) el.value = 0; 
+        var numEl = document.getElementById(id + 'n');
+        if (numEl) numEl.value = 0;
+      });
+      var sld = document.getElementById('scaleSld');
+      if (sld) sld.value = 0;
+      var num = document.getElementById('scaleNum');
+      if (num) num.value = "1.00";
+      syncing = false;
+    }
+
+    refreshObjectList();
+    updateCSGDropdowns();
+  }
+
+  function removeObject(obj) {
+    var idx = objects.indexOf(obj);
+    if (idx < 0) return;
+    objects.splice(idx, 1);
+    if (scene) scene.remove(obj);
+    disposeObject(obj);
+
+    if (selected === obj) {
+      selected = null;
+      if (selectionBox) { scene.remove(selectionBox); selectionBox = null; }
+      if (objects.length) selectObject(objects[objects.length - 1]);
+    }
+
+    refreshObjectList();
+    updateCSGDropdowns();
+    updateHint();
+  }
+
+  function clearAllObjects() {
+    for (var i = objects.length - 1; i >= 0; i--) { removeObject(objects[i]); }
+    objects.length = 0;
+    selected = null;
+    if (selectionBox) { scene.remove(selectionBox); selectionBox = null; }
+    refreshObjectList();
+    updateCSGDropdowns();
+    updateHint();
+  }
+
+  function disposeObject(obj) {
+    obj.traverse(function(o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        var ms = Array.isArray(o.material) ? o.material : [o.material];
+        ms.forEach(function(m) {
+          for (var k in m) if (m[k] && m[k].isTexture) m[k].dispose();
+          m.dispose();
+        });
+      }
+    });
+  }
+
+  function refreshObjectList() {
+    var list = document.getElementById('objectList');
+    if (!list) return;
+    list.innerHTML = '';
+
+    if (!objects.length) {
+      list.innerHTML = '<div style="font-size:12px;color:#6f8199;padding:6px 2px;">尚無物件</div>';
+      return;
+    }
+
+    objects.forEach(function(obj) {
+      var item = document.createElement('div');
+      item.className = 'obj-item' + (obj === selected ? ' active' : '');
+      item.innerHTML =
+        '<span class="obj-name">' + escapeHtml(obj.userData.name) + '</span>' +
+        '<button class="obj-del" type="button" aria-label="刪除">✕</button>';
+
+      item.addEventListener('click', function(e) {
+        if (e.target.closest('.obj-del')) { removeObject(obj); }
+        else { selectObject(obj); }
+      });
+
+      list.appendChild(item);
+    });
+  }
+
+  function updateHint() {
+    if (!hintEl) return;
+    hintEl.style.display = objects.length ? 'none' : 'flex';
+  }
+
+  // ---------------- 視角 ----------------
+  function fitView() {
+    if (!objects.length) { toast('請先上傳或建立模型'); return; }
+    var box = new THREE.Box3();
+    objects.forEach(function(o) { o.updateMatrixWorld(true); box.expandByObject(o); });
+    if (box.isEmpty()) return;
+
+    var sphere = box.getBoundingSphere(new THREE.Sphere());
+    var center = sphere.center.clone();
+    var radius = Math.max(sphere.radius, 1e-6);
+
+    var vFov = THREE.MathUtils.degToRad(camera.fov);
+    var hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+    var distV = radius / Math.sin(vFov / 2);
+    var distH = radius / Math.sin(hFov / 2);
+    var distance = Math.max(distV, distH) * 1.15;
+
+    var dir = new THREE.Vector3(0.9, 0.75, 1.15).normalize();
+    camera.position.copy(center).addScaledVector(dir, distance);
+    camera.near = Math.max(distance * 0.001, 1e-6);
+    camera.far  = distance * 1000;
+    camera.updateProjectionMatrix();
+
+    controls.target.copy(center);
+    controls.update();
+  }
+
+  function dolly(scale) {
+    var offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+    var dist = offset.length();
+    if (dist < 1e-9) { offset.set(0, 0, 1); dist = 1; }
+    offset.setLength(THREE.MathUtils.clamp(dist * scale, 1e-6, 1e9));
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }
+
+  // ---------------- 變換與材質 ----------------
+  function applyTransform() {
+    if (!selected || syncing) return;
+    
+    var px = getVal('posX'), py = getVal('posY'), pz = getVal('posZ');
+    var rx = getVal('rotX'), ry = getVal('rotY'), rz = getVal('rotZ');
+    var sc = getVal('scaleNum');
+    if (sc <= 0) sc = 0.01;
+
+    selected.position.set(px, py, pz);
+    selected.rotation.set(rx * DEG, ry * DEG, rz * DEG);
+    selected.scale.setScalar(sc);
+    selected.updateMatrixWorld(true);
+    if (selectionBox) selectionBox.update();
+  }
+
+  function applyMaterial() {
+    if (!selected || syncing) return;
+    var colorEl = document.getElementById('matColor');
+    var wireEl = document.getElementById('wire');
+    var color = colorEl ? colorEl.value : '#63b8ff';
+    var wire  = wireEl ? wireEl.checked : false;
+    var metal = getVal('metalNum');
+    var rough = getVal('roughNum');
+    var op    = getVal('opacityNum');
+
+    selected.traverse(function(o) {
+      if (!o.isMesh || !o.material) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(function(m) {
+        m.color.set(color);
+        m.metalness = metal;
+        m.roughness = rough;
+        m.wireframe = wire;
+        m.opacity = op;
+        m.transparent = op < 0.999;
+        m.depthWrite  = op >= 0.999;
+        m.needsUpdate = true;
+      });
+    });
+  }
+
+  function applyClipToObject(obj) {
+    var el = document.getElementById('clipOn');
+    var on = el ? el.checked : false;
+    var planes = on ? [clipPlane] : null;
+    
+    if (on) {
+      var axisEl = document.getElementById('clipAxis');
+      var axis = axisEl ? axisEl.value : 'z';
+      clipPlane.normal.set(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0);
+      clipPlane.constant = getVal('clipPos');
+    }
+    
+    obj.traverse(function(o) {
+      if (o.isMesh && o.material) {
+        var ms = Array.isArray(o.material) ? o.material : [o.material];
+        ms.forEach(function(m) { m.clippingPlanes = planes; m.needsUpdate = true; });
+      }
+    });
+  }
+
+  function applyClipAll() { objects.forEach(applyClipToObject); }
+
+  // ---------------- 面板同步 ----------------
+  function firstMaterial(obj) {
+    var mat = null;
+    obj.traverse(function(o) {
+      if (!mat && o.isMesh && o.material) {
+        mat = Array.isArray(o.material) ? o.material[0] : o.material;
+      }
+    });
+    return mat;
+  }
+
+  function syncPanelToObject(obj) {
+    if (!obj) return;
+    syncing = true;
+    
+    var setVal = function(sldId, numId, val, isInt) {
+      var sld = document.getElementById(sldId);
+      var num = document.getElementById(numId);
+      if (sld) sld.value = val;
+      if (num) num.value = isInt ? Math.round(val) : parseFloat(val).toFixed(2);
+    };
+
+    setVal('posX', 'posXn', obj.position.x, false);
+    setVal('posY', 'posYn', obj.position.y, false);
+    setVal('posZ', 'posZn', obj.position.z, false);
+
+    setVal('rotX', 'rotXn', THREE.MathUtils.radToDeg(obj.rotation.x), true);
+    setVal('rotY', 'rotYn', THREE.MathUtils.radToDeg(obj.rotation.y), true);
+    setVal('rotZ', 'rotZn', THREE.MathUtils.radToDeg(obj.rotation.z), true);
+
+    var sc = obj.scale.x;
+    var sld = document.getElementById('scaleSld');
+    var num = document.getElementById('scaleNum');
+    if (num) num.value = sc.toFixed(2);
+    if (sld) {
+      var v = Math.log10(sc) * 100;
+      sld.value = Math.max(-100, Math.min(100, v));
+    }
+
+    var m = firstMaterial(obj);
+    if (m) {
+      var cEl = document.getElementById('matColor');
+      if (cEl && m.color) cEl.value = '#' + m.color.getHexString();
+      
+      var metEl = document.getElementById('metalNum');
+      if (metEl) metEl.value = (m.metalness !== undefined) ? m.metalness.toFixed(2) : "0.18";
+      
+      var rouEl = document.getElementById('roughNum');
+      if (rouEl) rouEl.value = (m.roughness !== undefined) ? m.roughness.toFixed(2) : "0.55";
+      
+      var opEl = document.getElementById('opacityNum');
+      if (opEl) opEl.value = (m.opacity !== undefined) ? m.opacity.toFixed(2) : "1.00";
+      
+      var wEl = document.getElementById('wire');
+      if (wEl) wEl.checked = !!m.wireframe;
+    }
+
+    syncing = false;
+  }
+
+  function resetTransform() {
+    if (!selected) { toast('請先選取物件'); return; }
+    syncing = true;
+    ['posX','posY','posZ','rotX','rotY','rotZ'].forEach(function(id) { 
+      var el = document.getElementById(id);
+      if (el) el.value = 0;
+      var n = document.getElementById(id + 'n');
+      if (n) n.value = 0;
+    });
+    var sc = document.getElementById('scaleSld');
+    if (sc) sc.value = 0;
+    var scN = document.getElementById('scaleNum');
+    if (scN) scN.value = "1.00";
+    
+    syncing = false;
+    applyTransform();
+    fitView();
+    toast('已重置變換');
+  }
+
+  // ---------------- 布林運算 ----------------
+  function updateCSGDropdowns() {
+    var select = document.getElementById('csgToolSelect');
+    if (!select) return;
+    select.innerHTML = '';
+    
+    var targetNameEl = document.getElementById('csgTargetName');
+    if (targetNameEl) targetNameEl.textContent = selected ? selected.userData.name : '未選取';
+
+    if (!selected) { select.innerHTML = '<option value="">請先選取目標</option>'; return; }
+    var others = objects.filter(function(o) { return o !== selected; });
+    if (!others.length) { select.innerHTML = '<option value="">無其他物件</option>'; return; }
+
+    others.forEach(function(o) {
+      var opt = document.createElement('option');
+      opt.value = o.uuid;
+      opt.textContent = o.userData.name;
+      select.appendChild(opt);
+    });
+  }
+
+  function extractMergedGeometry(obj) {
+    obj.updateMatrixWorld(true);
+    var geos = [];
+    obj.traverse(function(child) {
+      if (child.isMesh && child.geometry) {
+        var g = child.geometry.clone();
+        g.applyMatrix4(child.matrixWorld);
+        geos.push(g);
+      }
+    });
+    if (geos.length === 0) return null;
+    if (geos.length === 1) return geos[0];
+    if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
+      return THREE.BufferGeometryUtils.mergeBufferGeometries(geos, false);
+    }
+    return geos[0];
+  }
+
+  function performCSG(operation) {
+    if (!selected) { toast('請先選取目標物件'); return; }
+    var toolIdEl = document.getElementById('csgToolSelect');
+    var toolId = toolIdEl ? toolIdEl.value : null;
+    var tool = null;
+    for (var i=0; i<objects.length; i++) { if (objects[i].uuid === toolId) { tool = objects[i]; break; } }
+    if (!tool) { toast('請選擇工具物件'); return; }
+
+    if (!CSG) { toast('無法進行布林運算：運算模組未載入'); return; }
+
+    var geoA = extractMergedGeometry(selected);
+    var geoB = extractMergedGeometry(tool);
+    if (!geoA || !geoB) { toast('幾何資料異常'); return; }
+    
+    if (!geoA.attributes.normal) geoA.computeVertexNormals();
+    if (!geoB.attributes.normal) geoB.computeVertexNormals();
+
+    var meshA = new THREE.Mesh(geoA, makeMaterial());
+    var meshB = new THREE.Mesh(geoB, makeMaterial());
+
+    var resultBsp;
+    try {
+      var bspA = CSG.fromMesh(meshA);
+      var bspB = CSG.fromMesh(meshB);
+      if (operation === 'union') {
+        resultBsp = bspA.union(bspB);
+      } else {
+        resultBsp = bspA.subtract(bspB);
+      }
+    } catch (err) { 
+      console.error(err);
+      toast('布林運算失敗，模型可能過於複雜或有破面'); 
+      return; 
+    }
+
+    if (!resultBsp) { toast('運算未產生結果'); return; }
+
+    var resultGeo = CSG.toMesh(resultBsp, new THREE.Matrix4(), meshA.material).geometry;
+    resultGeo.computeVertexNormals();
+
+    var opSymbol = operation === 'union' ? ' + ' : ' - ';
+    var newName = selected.userData.name + opSymbol + tool.userData.name;
+    
+    removeObject(selected); 
+    removeObject(tool);
+
+    var newMesh = new THREE.Mesh(resultGeo, makeMaterial());
+    addObject(newMesh, newName);
+    applyMaterial(); applyClipAll(); fitView();
+    toast(operation === 'union' ? '合併完成' : '相減完成');
+  }
+
+  // ---------------- 檔案與建模 ----------------
+  function loadSTL(arrayBuffer, filename) {
+    if (!scene) { init3D(); }
+    if (!scene) { toast('3D 引擎無法啟動'); return; }
+
+    var geometry;
+    try {
+      var loader = new THREE.STLLoader();
+      geometry = loader.parse(arrayBuffer);
+    } catch (err) { toast('無法解析此 STL 檔案'); return; }
+
+    if (!geometry || !geometry.attributes || !geometry.attributes.position) { toast('檔案內容不是有效的 STL'); return; }
+
+    try { geometry.computeVertexNormals(); } catch (e) {}
+    geometry.computeBoundingBox();
+    var bbox = geometry.boundingBox;
+    if (!bbox) { toast('STL 幾何資料異常'); return; }
+
+    var center = bbox.getCenter(new THREE.Vector3());
+    var size   = bbox.getSize(new THREE.Vector3());
+    geometry.translate(-center.x, -center.y, -center.z);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+
+    var mesh = new THREE.Mesh(geometry, makeMaterial());
+
+    clearAllObjects();
+    addObject(mesh, filename);
+    fitView();
+
+    var tris = geometry.index ? geometry.index.count / 3 : geometry.attributes.position.count / 3;
+    if (infoEl) {
+      infoEl.innerHTML = '<strong>' + escapeHtml(filename) + '</strong> · ' + Math.round(tris).toLocaleString() + ' 面 · ' + size.x.toFixed(2) + ' × ' + size.y.toFixed(2) + ' × ' + size.z.toFixed(2);
+      infoEl.classList.add('show');
+    }
+    toast('已載入 ' + filename);
+  }
+
+  function readFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function() {
+      try { loadSTL(reader.result, file.name || 'model.stl'); }
+      catch (err) { 
+        console.error(err);
+        toast('載入失敗：' + (err.message || '未知錯誤')); 
+      }
+    };
+    reader.onerror = function() { toast('讀取檔案失敗'); };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function exportSTL() {
+    if (!objects.length) { toast('沒有可匯出的物件'); return; }
+    try {
+      var tris = [];
+      var vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+
+      objects.forEach(function(root) {
+        root.updateMatrixWorld(true);
+        root.traverse(function(child) {
+          if (!child.isMesh || !child.geometry) return;
+          var geo = child.geometry;
+          var pos = geo.attributes.position;
+          if (!pos) return;
+          var index = geo.index;
+          var m = child.matrixWorld;
+          var total = index ? index.count : pos.count;
+          for (var i = 0; i + 2 < total; i += 3) {
+            var ia = index ? index.getX(i) : i;
+            var ib = index ? index.getX(i + 1) : i + 1;
+            var ic = index ? index.getX(i + 2) : i + 2;
+            vA.fromBufferAttribute(pos, ia).applyMatrix4(m);
+            vB.fromBufferAttribute(pos, ib).applyMatrix4(m);
+            vC.fromBufferAttribute(pos, ic).applyMatrix4(m);
+            tris.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+          }
+        });
+      });
+
+      var count = tris.length / 9;
+      if (!count) { toast('沒有可匯出的三角形'); return; }
+
+      var buf = new ArrayBuffer(84 + count * 50);
+      var dv  = new DataView(buf);
+      dv.setUint32(80, count, true);
+
+      var off = 84;
+      var n  = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+
+      for (var i = 0; i < count; i++) {
+        var b = i * 9;
+        e1.set(tris[b+3]-tris[b], tris[b+4]-tris[b+1], tris[b+5]-tris[b+2]);
+        e2.set(tris[b+6]-tris[b], tris[b+7]-tris[b+1], tris[b+8]-tris[b+2]);
+        n.crossVectors(e1, e2);
+        if (n.lengthSq() > 0) n.normalize();
+
+        dv.setFloat32(off, n.x, true); off += 4;
+        dv.setFloat32(off, n.y, true); off += 4;
+        dv.setFloat32(off, n.z, true); off += 4;
+        for (var k = 0; k < 9; k++) { dv.setFloat32(off, tris[b + k], true); off += 4; }
+        dv.setUint16(off, 0, true); off += 2;
+      }
+
+      var blob = new Blob([buf], { type: 'model/stl' });
+      var url  = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'model_edited.stl';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+      toast('已匯出 ' + count.toLocaleString() + ' 個三角形');
+    } catch (err) { console.error(err); toast('匯出失敗'); }
+  }
+
+  var SHAPE_NAMES = { box: '立方體', sphere: '球體', cylinder: '圓柱', cone: '圓錐', torus: '圓環', plane: '平面' };
+
+  function createPrimitive(type) {
+    if (!scene) { init3D(); }
+    if (!scene) { toast('3D 引擎無法啟動'); return; }
+
+    // 自適應新模型大小
+    var S = 1;
+    if (objects.length > 0) {
+      var box = new THREE.Box3();
+      objects.forEach(function(o) { o.updateMatrixWorld(true); box.expandByObject(o); });
+      if (!box.isEmpty()) {
+        var s = box.getSize(new THREE.Vector3());
+        S = Math.max(s.x, s.y, s.z) * 0.4; 
+      }
+    } else {
+      var dist = camera.position.distanceTo(controls.target);
+      S = dist * 0.2;
+    }
+    if (S <= 0) S = 1;
+
+    var geo;
+    switch (type) {
+      case 'box': geo = new THREE.BoxGeometry(S, S, S); break;
+      case 'sphere': geo = new THREE.SphereGeometry(S / 2, 32, 24); break;
+      case 'cylinder': geo = new THREE.CylinderGeometry(S / 2, S / 2, S, 32); break;
+      case 'cone': geo = new THREE.ConeGeometry(S / 2, S, 32); break;
+      case 'torus': geo = new THREE.TorusGeometry(S / 2, S / 6, 16, 48); break;
+      case 'plane': geo = new THREE.PlaneGeometry(S, S, 1, 1); break;
+      default: return;
+    }
+
+    geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, makeMaterial());
+    mesh.position.copy(controls.target);
+
+    addObject(mesh, SHAPE_NAMES[type] || '物件');
+    applyTransform();
+    applyMaterial();
+    toast('已新增 ' + (SHAPE_NAMES[type] || '物件'));
+  }
+
+  function enterDrawMode() {
+    if (!scene) { init3D(); }
+    if (!scene) return;
+    if (drawMode) return;
+    drawMode = true;
+    drawPoints = [];
+
+    var cx = 0, cz = 0, r = 10;
+    if (objects.length) {
+      var box = new THREE.Box3();
+      objects.forEach(function(o) { o.updateMatrixWorld(true); box.expandByObject(o); });
+      if (!box.isEmpty()) {
+        var c = box.getCenter(new THREE.Vector3());
+        var s = box.getSize(new THREE.Vector3());
+        cx = c.x; cz = c.z; r = Math.max(s.x, s.z, 2) * 1.6;
+      }
+    }
+
+    camera.position.set(cx, r, cz + 0.001);
+    camera.up.set(0, 1, 0);
+    controls.target.set(cx, 0, cz);
+    controls.update();
+
+    drawGrid.position.set(cx, 0, cz);
+    drawGrid.visible = true;
+
+    document.getElementById('drawBar').classList.add('show');
+    setPanelOpen(false);
+    updateDrawVisuals();
+    toast('點擊平面添加頂點，至少 3 點');
+  }
+
+  function exitDrawMode() {
+    drawMode = false;
+    drawPoints = [];
+    if (drawVisuals) {
+      scene.remove(drawVisuals);
+      drawVisuals.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      drawVisuals = null;
+    }
+    if (drawGrid) drawGrid.visible = false;
+    document.getElementById('drawBar').classList.remove('show');
+  }
+
+  function addDrawPoint(clientX, clientY) {
+    toNDC(clientX, clientY);
+    var hit = new THREE.Vector3();
+    if (!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return;
+    drawPoints.push(hit.clone());
+    updateDrawVisuals();
+  }
+
+  function updateDrawVisuals() {
+    if (drawVisuals) {
+      scene.remove(drawVisuals);
+      drawVisuals.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      drawVisuals = null;
+    }
+
+    var cntEl = document.getElementById('drawCount');
+    if (cntEl) cntEl.textContent = String(drawPoints.length);
+    if (!drawPoints.length) return;
+
+    drawVisuals = new THREE.Group();
+    var dotGeo = new THREE.SphereGeometry(0.07, 8, 8);
+    var dotMat = new THREE.MeshBasicMaterial({ color: 0x5b9cff });
+
+    drawPoints.forEach(function(p) {
+      var d = new THREE.Mesh(dotGeo, dotMat);
+      d.position.copy(p);
+      drawVisuals.add(d);
+    });
+
+    if (drawPoints.length >= 2) {
+      var pts = drawPoints.slice();
+      if (drawPoints.length >= 3) pts.push(drawPoints[0]);
+      var lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      var lineMat = new THREE.LineBasicMaterial({ color: 0x5b9cff });
+      drawVisuals.add(new THREE.Line(lineGeo, lineMat));
+    }
+    scene.add(drawVisuals);
+  }
+
+  function finishDraw() {
+    if (drawPoints.length < 3) { toast('至少需要 3 個頂點'); return; }
+    var height = getVal('drawHeightNum');
+
+    var geo;
+    try {
+      var shape = new THREE.Shape();
+      shape.moveTo(drawPoints[0].x, -drawPoints[0].z);
+      for (var i = 1; i < drawPoints.length; i++) shape.lineTo(drawPoints[i].x, -drawPoints[i].z);
+      shape.closePath();
+      geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 24 });
+      geo.rotateX(-Math.PI / 2);
+      geo.computeVertexNormals();
+    } catch (err) { toast('無法生成模型，請檢查多邊形是否自交'); return; }
+
+    var mesh = new THREE.Mesh(geo, makeMaterial());
+    addObject(mesh, '拉伸體 ' + (objects.length + 1));
+    applyTransform();
+    applyMaterial();
+    exitDrawMode();
+    toast('已生成拉伸模型');
+  }
+
+  // ---------------- 啟動 ----------------
+  checkOrientation();
+  try {
+    init3D();
+  } catch (err) {
+    console.error(err);
+  }
+});
+</script>
+
 </body>
 </html>
