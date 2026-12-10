@@ -484,6 +484,27 @@
   }
   #dimModal .dim-row input[type=number]:focus { border-color: var(--accent); }
   #dimModal .dim-hint,
+  .screw-type-row, .screw-spec-row {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center;
+  }
+  .screw-type-row label, .screw-spec-row > span {
+    font-size: 12px; color: var(--muted); min-width: 52px;
+  }
+  .screw-chip {
+    border: 1px solid var(--line); background: var(--btn); color: var(--text);
+    border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+  }
+  .screw-chip.active {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .screw-iso-ref {
+    margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px;
+    background: rgba(99,184,255,0.08); border: 1px solid rgba(99,184,255,0.25);
+    font-size: 12px; line-height: 1.45; color: var(--muted);
+  }
+  .screw-iso-ref strong { color: var(--text); }
+  .screw-iso-ref .iso-title { color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+
   #exportModal .dim-hint {
     font-size: 12px; color: var(--muted); line-height: 1.45;
     margin-top: 2px;
@@ -824,8 +845,8 @@
         <div class="shape-buttons">
           <button type="button" data-shape="box">立方體</button>
           <button type="button" data-shape="sphere">球體</button>
-          <button type="button" data-shape="cylinder">圓柱</button>
-          <button type="button" data-shape="cone">圓錐</button>
+          <button type="button" data-shape="cylinder">圓柱/圓錐</button>
+          <button type="button" data-shape="screw">螺絲/螺母</button>
           <button type="button" data-shape="torus">圓環</button>
           <button type="button" data-shape="plane">平面</button>
         </div>
@@ -2471,6 +2492,8 @@ window.addEventListener('load', function() {
         return new THREE.CylinderGeometry((p.dt || 1) / 2, (p.db || 1) / 2, p.h || 1, 32);
       case 'cone':
         return new THREE.ConeGeometry((p.d || 1) / 2, p.h || 1, 32);
+      case 'screw':
+        return (Math.round(p.mode) === 2) ? buildNutGeometry(p) : buildScrewGeometry(p);
       case 'torus':
         return new THREE.TorusGeometry((p.D || 1) / 2, (p.d || 0.2) / 2, 16, 48);
       case 'plane':
@@ -3894,7 +3917,10 @@ window.addEventListener('load', function() {
     }
   }
 
-  var SHAPE_NAMES = { box: '立方體', sphere: '球體', cylinder: '圓柱', cone: '圓錐', torus: '圓環', plane: '平面' };
+  var SHAPE_NAMES = {
+    box: '立方體', sphere: '球體', cylinder: '圓柱/圓錐',
+    screw: '螺絲/螺母', cone: '圓錐', torus: '圓環', plane: '平面'
+  };
 
   // 各形狀的尺寸欄位定義（step 固定 0.1）
   var SHAPE_DIMS = {
@@ -3910,6 +3936,14 @@ window.addEventListener('load', function() {
       { key: 'dt', label: '頂部直徑', def: 20 },
       { key: 'db', label: '底部直徑', def: 20 },
       { key: 'h', label: '高度', def: 20 }
+    ],
+    // mode: 1=螺絲 2=螺母
+    screw: [
+      { key: 'mode', label: '類型(1螺絲2螺母)', def: 1 },
+      { key: 'd', label: '公稱直徑', def: 6 },
+      { key: 'pitch', label: '螺距', def: 1 },
+      { key: 'L', label: '桿長/厚度', def: 20 },
+      { key: 'headAF', label: '六角對邊', def: 10 }
     ],
     cone: [
       { key: 'd', label: '底部直徑', def: 20 },
@@ -3945,7 +3979,231 @@ window.addEventListener('load', function() {
     return Math.round(S * 10) / 10;
   }
 
+
+  // ISO 261/262 常用粗牙 + 常見六角對邊（mm）
+  var ISO_METRIC_COARSE = [
+    { name: 'M3',  d: 3,  pitch: 0.5,  headAF: 5.5, nutH: 2.4 },
+    { name: 'M4',  d: 4,  pitch: 0.7,  headAF: 7,   nutH: 3.2 },
+    { name: 'M5',  d: 5,  pitch: 0.8,  headAF: 8,   nutH: 4.0 },
+    { name: 'M6',  d: 6,  pitch: 1.0,  headAF: 10,  nutH: 5.0 },
+    { name: 'M8',  d: 8,  pitch: 1.25, headAF: 13,  nutH: 6.5 },
+    { name: 'M10', d: 10, pitch: 1.5,  headAF: 17,  nutH: 8.0 },
+    { name: 'M12', d: 12, pitch: 1.75, headAF: 19,  nutH: 10.0 },
+    { name: 'M16', d: 16, pitch: 2.0,  headAF: 24,  nutH: 13.0 },
+    { name: 'M20', d: 20, pitch: 2.5,  headAF: 30,  nutH: 16.0 }
+  ];
+
+  function findNearestISO(d) {
+    var best = ISO_METRIC_COARSE[0], bestDiff = Math.abs(d - best.d);
+    for (var i = 1; i < ISO_METRIC_COARSE.length; i++) {
+      var diff = Math.abs(d - ISO_METRIC_COARSE[i].d);
+      if (diff < bestDiff) { best = ISO_METRIC_COARSE[i]; bestDiff = diff; }
+    }
+    return best;
+  }
+
+  function updateScrewIsoRef() {
+    var box = document.getElementById('screwIsoRef');
+    if (!box) return;
+    var dEl = document.getElementById('dim_d');
+    var pEl = document.getElementById('dim_pitch');
+    var afEl = document.getElementById('dim_headAF');
+    var d = dEl ? parseFloat(dEl.value) : NaN;
+    if (!(d > 0)) {
+      box.innerHTML = '<div class="iso-title">ISO 粗牙參考</div>請輸入公稱直徑';
+      return;
+    }
+    var iso = findNearestISO(d);
+    var exact = ISO_METRIC_COARSE.filter(function(x) { return Math.abs(x.d - d) < 0.05; })[0];
+    var pitch = pEl ? parseFloat(pEl.value) : NaN;
+    var af = afEl ? parseFloat(afEl.value) : NaN;
+    var lines = [];
+    if (exact) {
+      lines.push('<div class="iso-title">ISO 標準粗牙 · ' + exact.name + '</div>');
+      lines.push('<strong>螺距 P</strong> = ' + exact.pitch + ' mm　');
+      lines.push('<strong>六角對邊</strong> ≈ ' + exact.headAF + ' mm　');
+      lines.push('<strong>螺母高</strong> ≈ ' + exact.nutH + ' mm');
+      if (isFinite(pitch) && Math.abs(pitch - exact.pitch) > 0.05) {
+        lines.push('<br><span style="color:#fcc419">目前螺距 ' + pitch + ' 與標準粗牙 ' + exact.pitch + ' 不同（可能是細牙或非標準）</span>');
+      }
+      if (isFinite(af) && Math.abs(af - exact.headAF) > 0.2) {
+        lines.push('<br><span style="color:#fcc419">目前對邊 ' + af + ' 與常見 ' + exact.headAF + ' 不同</span>');
+      }
+    } else {
+      lines.push('<div class="iso-title">非標準直徑 · 最近 ISO：' + iso.name + '</div>');
+      lines.push('參考 <strong>' + iso.name + '</strong>：螺距 ' + iso.pitch + '、對邊 ' + iso.headAF + '、螺母高 ' + iso.nutH);
+      lines.push('<br>你可繼續使用自訂數值；右側為參考而非限制。');
+    }
+    box.innerHTML = lines.join('');
+  }
+
+  function applyISOStandard(spec, isNut) {
+    var dEl = document.getElementById('dim_d');
+    var pEl = document.getElementById('dim_pitch');
+    var lEl = document.getElementById('dim_L');
+    var afEl = document.getElementById('dim_headAF');
+    if (dEl) dEl.value = String(spec.d);
+    if (pEl) pEl.value = String(spec.pitch);
+    if (afEl) afEl.value = String(spec.headAF);
+    if (lEl) {
+      if (isNut) lEl.value = String(spec.nutH);
+      else if (!(parseFloat(lEl.value) > 0)) lEl.value = String(Math.max(12, spec.d * 3));
+    }
+    updateScrewIsoRef();
+  }
+
+  function appendColorAndHint(container, hintText) {
+    var colorRow = document.createElement('div');
+    colorRow.className = 'dim-color-row';
+    var presets = ['#63b8ff', '#ff6b6b', '#51cf66', '#fcc419', '#cc5de8', '#20c997', '#ff922b', '#e8eef6'];
+    var swatchesHtml = presets.map(function(col, i) {
+      return '<button type="button" class="dim-swatch' + (i === 0 ? ' active' : '') +
+        '" data-color="' + col + '" style="background:' + col + ';" aria-label="顏色 ' + col + '"></button>';
+    }).join('');
+    colorRow.innerHTML =
+      '<label for="dimColor">顏色</label>' +
+      '<input type="color" id="dimColor" value="#63b8ff">' +
+      '<div class="dim-swatches">' + swatchesHtml + '</div>';
+    container.appendChild(colorRow);
+    var colorInput = colorRow.querySelector('#dimColor');
+    var swatches = colorRow.querySelectorAll('.dim-swatch');
+    swatches.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var col = btn.getAttribute('data-color');
+        if (colorInput) colorInput.value = col;
+        swatches.forEach(function(s) { s.classList.remove('active'); });
+        btn.classList.add('active');
+      });
+    });
+    if (colorInput) {
+      colorInput.addEventListener('input', function() {
+        swatches.forEach(function(s) {
+          s.classList.toggle('active', s.getAttribute('data-color').toLowerCase() === colorInput.value.toLowerCase());
+        });
+      });
+    }
+    var hint = document.createElement('div');
+    hint.className = 'dim-hint';
+    hint.textContent = hintText || '單位與模型一致（通常為 mm）。位置移動會吸附 0.1 格。';
+    container.appendChild(hint);
+  }
+
+  function openScrewDimModal() {
+    pendingShapeType = 'screw';
+    var titleEl = document.getElementById('dimTitle');
+    if (titleEl) titleEl.textContent = '設定尺寸 · 螺絲/螺母';
+    var container = document.getElementById('dimFields');
+    if (!container) return;
+    container.innerHTML = '';
+
+    var base = guessDefaultSize();
+    var defaultSpec = ISO_METRIC_COARSE[3]; // M6
+
+    // 類型：螺絲 / 螺母
+    var typeRow = document.createElement('div');
+    typeRow.className = 'screw-type-row';
+    typeRow.innerHTML =
+      '<span>類型</span>' +
+      '<button type="button" class="screw-chip active" data-mode="1" id="chipScrew">螺絲</button>' +
+      '<button type="button" class="screw-chip" data-mode="2" id="chipNut">螺母</button>' +
+      '<input type="hidden" id="dim_mode" value="1">';
+    container.appendChild(typeRow);
+
+    // 規格：標準牙快捷 / 非標準
+    var specRow = document.createElement('div');
+    specRow.className = 'screw-spec-row';
+    var chips = ISO_METRIC_COARSE.map(function(s) {
+      return '<button type="button" class="screw-chip' + (s.name === 'M6' ? ' active' : '') +
+        '" data-iso="' + s.name + '">' + s.name + '</button>';
+    }).join('');
+    specRow.innerHTML =
+      '<span>標準牙</span>' + chips +
+      '<button type="button" class="screw-chip" id="chipCustom">非標準牙</button>';
+    container.appendChild(specRow);
+
+    // 數值欄位
+    var fields = [
+      { key: 'd', label: '公稱直徑', val: defaultSpec.d },
+      { key: 'pitch', label: '螺距', val: defaultSpec.pitch },
+      { key: 'L', label: '桿長/厚度', val: Math.max(12, Math.round(base)) },
+      { key: 'headAF', label: '六角對邊', val: defaultSpec.headAF }
+    ];
+    fields.forEach(function(f) {
+      var row = document.createElement('div');
+      row.className = 'dim-row';
+      row.innerHTML =
+        '<label for="dim_' + f.key + '">' + f.label + '</label>' +
+        '<input type="number" id="dim_' + f.key + '" min="0.1" step="0.1" value="' + Number(f.val).toFixed(1) + '">';
+      container.appendChild(row);
+    });
+
+    // ISO 參考
+    var isoBox = document.createElement('div');
+    isoBox.className = 'screw-iso-ref';
+    isoBox.id = 'screwIsoRef';
+    container.appendChild(isoBox);
+
+    appendColorAndHint(container, '標準牙一鍵填入 ISO 粗牙；非標準可自由改數值，下方顯示 ISO 參考。');
+
+    function isNut() {
+      return document.getElementById('dim_mode').value === '2';
+    }
+    function setMode(m) {
+      document.getElementById('dim_mode').value = String(m);
+      document.getElementById('chipScrew').classList.toggle('active', m === 1);
+      document.getElementById('chipNut').classList.toggle('active', m === 2);
+      var lLab = container.querySelector('label[for="dim_L"]');
+      if (lLab) lLab.textContent = m === 2 ? '螺母厚度' : '桿長';
+    }
+    document.getElementById('chipScrew').addEventListener('click', function() { setMode(1); });
+    document.getElementById('chipNut').addEventListener('click', function() { setMode(2); });
+
+    specRow.querySelectorAll('[data-iso]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        specRow.querySelectorAll('.screw-chip').forEach(function(b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        var name = btn.getAttribute('data-iso');
+        var spec = ISO_METRIC_COARSE.filter(function(s) { return s.name === name; })[0];
+        if (spec) applyISOStandard(spec, isNut());
+      });
+    });
+    document.getElementById('chipCustom').addEventListener('click', function() {
+      specRow.querySelectorAll('.screw-chip').forEach(function(b) { b.classList.remove('active'); });
+      document.getElementById('chipCustom').classList.add('active');
+      updateScrewIsoRef();
+    });
+
+    ['dim_d', 'dim_pitch', 'dim_headAF', 'dim_L'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('input', function() {
+        // 手動改數值 → 視為非標準
+        specRow.querySelectorAll('.screw-chip').forEach(function(b) { b.classList.remove('active'); });
+        var custom = document.getElementById('chipCustom');
+        if (custom) custom.classList.add('active');
+        updateScrewIsoRef();
+      });
+    });
+
+    applyISOStandard(defaultSpec, false);
+    setMode(1);
+
+    var modal = document.getElementById('dimModal');
+    if (modal) {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    }
+    setTimeout(function() {
+      var first = document.getElementById('dim_d');
+      if (first) { first.focus(); first.select(); }
+    }, 50);
+  }
+
   function openDimModal(type) {
+    if (type === 'screw') {
+      openScrewDimModal();
+      return;
+    }
+
     var fields = SHAPE_DIMS[type];
     if (!fields) return;
 
@@ -3959,7 +4217,6 @@ window.addEventListener('load', function() {
 
     var base = guessDefaultSize();
     fields.forEach(function(f) {
-      // 依欄位比例給預設值（直徑／邊長皆以 base 為主）
       var defVal = f.def;
       if (type === 'box' || type === 'plane') defVal = base;
       else if (type === 'sphere') defVal = base;
@@ -3983,55 +4240,19 @@ window.addEventListener('load', function() {
       container.appendChild(row);
     });
 
-    // 顏色選擇
-    var colorRow = document.createElement('div');
-    colorRow.className = 'dim-color-row';
-    var presets = ['#63b8ff', '#ff6b6b', '#51cf66', '#fcc419', '#cc5de8', '#20c997', '#ff922b', '#e8eef6'];
-    var swatchesHtml = presets.map(function(c, i) {
-      return '<button type="button" class="dim-swatch' + (i === 0 ? ' active' : '') +
-        '" data-color="' + c + '" style="background:' + c + ';" aria-label="顏色 ' + c + '"></button>';
-    }).join('');
-    colorRow.innerHTML =
-      '<label for="dimColor">顏色</label>' +
-      '<input type="color" id="dimColor" value="#63b8ff">' +
-      '<div class="dim-swatches">' + swatchesHtml + '</div>';
-    container.appendChild(colorRow);
-
-    // 色票與 color input 連動
-    var colorInput = colorRow.querySelector('#dimColor');
-    var swatches = colorRow.querySelectorAll('.dim-swatch');
-    swatches.forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        var c = btn.getAttribute('data-color');
-        if (colorInput) colorInput.value = c;
-        swatches.forEach(function(s) { s.classList.remove('active'); });
-        btn.classList.add('active');
-      });
-    });
-    if (colorInput) {
-      colorInput.addEventListener('input', function() {
-        swatches.forEach(function(s) {
-          s.classList.toggle('active', s.getAttribute('data-color').toLowerCase() === colorInput.value.toLowerCase());
-        });
-      });
-    }
-
-    var hint = document.createElement('div');
-    hint.className = 'dim-hint';
-    hint.textContent = '單位與模型一致（通常為 mm）。位置移動會吸附 0.1 格。';
-    container.appendChild(hint);
+    appendColorAndHint(container, '單位與模型一致（通常為 mm）。位置移動會吸附 0.1 格。');
 
     var modal = document.getElementById('dimModal');
     if (modal) {
       modal.classList.add('open');
       modal.setAttribute('aria-hidden', 'false');
     }
-    // 聚焦第一個輸入
     setTimeout(function() {
       var first = document.getElementById('dim_' + fields[0].key);
       if (first) { first.focus(); first.select(); }
     }, 50);
   }
+
 
   function closeDimModal() {
     var modal = document.getElementById('dimModal');
@@ -4068,6 +4289,83 @@ window.addEventListener('load', function() {
     openDimModal(type);
   }
 
+
+  // ---------- 螺絲 / 螺母幾何 ----------
+  function buildScrewGeometry(p) {
+    var d = Math.max(1, p.d || 6);
+    var pitch = Math.max(0.3, p.pitch || 1);
+    var L = Math.max(2, p.L || 20);
+    var headAF = Math.max(d * 1.2, p.headAF || d * 1.8);
+    var headH = Math.max(2, Math.min(d * 0.75, headAF * 0.6));
+    var headR = headAF / 2;
+    var coreR = Math.max(d * 0.32, d / 2 - pitch * 0.35);
+    var majorR = d / 2;
+
+    var geos = [];
+    // 六角頭（在桿頂上方）
+    var headGeo = new THREE.CylinderGeometry(headR, headR, headH, 6);
+    headGeo.translate(0, L / 2 + headH / 2, 0);
+    geos.push(headGeo);
+
+    // 桿芯
+    var shaftGeo = new THREE.CylinderGeometry(coreR, coreR, L, 28);
+    geos.push(shaftGeo);
+
+    // 螺紋：沿桿身的圓環近似（易於一鍵生成）
+    var turns = Math.max(1, Math.floor(L / pitch));
+    var ridgeR = Math.max(0.12, pitch * 0.28);
+    var pathR = Math.max(coreR + ridgeR * 0.6, majorR - ridgeR);
+    for (var i = 0; i < turns; i++) {
+      var y = -L / 2 + pitch * (i + 0.5);
+      if (y > L / 2 - pitch * 0.2) continue;
+      var ridge = new THREE.TorusGeometry(pathR, ridgeR, 8, 20);
+      ridge.rotateX(Math.PI / 2);
+      ridge.translate(0, y, 0);
+      geos.push(ridge);
+    }
+
+    var merged = null;
+    try {
+      if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
+        merged = THREE.BufferGeometryUtils.mergeBufferGeometries(geos, false);
+      }
+    } catch (e) { merged = null; }
+    if (!merged) {
+      // 後備：只用頭+桿
+      merged = THREE.BufferGeometryUtils
+        ? THREE.BufferGeometryUtils.mergeBufferGeometries([headGeo, shaftGeo], false)
+        : shaftGeo;
+    }
+    if (merged) merged.computeVertexNormals();
+    return merged || shaftGeo;
+  }
+
+  function buildNutGeometry(p) {
+    var d = Math.max(1, p.d || 6);
+    var L = Math.max(1.5, p.L || d * 0.8);
+    var headAF = Math.max(d * 1.3, p.headAF || d * 1.8);
+    var outerR = headAF / 2;
+    var holeR = d / 2;
+
+    var outer = new THREE.CylinderGeometry(outerR, outerR, L, 6);
+    var hole = new THREE.CylinderGeometry(holeR, holeR, L + 0.4, 32);
+
+    if (typeof CSG !== 'undefined' && CSG) {
+      try {
+        var mOut = new THREE.Mesh(outer, makeMaterial());
+        var mHole = new THREE.Mesh(hole, makeMaterial());
+        var bsp = CSG.fromMesh(mOut).subtract(CSG.fromMesh(mHole));
+        var geo = CSG.toMesh(bsp, new THREE.Matrix4(), makeMaterial()).geometry;
+        geo.computeVertexNormals();
+        return geo;
+      } catch (e) {
+        console.warn('nut CSG failed', e);
+      }
+    }
+    outer.computeVertexNormals();
+    return outer;
+  }
+
   function confirmCreatePrimitive() {
     var type = pendingShapeType;
     if (!type) return;
@@ -4078,16 +4376,24 @@ window.addEventListener('load', function() {
     if (!scene) { toast('3D 引擎無法啟動'); return; }
 
     var geo;
+    var isNut = false;
     switch (type) {
       case 'box':
         geo = new THREE.BoxGeometry(vals.w, vals.h, vals.d);
         break;
       case 'sphere':
-        // 輸入為直徑 → 轉半徑
         geo = new THREE.SphereGeometry(vals.d / 2, 32, 24);
         break;
       case 'cylinder':
+        // 頂底直徑不同即為圓錐台
         geo = new THREE.CylinderGeometry(vals.dt / 2, vals.db / 2, vals.h, 32);
+        break;
+      case 'screw':
+        isNut = Math.round(vals.mode) === 2;
+        // 預設六角對邊
+        if (!(vals.headAF > 0)) vals.headAF = Math.round(vals.d * 1.8 * 10) / 10;
+        if (!(vals.pitch > 0)) vals.pitch = 1;
+        geo = isNut ? buildNutGeometry(vals) : buildScrewGeometry(vals);
         break;
       case 'cone':
         geo = new THREE.ConeGeometry(vals.d / 2, vals.h, 32);
@@ -4102,6 +4408,7 @@ window.addEventListener('load', function() {
         return;
     }
 
+    if (!geo) { toast('建立幾何失敗'); return; }
     geo.computeVertexNormals();
 
     var colorEl = document.getElementById('dimColor');
@@ -4115,7 +4422,16 @@ window.addEventListener('load', function() {
     var sizeTag = '';
     if (type === 'box') sizeTag = ' ' + vals.w + '×' + vals.h + '×' + vals.d;
     else if (type === 'sphere') sizeTag = ' Ø' + vals.d;
-    else if (type === 'cylinder') sizeTag = ' Ø' + vals.dt + '/' + vals.db + ' h' + vals.h;
+    else if (type === 'cylinder') {
+      sizeTag = (Math.abs(vals.dt - vals.db) < 0.05)
+        ? (' Ø' + vals.dt + ' h' + vals.h)
+        : (' Ø' + vals.dt + '/' + vals.db + ' h' + vals.h);
+    }
+    else if (type === 'screw') {
+      sizeTag = isNut
+        ? (' 螺母 M' + vals.d + ' H' + vals.L)
+        : (' 螺絲 M' + vals.d + '×' + vals.L + ' P' + vals.pitch);
+    }
     else if (type === 'cone') sizeTag = ' Ø' + vals.d + ' h' + vals.h;
     else if (type === 'torus') sizeTag = ' Ø' + vals.D + '/' + vals.d;
     else if (type === 'plane') sizeTag = ' ' + vals.w + '×' + vals.h;
