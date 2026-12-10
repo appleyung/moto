@@ -949,14 +949,14 @@
         ⬇️ 下載 STL 檔案
       </button>
       <button type="button" class="btn export-option" id="exportJsB64Btn" style="width:100%;min-height:44px;margin-top:8px;">
-        📋 複製 JS（base64）
+        📋 複製 JS（base64・精簡）
       </button>
-      <button type="button" class="btn export-option" id="exportJsPureBtn" style="width:100%;min-height:44px;margin-top:8px;">
-        📋 複製 JS（純數字）
+      <button type="button" class="btn export-option" id="exportJsReadableBtn" style="width:100%;min-height:44px;margin-top:8px;">
+        📋 複製 JS（易讀・三角形座標）
       </button>
       <div class="dim-hint" style="margin-top:10px;">
-        兩種 JS 都可貼到「腳本」視窗執行。<br>
-        base64 較短；純數字不需解碼，檔案較大。
+        兩種 JS 都是 function generateSTL()，可貼到「腳本」執行。<br>
+        base64 最短；易讀版與範例相同結構，座標可直接查看。
       </div>
     </div>
     <div class="dim-foot">
@@ -1377,7 +1377,7 @@ window.addEventListener('load', function() {
   document.getElementById('exportCancel').addEventListener('click', closeExportModal);
   document.getElementById('exportStlBtn').addEventListener('click', exportSTL);
   document.getElementById('exportJsB64Btn').addEventListener('click', function() { exportAsJS('base64'); });
-  document.getElementById('exportJsPureBtn').addEventListener('click', function() { exportAsJS('pure'); });
+  document.getElementById('exportJsReadableBtn').addEventListener('click', function() { exportAsJS('readable'); });
   document.getElementById('exportModal').addEventListener('click', function(e) {
     if (e.target === document.getElementById('exportModal')) closeExportModal();
   });
@@ -3006,33 +3006,91 @@ window.addEventListener('load', function() {
     return btoa(parts.join(''));
   }
 
-  function buildPureJsCode(buffer, triCount) {
-    var bytes = new Uint8Array(buffer);
-    // 拆成多段數字陣列，避免單行過長
-    var lines = [];
-    var row = [];
-    for (var i = 0; i < bytes.length; i++) {
-      row.push(String(bytes[i]));
-      if (row.length >= 32) {
-        lines.push(row.join(','));
-        row = [];
-      }
-    }
-    if (row.length) lines.push(row.join(','));
+  function collectWorldTriangles() {
+    var tris = [];
+    var vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    objects.forEach(function(root) {
+      root.updateMatrixWorld(true);
+      root.traverse(function(child) {
+        if (!child.isMesh || !child.geometry) return;
+        var geo = child.geometry;
+        var pos = geo.attributes.position;
+        if (!pos) return;
+        var index = geo.index;
+        var m = child.matrixWorld;
+        var total = index ? index.count : pos.count;
+        for (var i = 0; i + 2 < total; i += 3) {
+          var ia = index ? index.getX(i) : i;
+          var ib = index ? index.getX(i + 1) : i + 1;
+          var ic = index ? index.getX(i + 2) : i + 2;
+          vA.fromBufferAttribute(pos, ia).applyMatrix4(m);
+          vB.fromBufferAttribute(pos, ib).applyMatrix4(m);
+          vC.fromBufferAttribute(pos, ic).applyMatrix4(m);
+          tris.push([
+            [round6(vA.x), round6(vA.y), round6(vA.z)],
+            [round6(vB.x), round6(vB.y), round6(vB.z)],
+            [round6(vC.x), round6(vC.y), round6(vC.z)]
+          ]);
+        }
+      });
+    });
+    return tris;
+  }
 
-    var body = lines.map(function(line, idx) {
-      return (idx === 0 ? '  var data = [' : '    ') + line +
-        (idx === lines.length - 1 ? '];' : ',');
-    }).join('\n');
+  function round6(n) {
+    return Math.round(n * 1e6) / 1e6;
+  }
+
+  // 易讀版：與範例相同結構（triangles + DataView 打包）
+  function buildReadableJsCode(triangles) {
+    var triLines = triangles.map(function(t) {
+      return '    [' +
+        '[' + t[0].join(', ') + '], ' +
+        '[' + t[1].join(', ') + '], ' +
+        '[' + t[2].join(', ') + ']' +
+      ']';
+    });
 
     return [
-      '// 由 STL 瀏覽器匯出（純數字）· ' + triCount + ' triangles · ' + bytes.length + ' bytes',
+      '// 由 STL 瀏覽器匯出（易讀三角形座標）· ' + triangles.length + ' triangles',
       'function generateSTL() {',
-      body,
-      '  var buf = new ArrayBuffer(data.length);',
-      '  var view = new Uint8Array(buf);',
-      '  for (var i = 0; i < data.length; i++) view[i] = data[i] & 0xff;',
-      '  return buf;',
+      '  function calculateNormal(v1, v2, v3) {',
+      '    var ux = v2[0] - v1[0], uy = v2[1] - v1[1], uz = v2[2] - v1[2];',
+      '    var vx = v3[0] - v1[0], vy = v3[1] - v1[1], vz = v3[2] - v1[2];',
+      '    var nx = uy * vz - uz * vy;',
+      '    var ny = uz * vx - ux * vz;',
+      '    var nz = ux * vy - uy * vx;',
+      '    var len = Math.sqrt(nx * nx + ny * ny + nz * nz);',
+      '    if (len === 0) return [0, 0, 0];',
+      '    return [nx / len, ny / len, nz / len];',
+      '  }',
+      '',
+      '  var triangles = [',
+      triLines.join(',\n'),
+      '  ];',
+      '',
+      '  var triangleCount = triangles.length;',
+      '  var buffer = new ArrayBuffer(80 + 4 + triangleCount * 50);',
+      '  var view = new DataView(buffer);',
+      '  var header = "JS readable STL export";',
+      '  for (var hi = 0; hi < 80; hi++) view.setUint8(hi, hi < header.length ? header.charCodeAt(hi) : 0);',
+      '  view.setUint32(80, triangleCount, true);',
+      '',
+      '  var offset = 84;',
+      '  for (var t = 0; t < triangles.length; t++) {',
+      '    var tri = triangles[t];',
+      '    var n = calculateNormal(tri[0], tri[1], tri[2]);',
+      '    view.setFloat32(offset, n[0], true); offset += 4;',
+      '    view.setFloat32(offset, n[1], true); offset += 4;',
+      '    view.setFloat32(offset, n[2], true); offset += 4;',
+      '    for (var vi = 0; vi < 3; vi++) {',
+      '      view.setFloat32(offset, tri[vi][0], true); offset += 4;',
+      '      view.setFloat32(offset, tri[vi][1], true); offset += 4;',
+      '      view.setFloat32(offset, tri[vi][2], true); offset += 4;',
+      '    }',
+      '    view.setUint16(offset, 0, true); offset += 2;',
+      '  }',
+      '  return buffer;',
       '}'
     ].join('\n');
   }
@@ -3040,7 +3098,7 @@ window.addEventListener('load', function() {
   function buildBase64JsCode(buffer, triCount) {
     var b64 = arrayBufferToBase64(buffer);
     return [
-      '// 由 STL 瀏覽器匯出（base64）· ' + triCount + ' triangles',
+      '// 由 STL 瀏覽器匯出（base64・精簡）· ' + triCount + ' triangles',
       'function generateSTL() {',
       '  var b64 = "' + b64 + '";',
       '  var bin = atob(b64);',
@@ -3067,18 +3125,20 @@ window.addEventListener('load', function() {
     }
   }
 
-  // mode: 'base64' | 'pure'
+  // mode: 'base64' | 'readable'
   function exportAsJS(mode) {
     try {
+      if (mode === 'readable') {
+        var tris = collectWorldTriangles();
+        if (!tris.length) { toast('沒有可匯出的模型'); return; }
+        var codeR = buildReadableJsCode(tris);
+        copyTextToClipboard(codeR, '已複製易讀 JS（' + tris.length + ' 三角形）');
+        return;
+      }
       var result = buildSTLBuffer();
       if (!result) { toast('沒有可匯出的模型'); return; }
-      var code = (mode === 'pure')
-        ? buildPureJsCode(result.buffer, result.count)
-        : buildBase64JsCode(result.buffer, result.count);
-      var msg = (mode === 'pure')
-        ? '已複製純數字 JS'
-        : '已複製 base64 JS';
-      copyTextToClipboard(code, msg);
+      var codeB = buildBase64JsCode(result.buffer, result.count);
+      copyTextToClipboard(codeB, '已複製 base64 JS');
     } catch (err) { console.error(err); toast('匯出 JS 失敗'); }
   }
 
