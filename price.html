@@ -9,7 +9,25 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; background: #ddd; color: #222; font-size: 11px; }
 
-  h1.title-bar { text-align: center; font-size: 22px; margin-bottom: 4px; border-bottom: 2px solid #333; padding-bottom: 3px; position: absolute; left: 5mm; right: 5mm; top: 0; }
+  /* ===== 統一所有 input 模組：字體與格式單一來源 ===== */
+  input[type="text"] {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+    line-height: inherit;
+    letter-spacing: normal;
+    border: none;
+    outline: none;
+    background: transparent;
+    padding: 2px;
+    margin: 0;
+    box-shadow: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  h1.title-bar { text-align: center; font-size: 22px; margin-bottom: 4px; border-bottom: 2px solid #333; padding-bottom: 3px; position: absolute; left: 2.5mm; right: 2.5mm; top: 0; }
 
   /* ===== A4 紙張 (可拖曳的畫布) ===== */
   .a4-paper {
@@ -86,25 +104,27 @@
   .resize-grip:hover { background: linear-gradient(135deg, transparent 50%, #888 50%); }
 
   /* ===== 機油卡片內部 ===== */
-  .oil-body { padding: 6px 5px; text-align: center; height: calc(100% - 16px); display: flex; flex-direction: column; }
+  .oil-body { padding: 4px 5px; text-align: center; height: calc(100% - 16px); display: flex; flex-direction: column; justify-content: center; }
   .oil-card { background: #fdf6e3; }
-  .oil-card .name input { width: 100%; text-align: center; font-weight: bold; font-size: 13px; border: none; padding: 2px 0; background: transparent !important; }
-  .oil-card .price { font-size: 16px; font-weight: bold; color: #c0392b; margin: 2px 0; }
-  .oil-card .price input { width: 60px; text-align: center; font-size: 16px; font-weight: bold; color: #c0392b; border: none; padding: 0; background: transparent !important; }
+  .oil-card .name input { width: 100%; text-align: center; font-size: 11px; font-weight: bold; }
+  .oil-card .price { font-size: 13px; font-weight: bold; color: #c0392b; margin: 4px 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .oil-card .price input { width: 60px; text-align: center; font-size: inherit; font-weight: inherit; color: inherit; }
   .img-placeholder { flex: 1; min-height: 50px; border: 2px dashed #aaa; border-radius: 5px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #f9f9f9; margin-top: 3px; position: relative; overflow: hidden; }
   .img-placeholder img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; background: #fff; border-radius: 3px; }
   .img-placeholder input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
   /* ===== 表格卡片內部 ===== */
-  .table-body { height: calc(100% - 16px); overflow-y: auto; }
+  .table-body { height: calc(100% - 16px); overflow-y: visible; }
   .card table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .card th, .card td { border: 1px solid #333; padding: 2px 3px; text-align: center; font-size: 9px; white-space: nowrap; overflow: visible; }
-  .card td input { width: calc(100% - 8px); text-align: center; border: none; padding: 2px; font-size: 9px; background: transparent; cursor: text; display: inline-block; }
+  .card th, .card td { border: 1px solid #333; padding: 0.5px 2px; text-align: center; font-size: 12.5px; white-space: nowrap; overflow: visible; vertical-align: middle; line-height: 1.2; }
+  .card th input, .card td input { width: calc(100% - 4px); text-align: center; border: none; padding: 0; font-size: 12.5px; background: transparent; cursor: text; display: inline-block; margin: 0 auto; }
+  .card th input { font-weight: bold; }
   .card th, .card td { vertical-align: middle; }
 
   .tire-section th { background: #e8f4f8; font-weight: bold; }
   .tire-section tr:nth-child(even) { background: #f5f5f5; }
-  .tire-section tr:nth-child(odd td:first-child) { background: #e8f8e8; }
+
+
 
   .battery-section th { background: #fff3cd; font-weight: bold; }
   .battery-section tr:nth-child(even) { background: #fdf6e3; }
@@ -170,7 +190,7 @@
   <h1 class="title-bar" contenteditable="true">價目表</h1>
 
   <!-- ========== 機油卡片 x4 ========== -->
-  <div class="card oil-card" data-card-id="oil-elf" style="left:5mm;top:10mm;width:50mm;height:72mm;">
+  <div class="card oil-card" data-card-id="oil-elf" style="left:2.5mm;top:7.5mm;width:51.25mm;height:60mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="ELF Road 10w40"></div>
@@ -183,7 +203,7 @@
     <div class="resize-grip"></div>
   </div>
 
-  <div class="card oil-card" data-card-id="oil-eneos" style="left:57.5mm;top:10mm;width:50mm;height:72mm;">
+  <div class="card oil-card" data-card-id="oil-eneos" style="left:53.75mm;top:7.5mm;width:51.25mm;height:60mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="Eneos 10w40"></div>
@@ -196,7 +216,7 @@
     <div class="resize-grip"></div>
   </div>
 
-  <div class="card oil-card" data-card-id="oil-silko" style="left:110mm;top:10mm;width:50mm;height:72mm;">
+  <div class="card oil-card" data-card-id="oil-silko" style="left:105mm;top:7.5mm;width:51.25mm;height:60mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="Silkolene XP 10w40"></div>
@@ -209,7 +229,7 @@
     <div class="resize-grip"></div>
   </div>
 
-  <div class="card oil-card" data-card-id="oil-motul" style="left:162.5mm;top:10mm;width:50mm;height:72mm;">
+  <div class="card oil-card" data-card-id="oil-motul" style="left:156.25mm;top:7.5mm;width:51.25mm;height:60mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="Motul 7100 10w30"></div>
@@ -223,43 +243,43 @@
   </div>
 
   <!-- ========== 輪胎 ========== -->
-  <div class="card tire-section" data-card-id="tire" style="left:5mm;top:80mm;width:200mm;height:100mm;">
+  <div class="card tire-section" data-card-id="tire" style="left:2.5mm;top:67.5mm;width:205mm;height:122.5mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="3">輪胎</th></tr>
-        <tr><th>尺寸</th><th>價格1</th><th>價格2</th></tr>
-        <tr><td style="white-space:nowrap;">3.5x10</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="750" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">120/70-12</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="800" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">130/70-12</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="950" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">140/70-12</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1050" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1150" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">110/90-13</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="800" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">120/70-13</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="750" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">130/70-13</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="950" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">140/70-13</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1100" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1300" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">100/80-14</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">110/80-14</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">120/70-14</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1050" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">140/70-14</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1000" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1150" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">120/70-15</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1250" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">110/70-17</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1100 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1350 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">120/70-17</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1580 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">140/70-17</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1500 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1650 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">150/60-17</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1550 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1760 (Power 6)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">160/60-17</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="2050 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1700 (Road6)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td style="white-space:nowrap;">180/55-17</td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="2100 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1900 (Raod6)" style="width:calc(100% - 8px);"></td></tr>
+        <tr><th colspan="3"><input type="text" value="輪胎"></th></tr>
+        <tr><th><input type="text" value="尺寸"></th><th><input type="text" value="價格1"></th><th><input type="text" value="價格2"></th></tr>
+        <tr><td><input type="text" value="3.5x10"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="750" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="120/70-12"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="800" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="130/70-12"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="950" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="140/70-12"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1050" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1150" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="110/90-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="800" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="120/70-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="750" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="130/70-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="950" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="140/70-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1100" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1300" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="100/80-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="110/80-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="120/70-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1050" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="140/70-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1000" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1150" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="120/70-15"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1250" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="110/70-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1100 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1350 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="120/70-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1580 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="140/70-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1500 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1650 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="150/60-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1550 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1760 (Power 6)" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="160/60-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="2050 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1700 (Road6)" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="180/55-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="2100 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1900 (Raod6)" style="width:calc(100% - 8px);"></td></tr>
       </table>
     </div>
     <div class="resize-grip"></div>
   </div>
 
   <!-- ========== 電池 ========== -->
-  <div class="card battery-section" data-card-id="battery" style="left:5mm;top:184mm;width:100mm;height:110mm;">
+  <div class="card battery-section" data-card-id="battery" style="left:2.5mm;top:190mm;width:102.5mm;height:107mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="3">電池 (消耗品無保)</th></tr>
-        <tr><th>型號</th><th>尺寸</th><th>價格</th></tr>
+        <tr><th colspan="3"><input type="text" value="電池 (消耗品無保)"></th></tr>
+        <tr><th><input type="text" value="型號"></th><th><input type="text" value="尺寸"></th><th><input type="text" value="價格"></th></tr>
         <tr><td><input type="text" value="YTX 4L"></td><td><input type="text" value="113*70*85"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="400" style="width:calc(100% - 8px);"></td></tr>
         <tr><td><input type="text" value="YTX 5L"></td><td><input type="text" value="113*70*105"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="420" style="width:calc(100% - 8px);"></td></tr>
         <tr><td><input type="text" value="YTX7L (8V)"></td><td><input type="text" value="113*70*130"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="650" style="width:calc(100% - 8px);"></td></tr>
@@ -278,12 +298,12 @@
   </div>
 
   <!-- ========== 傳動 ========== -->
-  <div class="card transmission-section" data-card-id="trans" style="left:108mm;top:184mm;width:97mm;height:65mm;">
+  <div class="card transmission-section" data-card-id="trans" style="left:105mm;top:190mm;width:102.5mm;height:50mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="4">傳動 (自來件$500)</th></tr>
-        <tr><th>車款</th><th>三寶</th><th>前組</th><th>後組</th></tr>
+        <tr><th colspan="4"><input type="text" value="傳動 (自來件$500)"></th></tr>
+        <tr><th><input type="text" value="車款"></th><th><input type="text" value="三寶"></th><th><input type="text" value="前組"></th><th><input type="text" value="後組"></th></tr>
         <tr><td><input type="text" value="Force/Smax"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="780" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
         <tr><td><input type="text" value="B8R 引擎"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1280" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td></tr>
         <tr><td><input type="text" value="Nmax"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="780" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
@@ -298,16 +318,16 @@
   </div>
 
   <!-- ========== 鏈條 ========== -->
-  <div class="card chain-section" data-card-id="chain" style="left:108mm;top:252mm;width:97mm;height:42mm;">
+  <div class="card chain-section" data-card-id="chain" style="left:105mm;top:240mm;width:102.5mm;height:54.5mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="4">鏈條 ($300 安裝)</th></tr>
-        <tr><th>型號</th><th>428</th><th>520</th><th>525</th></tr>
-        <tr><td><input type="text" value="XSO/XRE"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="780" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="880" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="980" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="GXW/ZXW"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="428" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="520" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="525" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="DID"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="415/420V" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="428V" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="520VX3" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value=""></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="525VX3" style="width:calc(100% - 8px);"></td></tr>
+        <tr><th colspan="4"><input type="text" value="鏈條 ($400 安裝)"></th></tr>
+        <tr><th><input type="text" value="型號"></th><th><input type="text" value="420/428"></th><th><input type="text" value="520"></th><th><input type="text" value="525"></th></tr>
+        <tr><td><input type="text" value="XSO/XRE"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="880" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="980" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1080" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="GXW/ZXW"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="N/A" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1180" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1280" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value="DID"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td></tr>
+        <tr><td><input type="text" value=""></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td></tr>
       </table>
     </div>
     <div class="resize-grip"></div>
@@ -439,7 +459,7 @@ function saveLayout() {
     const tableBody = c.querySelector('.table-body');
     let rowsHTML = '';
     if (tableBody) {
-      // 只儲存資料列（跳過前兩列標題）
+      // 只儲存資料列（跳過標題列）
       const allRows = tableBody.querySelectorAll('tr');
       rowsHTML = Array.from(allRows).slice(2).map(r => r.innerHTML).join('|||');
     }
