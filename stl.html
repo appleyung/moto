@@ -20,6 +20,10 @@
   #app{ position:fixed; inset:0; display:flex; flex-direction:column; }
 
   /* ---------- 頂部工具列 (直屏) ---------- */
+  /* 桌面版拖動區域 */
+  @media (min-width:481px){
+    #toolbar{-webkit-app-region:drag;}
+  }
   #toolbar{
     flex:0 0 auto; display:flex; align-items:center; gap:8px;
     padding:8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
@@ -27,9 +31,15 @@
     background:linear-gradient(180deg,#232a34,#1a1f27);
     border-bottom:1px solid var(--line);
     box-shadow:0 3px 14px rgba(0,0,0,.45);
-    z-index:50; overflow-x:auto; overflow-y:hidden;
+    z-index:50; overflow-x:visible;
     -webkit-overflow-scrolling:touch; scrollbar-width:none;
     transition:transform .26s cubic-bezier(.2,.8,.3,1), opacity .2s;
+  }
+  #toolbar::-webkit-scrollbar-thumb { background:#4a5a70; border-radius:8px; }
+  #toolbar::-webkit-scrollbar { height:4px; }
+  #toolbar .model-menu-wrap {
+    position: relative;
+    z-index: 55;
   }
   #toolbar::-webkit-scrollbar{ display:none; }
 
@@ -207,18 +217,25 @@
     font-size:12.5px; color:#b9c7d8; cursor:pointer; }
   .switch input{ width:16px; height:16px; accent-color:var(--accent); }
 
-  .shape-buttons{
-    display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px;
+  .model-menu {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 80;
+    min-width: 168px; padding: 8px; border-radius: 12px;
+    background: rgba(22, 28, 38, 0.98); border: 1px solid var(--line);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; gap: 4px;
   }
-  .shape-buttons button{
-    min-height:38px; padding:0 4px; border:1px solid #38414f; border-radius:9px;
-    background:#2a323d; color:#dbe6f3; font-size:12px; cursor:pointer;
-    font-family:inherit; transition:background .15s, transform .06s;
+  .model-menu[hidden] { display: none !important; }
+  .model-menu button {
+    text-align: left; min-height: 40px; padding: 8px 12px;
+    border: none; border-radius: 8px; background: transparent;
+    color: var(--text); font-size: 13px; cursor: pointer;
   }
-  .shape-buttons button:hover{ background:#354052; }
-  .shape-buttons button:active{ transform:scale(.95); }
-
-  .object-list{ display:flex; flex-direction:column; gap:5px; max-height:160px; overflow-y:auto; }
+  .model-menu button:hover { background: var(--btn-hover); }
+  .model-menu .model-menu-draw {
+    margin-top: 4px; border-top: 1px solid var(--line); border-radius: 8px;
+    color: var(--accent);
+  }
+.object-list{ display:flex; flex-direction:column; gap:5px; max-height:160px; overflow-y:auto; }
   .object-list::-webkit-scrollbar{ width:6px; }
   .object-list::-webkit-scrollbar-thumb{ background:#39424f; border-radius:3px; }
   .obj-item{
@@ -333,6 +350,10 @@
   }
   .is-landscape #toolbar .btn svg { width:16px; height:16px; flex:0 0 auto; }
   .is-landscape #toolbar .btn .label { font-size:11px; }
+  .is-landscape #toolbar .model-menu-wrap {
+    position: relative;
+    z-index: 55;
+  }
 
   .is-landscape #panel {
     top:0; bottom:0; right:0; left:auto;
@@ -623,6 +644,24 @@
       <span class="label">上傳檔案</span>
     </button>
 
+    <div class="model-menu-wrap" id="modelMenuWrap">
+      <button id="btnModel" class="btn" type="button" aria-label="建模" aria-expanded="false" aria-haspopup="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+        </svg>
+        <span class="label">建模</span>
+      </button>
+      <div id="modelMenu" class="model-menu" hidden>
+        <button type="button" data-shape="box">立方體</button>
+        <button type="button" data-shape="sphere">球體</button>
+        <button type="button" data-shape="cylinder">圓柱/圓錐</button>
+        <button type="button" data-shape="screw">螺絲/螺母</button>
+        <button type="button" data-shape="torus">圓環</button>
+        <button type="button" data-shape="plane">平面</button>
+        <button type="button" id="btnDraw" class="model-menu-draw">繪製多邊形 → 拉伸</button>
+      </div>
+    </div>
+
     <button id="btnZoomIn" class="btn" type="button" aria-label="放大">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/>
@@ -702,7 +741,7 @@
         </svg>
       </div>
       <div class="big">尚未載入模型</div>
-      <div>點擊「上傳檔案」選擇 STL 檔<br>或直接把 .stl 檔案拖曳進來<br>也可以點「編輯」→ 建模開始繪製</div>
+      <div>點擊「上傳檔案」選擇 STL 檔<br>或直接把 .stl 檔案拖曳進來<br>或用頂部工具列建模／繪製</div>
     </div>
     <div id="info"></div>
   </main>
@@ -837,23 +876,6 @@
           <input type="range" id="clipPos" min="-100" max="100" step="0.1" value="0">
           <input type="number" id="clipPosn" class="num-input" value="0" step="0.1">
         </div>
-      </section>
-
-      <!-- 建模 -->
-      <section class="group">
-        <div class="group-title">建模 · 基本幾何</div>
-        <div class="shape-buttons">
-          <button type="button" data-shape="box">立方體</button>
-          <button type="button" data-shape="sphere">球體</button>
-          <button type="button" data-shape="cylinder">圓柱/圓錐</button>
-          <button type="button" data-shape="screw">螺絲/螺母</button>
-          <button type="button" data-shape="torus">圓環</button>
-          <button type="button" data-shape="plane">平面</button>
-        </div>
-        <button id="btnDraw" class="btn" type="button" style="width:100%">
-          <svg viewBox="0 0 24 24"><path d="M4 19l5-14 6 9 5-4"/></svg>
-          <span>繪製多邊形 → 拉伸</span>
-        </button>
       </section>
 
       <!-- 物件列表 -->
@@ -1186,6 +1208,7 @@
 
 <script>
 window.addEventListener('load', function() {
+
   if (typeof THREE === 'undefined') {
     document.getElementById('hint').innerHTML = '<div class="big" style="color:#ff9999;">載入失敗</div><div>無法載入 3D 模組，請確認網路後重試。</div>';
     return;
@@ -1384,14 +1407,54 @@ window.addEventListener('load', function() {
   var elClipAxis = document.getElementById('clipAxis');
   if (elClipAxis) elClipAxis.addEventListener('change', applyClipAll);
 
-  // 其他按鈕
-  var shapeBtns = document.querySelectorAll('.shape-buttons button');
-  for (var i = 0; i < shapeBtns.length; i++) {
-    (function(btn) {
-      btn.addEventListener('click', function() { createPrimitive(btn.getAttribute('data-shape')); });
-    })(shapeBtns[i]);
-  }
-  document.getElementById('btnDraw').addEventListener('click', enterDrawMode);
+  // 建模選單（頂部單一按鈕）
+  (function setupModelMenu() {
+    var btn = document.getElementById('btnModel');
+    var menu = document.getElementById('modelMenu');
+    var wrap = document.getElementById('modelMenuWrap');
+    if (!btn || !menu) return;
+
+    function closeMenu() {
+      menu.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+    }
+    function openMenu() {
+      menu.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    function toggleMenu(e) {
+      if (e) e.stopPropagation();
+      if (menu.hidden) openMenu(); else closeMenu();
+    }
+
+    btn.addEventListener('click', toggleMenu);
+
+    menu.querySelectorAll('[data-shape]').forEach(function(item) {
+      item.addEventListener('click', function(e) {
+        e.stopPropagation();
+        closeMenu();
+        if (typeof createPrimitive === 'function') {
+          createPrimitive(item.getAttribute('data-shape'));
+        }
+      });
+    });
+
+    var drawBtn = document.getElementById('btnDraw');
+    if (drawBtn) {
+      drawBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        closeMenu();
+        if (typeof enterDrawMode === 'function') {
+          enterDrawMode();
+        }
+      });
+    }
+
+    document.addEventListener('click', function(e) {
+      if (!wrap) return;
+      if (!wrap.contains(e.target)) closeMenu();
+    });
+  })();
   document.getElementById('btnCSGUnion').addEventListener('click', function() { performCSG('union'); });
   document.getElementById('btnCSGSubtract').addEventListener('click', function() { performCSG('subtract'); });
   document.getElementById('btnReset').addEventListener('click', resetTransform);
@@ -1624,6 +1687,14 @@ window.addEventListener('load', function() {
     }
   });
 
+  // Delete 鍵刪除選取物件
+  window.addEventListener('keydown', function(e) {
+    if (e.key === 'Delete' && selected) {
+      e.preventDefault();
+      removeObject(selected);
+    }
+  });
+
   document.getElementById('drawUndo').addEventListener('click', function() { drawPoints.pop(); updateDrawVisuals(); });
   document.getElementById('drawCancel').addEventListener('click', exitDrawMode);
   document.getElementById('drawFinish').addEventListener('click', finishDraw);
@@ -1712,7 +1783,7 @@ window.addEventListener('load', function() {
       scene.add(sceneGrid);
 
       // 原點座標軸（X 紅 / Y 綠 / Z 藍）
-      sceneAxes = new THREE.AxesHelper(30);
+      sceneAxes = new THREE.AxesHelper(300);
       sceneAxes.visible = false;
       sceneAxes.raycast = function() {};
       scene.add(sceneAxes);
@@ -3028,11 +3099,41 @@ window.addEventListener('load', function() {
     return engine;
   }
 
+  var nameSerial = {};
+  function uniqueObjectName(base) {
+    base = String(base || '物件').replace(/\s+$/g, '');
+    if (!nameSerial[base]) nameSerial[base] = 0;
+    nameSerial[base] += 1;
+    return base + ' #' + nameSerial[base];
+  }
+
+  // 放到世界座標原點，且底部中心對齊 (0,0,0)
+  function placeObjectAtOriginBottom(obj) {
+    if (!obj) return;
+    obj.position.set(0, 0, 0);
+    obj.rotation.set(0, 0, 0);
+    obj.scale.set(1, 1, 1);
+    obj.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return;
+    var center = box.getCenter(new THREE.Vector3());
+    // X、Z 軸置中於原點
+    obj.position.x = -center.x;
+    obj.position.z = -center.z;
+    // Y 軸底部對齊於 0（將模型最低點移到 Y=0）
+    obj.position.y = -box.min.y;
+    // 四捨五入到 0.1 精度
+    obj.position.x = Math.round(obj.position.x * 10) / 10;
+    obj.position.y = Math.round(obj.position.y * 10) / 10;
+    obj.position.z = Math.round(obj.position.z * 10) / 10;
+    obj.updateMatrixWorld(true);
+  }
+
   function addObject(obj, name) {
     if (!scene) { init3D(); }
     if (!scene) { toast('3D 引擎無法啟動'); return; }
 
-    obj.userData.name = name || ('物件 ' + (objects.length + 1));
+    obj.userData.name = uniqueObjectName(name || '物件');
     objects.push(obj);
     scene.add(obj);
     applyClipToObject(obj);
@@ -3168,16 +3269,26 @@ window.addEventListener('load', function() {
     var center = sphere.center.clone();
     var radius = Math.max(sphere.radius, 1e-6);
 
-    var vFov = THREE.MathUtils.degToRad(camera.fov);
-    var hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-    var distV = radius / Math.sin(vFov / 2);
-    var distH = radius / Math.sin(hFov / 2);
-    var distance = Math.max(distV, distH) * 1.15;
+    // 計算物件的邊界框尺寸
+    var size = new THREE.Vector3();
+    box.getSize(size);
+    var maxDim = Math.max(size.x, size.y, size.z);
+    
+    // 保持當前相機縮放比例，根據物件大小調整距離
+    // 目標：讓最大邊長在螢幕上佔約 40% 的寬度
+    var targetObjectScreenRatio = 0.4;
+    var currentScreenRatio = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect) / Math.PI;
+    
+    // 計算新的距離，保持縮放比例
+    var newDistance = (maxDim / currentScreenRatio) * targetObjectScreenRatio * 1.5;
+    
+    // 確保最小距離不會太近
+    newDistance = Math.max(newDistance, maxDim * 2.5);
 
     var dir = new THREE.Vector3(0.9, 0.75, 1.15).normalize();
-    camera.position.copy(center).addScaledVector(dir, distance);
-    camera.near = Math.max(distance * 0.001, 1e-6);
-    camera.far  = distance * 1000;
+    camera.position.copy(center).addScaledVector(dir, newDistance);
+    camera.near = Math.max(newDistance * 0.001, 1e-6);
+    camera.far  = newDistance * 1000;
     camera.updateProjectionMatrix();
 
     controls.target.copy(center);
@@ -3623,7 +3734,14 @@ window.addEventListener('load', function() {
     }
 
     if (!append) clearAllObjects();
-    addObject(mesh, filename || ('腳本模型 ' + (objects.length + 1)));
+    placeObjectAtOriginBottom(mesh);
+    addObject(mesh, filename || '腳本模型');
+    if (mesh.userData.recipe) {
+      mesh.userData.recipe.transform = {
+        p: [mesh.position.x, mesh.position.y, mesh.position.z],
+        r: [0, 0, 0], s: 1
+      };
+    }
     fitView();
 
     var tris = geometry.index ? geometry.index.count / 3 : geometry.attributes.position.count / 3;
@@ -3982,15 +4100,16 @@ window.addEventListener('load', function() {
 
   // ISO 261/262 常用粗牙 + 常見六角對邊（mm）
   var ISO_METRIC_COARSE = [
-    { name: 'M3',  d: 3,  pitch: 0.5,  headAF: 5.5, nutH: 2.4 },
-    { name: 'M4',  d: 4,  pitch: 0.7,  headAF: 7,   nutH: 3.2 },
-    { name: 'M5',  d: 5,  pitch: 0.8,  headAF: 8,   nutH: 4.0 },
-    { name: 'M6',  d: 6,  pitch: 1.0,  headAF: 10,  nutH: 5.0 },
-    { name: 'M8',  d: 8,  pitch: 1.25, headAF: 13,  nutH: 6.5 },
-    { name: 'M10', d: 10, pitch: 1.5,  headAF: 17,  nutH: 8.0 },
-    { name: 'M12', d: 12, pitch: 1.75, headAF: 19,  nutH: 10.0 },
-    { name: 'M16', d: 16, pitch: 2.0,  headAF: 24,  nutH: 13.0 },
-    { name: 'M20', d: 20, pitch: 2.5,  headAF: 30,  nutH: 16.0 }
+    { name: 'M2.5', d: 2.5, pitch: 0.45, headAF: 5,   nutH: 2.0 },
+    { name: 'M3',   d: 3,   pitch: 0.5,  headAF: 5.5, nutH: 2.4 },
+    { name: 'M4',   d: 4,   pitch: 0.7,  headAF: 7,   nutH: 3.2 },
+    { name: 'M5',   d: 5,   pitch: 0.8,  headAF: 8,   nutH: 4.0 },
+    { name: 'M6',   d: 6,   pitch: 1.0,  headAF: 10,  nutH: 5.0 },
+    { name: 'M8',   d: 8,   pitch: 1.25, headAF: 13,  nutH: 6.5 },
+    { name: 'M10',  d: 10,  pitch: 1.5,  headAF: 17,  nutH: 8.0 },
+    { name: 'M12',  d: 12,  pitch: 1.75, headAF: 19,  nutH: 10.0 },
+    { name: 'M14',  d: 14,  pitch: 2.0,  headAF: 22,  nutH: 11.0 },
+    { name: 'M16',  d: 16,  pitch: 2.0,  headAF: 24,  nutH: 13.0 }
   ];
 
   function findNearestISO(d) {
@@ -4097,15 +4216,18 @@ window.addEventListener('load', function() {
     container.innerHTML = '';
 
     var base = guessDefaultSize();
-    var defaultSpec = ISO_METRIC_COARSE[3]; // M6
+    var defaultSpec = ISO_METRIC_COARSE[4]; // M6
 
-    // 類型：螺絲 / 螺母
+    // 類型：六角螺絲 / 螺母 / 法蘭螺絲 / 法蘭螺母 / 平頭螺絲
     var typeRow = document.createElement('div');
     typeRow.className = 'screw-type-row';
     typeRow.innerHTML =
       '<span>類型</span>' +
-      '<button type="button" class="screw-chip active" data-mode="1" id="chipScrew">螺絲</button>' +
-      '<button type="button" class="screw-chip" data-mode="2" id="chipNut">螺母</button>' +
+      '<button type="button" class="screw-chip active" data-mode="1">六角螺絲</button>' +
+      '<button type="button" class="screw-chip" data-mode="2">螺母</button>' +
+      '<button type="button" class="screw-chip" data-mode="3">法蘭螺絲</button>' +
+      '<button type="button" class="screw-chip" data-mode="4">法蘭螺母</button>' +
+      '<button type="button" class="screw-chip" data-mode="5">平頭螺絲</button>' +
       '<input type="hidden" id="dim_mode" value="1">';
     container.appendChild(typeRow);
 
@@ -4146,17 +4268,22 @@ window.addEventListener('load', function() {
     appendColorAndHint(container, '標準牙一鍵填入 ISO 粗牙；非標準可自由改數值，下方顯示 ISO 參考。');
 
     function isNut() {
-      return document.getElementById('dim_mode').value === '2';
+      var m = parseInt(document.getElementById('dim_mode').value, 10);
+      return m === 2 || m === 4;
     }
     function setMode(m) {
       document.getElementById('dim_mode').value = String(m);
-      document.getElementById('chipScrew').classList.toggle('active', m === 1);
-      document.getElementById('chipNut').classList.toggle('active', m === 2);
+      typeRow.querySelectorAll('.screw-chip').forEach(function(b) {
+        b.classList.toggle('active', parseInt(b.getAttribute('data-mode'), 10) === m);
+      });
       var lLab = container.querySelector('label[for="dim_L"]');
-      if (lLab) lLab.textContent = m === 2 ? '螺母厚度' : '桿長';
+      if (lLab) lLab.textContent = (m === 2 || m === 4) ? '螺母厚度' : '桿長';
     }
-    document.getElementById('chipScrew').addEventListener('click', function() { setMode(1); });
-    document.getElementById('chipNut').addEventListener('click', function() { setMode(2); });
+    typeRow.querySelectorAll('.screw-chip').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        setMode(parseInt(btn.getAttribute('data-mode'), 10));
+      });
+    });
 
     specRow.querySelectorAll('[data-iso]').forEach(function(btn) {
       btn.addEventListener('click', function() {
@@ -4186,6 +4313,8 @@ window.addEventListener('load', function() {
 
     applyISOStandard(defaultSpec, false);
     setMode(1);
+    var colorInput = document.getElementById('dimColor');
+    if (colorInput) colorInput.value = '#FFD100'; // 香港車牌黃
 
     var modal = document.getElementById('dimModal');
     if (modal) {
@@ -4234,13 +4363,17 @@ window.addEventListener('load', function() {
 
       var row = document.createElement('div');
       row.className = 'dim-row';
+      var minAttr = (type === 'cylinder' && (f.key === 'dt' || f.key === 'db')) ? '0' : '0.1';
       row.innerHTML =
         '<label for="dim_' + f.key + '">' + f.label + '</label>' +
-        '<input type="number" id="dim_' + f.key + '" min="0.1" step="0.1" value="' + defVal.toFixed(1) + '">';
+        '<input type="number" id="dim_' + f.key + '" min="' + minAttr + '" step="0.1" value="' + defVal.toFixed(1) + '">';
       container.appendChild(row);
     });
 
-    appendColorAndHint(container, '單位與模型一致（通常為 mm）。位置移動會吸附 0.1 格。');
+    var cylHint = (type === 'cylinder')
+      ? '頂部或底部直徑設為 0 可建立尖錐。單位通常為 mm。'
+      : '單位與模型一致（通常為 mm）。位置移動會吸附 0.1 格。';
+    appendColorAndHint(container, cylHint);
 
     var modal = document.getElementById('dimModal');
     if (modal) {
@@ -4271,8 +4404,10 @@ window.addEventListener('load', function() {
       var f = fields[i];
       var el = document.getElementById('dim_' + f.key);
       var v = el ? parseFloat(el.value) : NaN;
-      if (isNaN(v) || v <= 0) {
-        toast(f.label + ' 請輸入大於 0 的數值');
+      // 圓柱頂/底直徑允許 0（表示尖錐）
+      var allowZero = (type === 'cylinder' && (f.key === 'dt' || f.key === 'db'));
+      if (isNaN(v) || (allowZero ? v < 0 : v <= 0)) {
+        toast(f.label + (allowZero ? ' 請輸入 ≥ 0 的數值' : ' 請輸入大於 0 的數值'));
         if (el) el.focus();
         return null;
       }
@@ -4290,28 +4425,23 @@ window.addEventListener('load', function() {
   }
 
 
+
   // ---------- 螺絲 / 螺母幾何 ----------
-  function buildScrewGeometry(p) {
-    var d = Math.max(1, p.d || 6);
-    var pitch = Math.max(0.3, p.pitch || 1);
-    var L = Math.max(2, p.L || 20);
-    var headAF = Math.max(d * 1.2, p.headAF || d * 1.8);
-    var headH = Math.max(2, Math.min(d * 0.75, headAF * 0.6));
-    var headR = headAF / 2;
-    var coreR = Math.max(d * 0.32, d / 2 - pitch * 0.35);
+  // mode: 1六角螺絲 2螺母 3法蘭螺絲 4法蘭螺母 5平頭螺絲
+  function mergeGeos(geos) {
+    var merged = null;
+    try {
+      if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
+        merged = THREE.BufferGeometryUtils.mergeBufferGeometries(geos, false);
+      }
+    } catch (e) { merged = null; }
+    if (!merged && geos.length) merged = geos[0];
+    if (merged) merged.computeVertexNormals();
+    return merged;
+  }
+
+  function addThreadRidges(geos, d, pitch, L, coreR) {
     var majorR = d / 2;
-
-    var geos = [];
-    // 六角頭（在桿頂上方）
-    var headGeo = new THREE.CylinderGeometry(headR, headR, headH, 6);
-    headGeo.translate(0, L / 2 + headH / 2, 0);
-    geos.push(headGeo);
-
-    // 桿芯
-    var shaftGeo = new THREE.CylinderGeometry(coreR, coreR, L, 28);
-    geos.push(shaftGeo);
-
-    // 螺紋：沿桿身的圓環近似（易於一鍵生成）
     var turns = Math.max(1, Math.floor(L / pitch));
     var ridgeR = Math.max(0.12, pitch * 0.28);
     var pathR = Math.max(coreR + ridgeR * 0.6, majorR - ridgeR);
@@ -4323,36 +4453,75 @@ window.addEventListener('load', function() {
       ridge.translate(0, y, 0);
       geos.push(ridge);
     }
+  }
 
-    var merged = null;
-    try {
-      if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
-        merged = THREE.BufferGeometryUtils.mergeBufferGeometries(geos, false);
+  function buildScrewGeometry(p) {
+    var style = Math.round(p.mode) || 1;
+    var d = Math.max(1, p.d || 6);
+    var pitch = Math.max(0.3, p.pitch || 1);
+    var L = Math.max(2, p.L || 20);
+    var headAF = Math.max(d * 1.2, p.headAF || d * 1.8);
+    var headH = Math.max(2, Math.min(d * 0.75, headAF * 0.6));
+    var headR = headAF / 2;
+    var coreR = Math.max(d * 0.32, d / 2 - pitch * 0.35);
+    var geos = [];
+
+    // 平頭（沉頭）螺絲
+    if (style === 5) {
+      var flatH = Math.max(1.2, d * 0.6);
+      var flatR = d; // 沉頭外徑約 2d
+      var headGeo = new THREE.CylinderGeometry(coreR * 0.95, flatR, flatH, 28);
+      headGeo.translate(0, L / 2 + flatH / 2, 0);
+      geos.push(headGeo);
+    } else {
+      // 六角頭
+      var headGeo = new THREE.CylinderGeometry(headR, headR, headH, 6);
+      headGeo.translate(0, L / 2 + headH / 2, 0);
+      geos.push(headGeo);
+      // 法蘭盤（外六角法蘭螺絲）
+      if (style === 3) {
+        var flR = headR * 1.45;
+        var flH = Math.max(1, headH * 0.35);
+        var flange = new THREE.CylinderGeometry(flR, flR, flH, 32);
+        flange.translate(0, L / 2 + flH / 2, 0);
+        geos.push(flange);
+        // 頭再往上抬
+        headGeo.translate(0, flH, 0);
       }
-    } catch (e) { merged = null; }
-    if (!merged) {
-      // 後備：只用頭+桿
-      merged = THREE.BufferGeometryUtils
-        ? THREE.BufferGeometryUtils.mergeBufferGeometries([headGeo, shaftGeo], false)
-        : shaftGeo;
     }
-    if (merged) merged.computeVertexNormals();
-    return merged || shaftGeo;
+
+    var shaftGeo = new THREE.CylinderGeometry(coreR, coreR, L, 28);
+    geos.push(shaftGeo);
+    addThreadRidges(geos, d, pitch, L, coreR);
+    return mergeGeos(geos);
   }
 
   function buildNutGeometry(p) {
+    var style = Math.round(p.mode) || 2;
     var d = Math.max(1, p.d || 6);
     var L = Math.max(1.5, p.L || d * 0.8);
     var headAF = Math.max(d * 1.3, p.headAF || d * 1.8);
     var outerR = headAF / 2;
     var holeR = d / 2;
+    var geos = [];
 
     var outer = new THREE.CylinderGeometry(outerR, outerR, L, 6);
-    var hole = new THREE.CylinderGeometry(holeR, holeR, L + 0.4, 32);
+    geos.push(outer);
+    // 法蘭螺母：底部加圓盤
+    if (style === 4) {
+      var flR = outerR * 1.5;
+      var flH = Math.max(1, L * 0.35);
+      var flange = new THREE.CylinderGeometry(flR, flR, flH, 32);
+      flange.translate(0, -L / 2 + flH / 2, 0);
+      geos.push(flange);
+    }
+
+    var solid = mergeGeos(geos) || outer;
+    var hole = new THREE.CylinderGeometry(holeR, holeR, L + 1.0, 32);
 
     if (typeof CSG !== 'undefined' && CSG) {
       try {
-        var mOut = new THREE.Mesh(outer, makeMaterial());
+        var mOut = new THREE.Mesh(solid, makeMaterial());
         var mHole = new THREE.Mesh(hole, makeMaterial());
         var bsp = CSG.fromMesh(mOut).subtract(CSG.fromMesh(mHole));
         var geo = CSG.toMesh(bsp, new THREE.Matrix4(), makeMaterial()).geometry;
@@ -4362,8 +4531,7 @@ window.addEventListener('load', function() {
         console.warn('nut CSG failed', e);
       }
     }
-    outer.computeVertexNormals();
-    return outer;
+    return solid;
   }
 
   function confirmCreatePrimitive() {
@@ -4389,8 +4557,8 @@ window.addEventListener('load', function() {
         geo = new THREE.CylinderGeometry(vals.dt / 2, vals.db / 2, vals.h, 32);
         break;
       case 'screw':
-        isNut = Math.round(vals.mode) === 2;
-        // 預設六角對邊
+        var style = Math.round(vals.mode) || 1;
+        isNut = (style === 2 || style === 4);
         if (!(vals.headAF > 0)) vals.headAF = Math.round(vals.d * 1.8 * 10) / 10;
         if (!(vals.pitch > 0)) vals.pitch = 1;
         geo = isNut ? buildNutGeometry(vals) : buildScrewGeometry(vals);
@@ -4412,29 +4580,38 @@ window.addEventListener('load', function() {
     geo.computeVertexNormals();
 
     var colorEl = document.getElementById('dimColor');
-    var color = colorEl && colorEl.value ? colorEl.value : '#63b8ff';
+    var defaultColor = (type === 'screw') ? '#FFD100' : '#63b8ff'; // 香港車牌黃
+    var color = colorEl && colorEl.value ? colorEl.value : defaultColor;
     var mesh = new THREE.Mesh(geo, makeMaterial(color));
-    // 新建時吸附到 0.1 網格
-    var tx = controls.target.x, ty = controls.target.y, tz = controls.target.z;
-    mesh.position.set(snap01(tx), snap01(ty), snap01(tz));
 
-    // 在名稱中附上主要尺寸，方便辨識（直徑）
+    // 在名稱中附上主要尺寸，方便辨識
     var sizeTag = '';
+    var baseName = SHAPE_NAMES[type] || '物件';
     if (type === 'box') sizeTag = ' ' + vals.w + '×' + vals.h + '×' + vals.d;
     else if (type === 'sphere') sizeTag = ' Ø' + vals.d;
     else if (type === 'cylinder') {
-      sizeTag = (Math.abs(vals.dt - vals.db) < 0.05)
-        ? (' Ø' + vals.dt + ' h' + vals.h)
-        : (' Ø' + vals.dt + '/' + vals.db + ' h' + vals.h);
+      if (vals.dt === 0 || vals.db === 0) {
+        baseName = '圓錐';
+        sizeTag = ' Ø' + Math.max(vals.dt, vals.db) + ' h' + vals.h;
+      } else if (Math.abs(vals.dt - vals.db) < 0.05) {
+        sizeTag = ' Ø' + vals.dt + ' h' + vals.h;
+      } else {
+        baseName = '圓錐台';
+        sizeTag = ' Ø' + vals.dt + '/' + vals.db + ' h' + vals.h;
+      }
     }
     else if (type === 'screw') {
-      sizeTag = isNut
-        ? (' 螺母 M' + vals.d + ' H' + vals.L)
-        : (' 螺絲 M' + vals.d + '×' + vals.L + ' P' + vals.pitch);
+      var style = Math.round(vals.mode) || 1;
+      var styleNames = { 1: '六角螺絲', 2: '螺母', 3: '法蘭螺絲', 4: '法蘭螺母', 5: '平頭螺絲' };
+      baseName = styleNames[style] || '螺絲';
+      sizeTag = ' M' + vals.d + (style === 2 || style === 4 ? (' H' + vals.L) : ('×' + vals.L + ' P' + vals.pitch));
     }
     else if (type === 'cone') sizeTag = ' Ø' + vals.d + ' h' + vals.h;
     else if (type === 'torus') sizeTag = ' Ø' + vals.D + '/' + vals.d;
     else if (type === 'plane') sizeTag = ' ' + vals.w + '×' + vals.h;
+
+    // 預設放在 (0,0,0) 且底部中心對齊
+    placeObjectAtOriginBottom(mesh);
 
     setRecipe(mesh, {
       kind: 'prim',
@@ -4442,24 +4619,20 @@ window.addEventListener('load', function() {
       params: cloneRecipe(vals) || vals,
       color: color,
       transform: {
-        p: [snap01(tx), snap01(ty), snap01(tz)],
+        p: [mesh.position.x, mesh.position.y, mesh.position.z],
         r: [0, 0, 0],
         s: 1
       }
     });
 
-    addObject(mesh, (SHAPE_NAMES[type] || '物件') + sizeTag);
-    // 同步面板顏色
+    addObject(mesh, baseName + sizeTag);
     var panelColor = document.getElementById('matColor');
     if (panelColor) panelColor.value = color;
-    applyTransform();
     applyMaterial();
     syncRecipeTransform(mesh);
     closeDimModal();
-    // 建模後收起編輯面板，避免擋住操作
     setPanelOpen(false);
-    fitView();
-    toast('已新增 ' + (SHAPE_NAMES[type] || '物件') + sizeTag);
+    toast('已新增 ' + mesh.userData.name);
   }
 
   // 尺寸 Modal 事件
@@ -4607,8 +4780,14 @@ window.addEventListener('load', function() {
       color: '#63b8ff',
       transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
     });
-    addObject(mesh, '拉伸體 ' + (objects.length + 1));
-    applyTransform();
+    placeObjectAtOriginBottom(mesh);
+    if (mesh.userData.recipe) {
+      mesh.userData.recipe.transform = {
+        p: [mesh.position.x, mesh.position.y, mesh.position.z],
+        r: [0, 0, 0], s: 1
+      };
+    }
+    addObject(mesh, '拉伸體');
     applyMaterial();
     syncRecipeTransform(mesh);
     exitDrawMode();
@@ -4619,10 +4798,22 @@ window.addEventListener('load', function() {
   checkOrientation();
   try {
     init3D();
+    setInitialView();
   } catch (err) {
     console.error(err);
   }
 });
+
+  // 設定初始視角（無物件時）
+  function setInitialView() {
+    if (!camera || !controls) return;
+    
+    // 非常遠的距離，讓單邊能看到約 300-400mm
+    camera.position.set(120, 84, 160);
+    controls.target.set(0, 0, 0);
+    camera.updateProjectionMatrix();
+    controls.update();
+  }
 </script>
 
 </body>
