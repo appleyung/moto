@@ -20,10 +20,6 @@
   #app{ position:fixed; inset:0; display:flex; flex-direction:column; }
 
   /* ---------- 頂部工具列 (直屏) ---------- */
-  /* 桌面版拖動區域 */
-  @media (min-width:481px){
-    #toolbar{-webkit-app-region:drag;}
-  }
   #toolbar{
     flex:0 0 auto; display:flex; align-items:center; gap:8px;
     padding:8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
@@ -31,15 +27,16 @@
     background:linear-gradient(180deg,#232a34,#1a1f27);
     border-bottom:1px solid var(--line);
     box-shadow:0 3px 14px rgba(0,0,0,.45);
-    z-index:50; overflow-x:visible;
+    z-index:50; overflow-x:auto; overflow-y:hidden;
     -webkit-overflow-scrolling:touch; scrollbar-width:none;
     transition:transform .26s cubic-bezier(.2,.8,.3,1), opacity .2s;
+    cursor: grab;
   }
-  #toolbar::-webkit-scrollbar-thumb { background:#4a5a70; border-radius:8px; }
-  #toolbar::-webkit-scrollbar { height:4px; }
-  #toolbar .model-menu-wrap {
-    position: relative;
-    z-index: 55;
+  #toolbar.dragging-scroll {
+    cursor: grabbing; user-select: none;
+  }
+  #toolbar.dragging-scroll .btn {
+    pointer-events: none;
   }
   #toolbar::-webkit-scrollbar{ display:none; }
 
@@ -217,20 +214,23 @@
     font-size:12.5px; color:#b9c7d8; cursor:pointer; }
   .switch input{ width:16px; height:16px; accent-color:var(--accent); }
 
+  .model-menu-wrap { position: relative; flex: 0 0 auto; }
   .model-menu {
-    position: absolute; top: calc(100% + 6px); left: 0; z-index: 80;
-    min-width: 168px; padding: 8px; border-radius: 12px;
+    position: fixed; z-index: 300;
+    min-width: 180px; max-width: min(240px, calc(100vw - 16px));
+    padding: 8px; border-radius: 12px;
     background: rgba(22, 28, 38, 0.98); border: 1px solid var(--line);
-    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
     display: flex; flex-direction: column; gap: 4px;
   }
   .model-menu[hidden] { display: none !important; }
   .model-menu button {
-    text-align: left; min-height: 40px; padding: 8px 12px;
+    text-align: left; min-height: 44px; padding: 10px 14px;
     border: none; border-radius: 8px; background: transparent;
-    color: var(--text); font-size: 13px; cursor: pointer;
+    color: var(--text); font-size: 14px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .model-menu button:hover { background: var(--btn-hover); }
+  .model-menu button:hover, .model-menu button:active { background: var(--btn-hover); }
   .model-menu .model-menu-draw {
     margin-top: 4px; border-top: 1px solid var(--line); border-radius: 8px;
     color: var(--accent);
@@ -350,10 +350,6 @@
   }
   .is-landscape #toolbar .btn svg { width:16px; height:16px; flex:0 0 auto; }
   .is-landscape #toolbar .btn .label { font-size:11px; }
-  .is-landscape #toolbar .model-menu-wrap {
-    position: relative;
-    z-index: 55;
-  }
 
   .is-landscape #panel {
     top:0; bottom:0; right:0; left:auto;
@@ -457,12 +453,15 @@
   #exportModal.open { display: flex; }
   #dimModal .dim-box,
   #exportModal .dim-box {
-    width: min(360px, 100%);
+    width: min(400px, 100%);
+    max-height: min(92vh, 720px);
     background: #1a1f27;
     border: 1px solid var(--line);
     border-radius: 16px;
     box-shadow: 0 16px 48px rgba(0,0,0,.5);
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
   #dimModal .dim-head,
   #exportModal .dim-head {
@@ -486,38 +485,92 @@
   #exportModal .dim-close:hover { background: var(--btn-hover); }
   #dimModal .dim-body,
   #exportModal .dim-body {
-    padding: 14px 16px 8px;
-    display: flex; flex-direction: column; gap: 10px;
+    padding: 12px 14px 8px;
+    display: flex; flex-direction: column; gap: 8px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto; min-height: 0;
+  }
+  #dimModal .dim-fields-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
   }
   #dimModal .dim-row {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+    min-width: 0;
   }
   #dimModal .dim-row label {
-    flex: 0 0 72px; font-size: 13px; color: #9fb0c6; font-weight: 600;
+    flex: none; font-size: 12px; color: #9fb0c6; font-weight: 600;
   }
   #dimModal .dim-row input[type=number] {
-    flex: 1; height: 36px; padding: 0 10px;
+    width: 100%; height: 36px; padding: 0 10px;
     border: 1px solid #38414f; border-radius: 8px;
     background: #0f1318; color: #dbe6f3;
     font-size: 14px; font-family: inherit;
     font-variant-numeric: tabular-nums;
-    outline: none;
+    outline: none; box-sizing: border-box;
   }
   #dimModal .dim-row input[type=number]:focus { border-color: var(--accent); }
-  #dimModal .dim-hint,
+  #dimModal .dim-hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
   .screw-type-row, .screw-spec-row {
-    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center;
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px;
   }
-  .screw-type-row label, .screw-spec-row > span {
-    font-size: 12px; color: var(--muted); min-width: 52px;
+  .screw-type-row > span, .screw-spec-row > span {
+    font-size: 12px; color: var(--muted); font-weight: 600;
+  }
+  .screw-chip-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
   }
   .screw-chip {
     border: 1px solid var(--line); background: var(--btn); color: var(--text);
-    border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+    border-radius: 10px; padding: 8px 10px; font-size: 12px; cursor: pointer;
+    text-align: center; min-height: 36px;
   }
   .screw-chip.active {
     background: var(--accent); border-color: var(--accent); color: #fff;
   }
+  .screw-size-slider-wrap {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .screw-size-slider-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .screw-size-slider-head .size-label {
+    font-size: 13px; font-weight: 700; color: var(--accent);
+  }
+  .screw-size-slider-head .size-range-hint {
+    font-size: 11px; color: var(--muted);
+  }
+  .screw-size-slider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 28px; background: transparent; margin: 0;
+  }
+  .screw-size-slider:focus { outline: none; }
+  .screw-size-slider::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 999px; background: #2a3340;
+  }
+  .screw-size-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #fff;
+    margin-top: -8px; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+  }
+  .screw-size-slider::-moz-range-track {
+    height: 6px; border-radius: 999px; background: #2a3340; border: none;
+  }
+  .screw-size-slider::-moz-range-thumb {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #fff;
+  }
+  .screw-size-ticks {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--muted); padding: 0 2px;
+  }
+  .screw-custom-btn-wrap { margin-top: 2px; }
+  .screw-custom-btn-wrap .screw-chip { width: 100%; }
+
   .screw-iso-ref {
     margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px;
     background: rgba(99,184,255,0.08); border: 1px solid rgba(99,184,255,0.25);
@@ -560,6 +613,32 @@
   }
   .nudge-btn:hover { background: #354052; }
   .nudge-btn:active { transform: scale(0.95); background: #3c4a5e; }
+  .nudge-tools {
+    display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap;
+  }
+  #btnMicroNudge {
+    flex: 0 0 auto; min-height: 32px; padding: 0 10px;
+    border: 1px solid #38414f; border-radius: 8px;
+    background: var(--btn); color: #c3d0e0; font-size: 12px; font-weight: 600;
+    cursor: pointer;
+  }
+  #btnMicroNudge.active {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  #dragAxisHud {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    z-index: 40; pointer-events: none;
+    padding: 8px 14px; border-radius: 10px;
+    background: rgba(15,19,24,0.88); border: 1px solid rgba(91,156,255,0.45);
+    color: #dbe6f3; font-size: 13px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35);
+    display: none; white-space: nowrap;
+  }
+  #dragAxisHud.show { display: block; }
+  #dragAxisHud .axis { color: var(--accent); margin-right: 6px; }
+  #dragAxisHud .val { color: #ffe066; }
+
 
   /* 尺寸視窗顏色列 */
   #dimModal .dim-color-row {
@@ -694,7 +773,7 @@
       <span class="label">量尺</span>
     </button>
 
-    <button id="btnGrid" class="btn" type="button" aria-label="3D 網格" aria-pressed="false">
+    <button id="btnGrid" class="btn active" type="button" aria-label="3D 網格" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/>
         <path d="M9 3v18"/><path d="M15 3v18"/>
@@ -733,6 +812,7 @@
 
   <!-- ===== 3D 視圖 ===== -->
   <main id="viewport">
+    <div id="dragAxisHud" aria-live="polite"></div>
     <div id="hint">
       <div class="icon">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -783,6 +863,10 @@
               <button type="button" class="nudge-btn" data-axis="y" data-dir="1">Y+</button>
               <button type="button" class="nudge-btn" data-axis="z" data-dir="-1">Z−</button>
               <button type="button" class="nudge-btn" data-axis="z" data-dir="1">Z+</button>
+            </div>
+            <div class="nudge-tools">
+              <button type="button" id="btnMicroNudge" aria-pressed="false">微移動 ±0.1</button>
+              <span style="font-size:11px;color:var(--muted);" id="nudgeStepHint">目前步進 ±1.0</span>
             </div>
           </div>
           <!-- 右：旋轉 -->
@@ -1208,7 +1292,6 @@
 
 <script>
 window.addEventListener('load', function() {
-
   if (typeof THREE === 'undefined') {
     document.getElementById('hint').innerHTML = '<div class="big" style="color:#ff9999;">載入失敗</div><div>無法載入 3D 模組，請確認網路後重試。</div>';
     return;
@@ -1237,7 +1320,7 @@ window.addEventListener('load', function() {
   var drawGrid = null;
   var sceneGrid = null;   // 對齊用 3D 網格
   var sceneAxes = null;   // 原點座標軸
-  var gridVisible = false;
+  var gridVisible = true;
 
   var CSG = window.CSG;
   var clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
@@ -1291,6 +1374,91 @@ window.addEventListener('load', function() {
     sessionStorage.setItem('toolbarOpened', '1');
   });
 
+  // 頂部工具列：滑鼠按住拖曳橫向捲動（類似手機撥動）
+  // 工具列剛被拖動捲動時為 true，用來阻擋誤觸按鈕
+  var toolbarJustDragged = false;
+
+  (function setupToolbarDragScroll() {
+    var bar = document.getElementById('toolbar');
+    if (!bar) return;
+    var down = false;
+    var moved = false;
+    var startX = 0;
+    var startScroll = 0;
+
+    function markDragged() {
+      moved = true;
+      toolbarJustDragged = true;
+      bar.classList.add('dragging-scroll');
+    }
+
+    bar.addEventListener('pointerdown', function(e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      down = true;
+      moved = false;
+      toolbarJustDragged = false;
+      startX = e.clientX;
+      startScroll = bar.scrollLeft;
+      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+
+    bar.addEventListener('pointermove', function(e) {
+      if (!down) return;
+      var dx = e.clientX - startX;
+      if (!moved && Math.abs(dx) > 6) markDragged();
+      if (moved) {
+        bar.scrollLeft = startScroll - dx;
+        e.preventDefault();
+      }
+    });
+
+    // 觸控：原生橫向捲動也要標記，避免鬆手誤開選單
+    bar.addEventListener('touchstart', function(e) {
+      if (!e.touches || !e.touches.length) return;
+      startX = e.touches[0].clientX;
+      startScroll = bar.scrollLeft;
+      moved = false;
+      toolbarJustDragged = false;
+    }, { passive: true });
+
+    bar.addEventListener('touchmove', function(e) {
+      if (!e.touches || !e.touches.length) return;
+      var dx = e.touches[0].clientX - startX;
+      var ds = Math.abs(bar.scrollLeft - startScroll);
+      if (Math.abs(dx) > 6 || ds > 2) {
+        markDragged();
+      }
+    }, { passive: true });
+
+    function endDrag(e) {
+      if (!down && !moved) return;
+      down = false;
+      bar.classList.remove('dragging-scroll');
+      try { if (e && e.pointerId !== undefined) bar.releasePointerCapture(e.pointerId); } catch (err) {}
+      // 短暫保持 flag，擋住隨後的 click / touchend
+      if (moved || toolbarJustDragged) {
+        toolbarJustDragged = true;
+        setTimeout(function() { toolbarJustDragged = false; moved = false; }, 280);
+      }
+    }
+    bar.addEventListener('pointerup', endDrag);
+    bar.addEventListener('pointercancel', endDrag);
+    bar.addEventListener('touchend', endDrag, { passive: true });
+    bar.addEventListener('lostpointercapture', function() {
+      down = false;
+      bar.classList.remove('dragging-scroll');
+    });
+
+    // 捕獲階段阻擋 click
+    bar.addEventListener('click', function(e) {
+      if (moved || toolbarJustDragged) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  })();
+
   var btnEdit = document.getElementById('btnEdit');
   function setPanelOpen(open) {
     if (open) { panel.classList.add('open'); } else { panel.classList.remove('open'); }
@@ -1329,7 +1497,7 @@ window.addEventListener('load', function() {
       btn.classList.toggle('active', gridVisible);
       btn.setAttribute('aria-pressed', String(gridVisible));
     }
-    toast(gridVisible ? '已開啟 3D 網格（每格 5）' : '已關閉網格');
+    toast(gridVisible ? '已開啟 3D 網格／座標軸（軸長 300）' : '已關閉網格／座標軸');
   }
 
   function toggleGrid() {
@@ -1412,47 +1580,99 @@ window.addEventListener('load', function() {
     var btn = document.getElementById('btnModel');
     var menu = document.getElementById('modelMenu');
     var wrap = document.getElementById('modelMenuWrap');
-    if (!btn || !menu) return;
+    if (!btn || !menu) {
+      console.warn('model menu elements missing');
+      return;
+    }
+
+    // 選單掛到 body，避免被 #toolbar overflow 裁切
+    if (menu.parentElement !== document.body) {
+      document.body.appendChild(menu);
+    }
 
     function closeMenu() {
       menu.hidden = true;
       btn.setAttribute('aria-expanded', 'false');
     }
+
+    function positionMenu() {
+      var r = btn.getBoundingClientRect();
+      var mw = menu.offsetWidth || 180;
+      var left = r.left;
+      if (left + mw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - mw - 8);
+      var top = r.bottom + 6;
+      // 若下方空間不足，改顯示在按鈕上方
+      var mh = menu.offsetHeight || 280;
+      if (top + mh > window.innerHeight - 8 && r.top > mh + 8) {
+        top = r.top - mh - 6;
+      }
+      menu.style.left = left + 'px';
+      menu.style.top = top + 'px';
+    }
+
     function openMenu() {
       menu.hidden = false;
       btn.setAttribute('aria-expanded', 'true');
+      positionMenu();
     }
+
     function toggleMenu(e) {
-      if (e) e.stopPropagation();
-      if (menu.hidden) openMenu(); else closeMenu();
+      // 工具列剛拖動過：不開選單
+      if (typeof toolbarJustDragged !== 'undefined' && toolbarJustDragged) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        return;
+      }
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (menu.hidden) openMenu();
+      else closeMenu();
     }
 
     btn.addEventListener('click', toggleMenu);
-
-    menu.querySelectorAll('[data-shape]').forEach(function(item) {
-      item.addEventListener('click', function(e) {
+    // iOS：若剛捲動工具列則不開
+    btn.addEventListener('touchend', function(e) {
+      if (typeof toolbarJustDragged !== 'undefined' && toolbarJustDragged) {
+        e.preventDefault();
         e.stopPropagation();
-        closeMenu();
-        if (typeof createPrimitive === 'function') {
-          createPrimitive(item.getAttribute('data-shape'));
-        }
-      });
-    });
+        return;
+      }
+      e.preventDefault();
+      toggleMenu(e);
+    }, { passive: false });
+
+    var items = menu.querySelectorAll('[data-shape]');
+    for (var i = 0; i < items.length; i++) {
+      (function(item) {
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+          var t = item.getAttribute('data-shape');
+          if (typeof createPrimitive === 'function') createPrimitive(t);
+        });
+      })(items[i]);
+    }
 
     var drawBtn = document.getElementById('btnDraw');
     if (drawBtn) {
       drawBtn.addEventListener('click', function(e) {
+        e.preventDefault();
         e.stopPropagation();
         closeMenu();
-        if (typeof enterDrawMode === 'function') {
-          enterDrawMode();
-        }
+        if (typeof enterDrawMode === 'function') enterDrawMode();
       });
     }
 
     document.addEventListener('click', function(e) {
-      if (!wrap) return;
-      if (!wrap.contains(e.target)) closeMenu();
+      if (menu.hidden) return;
+      if (btn.contains(e.target) || menu.contains(e.target)) return;
+      closeMenu();
+    });
+
+    window.addEventListener('resize', function() {
+      if (!menu.hidden) positionMenu();
     });
   })();
   document.getElementById('btnCSGUnion').addEventListener('click', function() { performCSG('union'); });
@@ -1470,7 +1690,8 @@ window.addEventListener('load', function() {
     if (e.target === document.getElementById('exportModal')) closeExportModal();
   });
 
-  // 位置微調 ±0.1
+  // 位置微調：預設 ±1.0，開啟「微移動」後 ±0.1
+  var microNudge = false;
   var nudgeRow = document.getElementById('nudgeRow');
   if (nudgeRow) {
     nudgeRow.addEventListener('click', function(e) {
@@ -1479,6 +1700,16 @@ window.addEventListener('load', function() {
       var axis = btn.getAttribute('data-axis');
       var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
       nudgeSelected(axis, dir);
+    });
+  }
+  var btnMicro = document.getElementById('btnMicroNudge');
+  if (btnMicro) {
+    btnMicro.addEventListener('click', function() {
+      microNudge = !microNudge;
+      btnMicro.classList.toggle('active', microNudge);
+      btnMicro.setAttribute('aria-pressed', String(microNudge));
+      var hint = document.getElementById('nudgeStepHint');
+      if (hint) hint.textContent = microNudge ? '目前步進 ±0.1' : '目前步進 ±1.0';
     });
   }
 
@@ -1684,14 +1915,20 @@ window.addEventListener('load', function() {
   window.addEventListener('keydown', function(e) {
     if (e.key === 'Escape' && jsModal && jsModal.classList.contains('open')) {
       closeJsModal();
+      return;
     }
-  });
-
-  // Delete 鍵刪除選取物件
-  window.addEventListener('keydown', function(e) {
-    if (e.key === 'Delete' && selected) {
-      e.preventDefault();
-      removeObject(selected);
+    // Delete / Backspace 刪除選取物件（輸入框內不觸發）
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) {
+        return;
+      }
+      if (selected) {
+        e.preventDefault();
+        var name = selected.userData.name || '物件';
+        removeObject(selected);
+        toast('已刪除 ' + name);
+      }
     }
   });
 
@@ -1767,8 +2004,8 @@ window.addEventListener('load', function() {
       drawGrid.visible = false;
       scene.add(drawGrid);
 
-      // 對齊用網格：200×200，每格 5（適合 10–100mm）
-      sceneGrid = new THREE.GridHelper(200, 40, 0x5b9cff, 0x2a3340);
+      // 對齊用網格：300×300，每格 5
+      sceneGrid = new THREE.GridHelper(300, 60, 0x5b9cff, 0x2a3340);
       if (Array.isArray(sceneGrid.material)) {
         sceneGrid.material.forEach(function(m) {
           m.opacity = 0.65; m.transparent = true; m.depthWrite = false;
@@ -1778,15 +2015,22 @@ window.addEventListener('load', function() {
         sceneGrid.material.transparent = true;
         sceneGrid.material.depthWrite = false;
       }
-      sceneGrid.visible = false;
+      sceneGrid.visible = gridVisible;
       sceneGrid.raycast = function() {};
       scene.add(sceneGrid);
 
-      // 原點座標軸（X 紅 / Y 綠 / Z 藍）
+      // 原點座標軸 300mm（X 紅 / Y 綠 / Z 藍）
       sceneAxes = new THREE.AxesHelper(300);
-      sceneAxes.visible = false;
+      sceneAxes.visible = gridVisible;
       sceneAxes.raycast = function() {};
       scene.add(sceneAxes);
+
+      // 同步網格按鈕狀態（預設開啟）
+      var btnGrid = document.getElementById('btnGrid');
+      if (btnGrid) {
+        btnGrid.classList.toggle('active', gridVisible);
+        btnGrid.setAttribute('aria-pressed', String(gridVisible));
+      }
 
       bindPointerEvents(canvas);
       animate();
@@ -1799,7 +2043,7 @@ window.addEventListener('load', function() {
   function animate() {
     requestAnimationFrame(animate);
     if (controls) controls.update();
-    if (selectionBox) selectionBox.update();
+    if (selectionBox) updateSelectionVisual();
     if (renderer && scene && camera) renderer.render(scene, camera);
   }
 
@@ -1823,6 +2067,12 @@ window.addEventListener('load', function() {
   var isDraggingModel = false;
   var dragPlane = new THREE.Plane();
   var dragOffset = new THREE.Vector3();
+  var longPressTimer = null;
+  var dragArmed = false;       // 按住包圍盒 0.2 秒後才允許拖移
+  var dragAxis = null;         // 'x' | 'y' | 'z'
+  var dragStartPos = null;     // Vector3
+  var dragStartClient = null;  // {x,y}
+  var longPressTarget = null;
   
   var multiTouch = false;
   // 雙指：平移畫面 + 捏合縮放視角（不改物件）
@@ -1848,29 +2098,46 @@ window.addEventListener('load', function() {
         // 量尺模式不拖模型
         if (measureMode) return;
 
-        // 檢查是否按在已選取的模型上（單指拖移模型）
+        // 按住選取物件的包圍盒 0.2 秒後可拖移（單軸）
+        dragArmed = false;
+        dragAxis = null;
+        isDraggingModel = false;
+        longPressTarget = null;
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+
         if (selected && !drawMode) {
           toNDC(e.clientX, e.clientY);
-          var hits = raycaster.intersectObject(selected, true);
-          if (hits.length > 0) {
-            isDraggingModel = true;
-            controls.enabled = false;
-            
-            var camDir = new THREE.Vector3();
-            camera.getWorldDirection(camDir);
-            dragPlane.setFromNormalAndCoplanarPoint(camDir, selected.position);
-            
-            var hitPoint = new THREE.Vector3();
-            raycaster.ray.intersectPlane(dragPlane, hitPoint);
-            if (hitPoint) {
-              dragOffset.copy(selected.position).sub(hitPoint);
-            }
+          var hitSel = false;
+          // 1) 射中實體面
+          if (raycaster.intersectObject(selected, true).length > 0) hitSel = true;
+          // 2) 或射中整個包圍盒（方框內空白也可）
+          if (!hitSel) {
+            selected.updateMatrixWorld(true);
+            var bb = new THREE.Box3().setFromObject(selected);
+            if (!bb.isEmpty() && raycaster.ray.intersectsBox(bb)) hitSel = true;
+          }
+          if (hitSel) {
+            longPressTarget = selected;
+            dragStartClient = { x: e.clientX, y: e.clientY };
+            dragStartPos = selected.position.clone();
+            longPressTimer = setTimeout(function() {
+              longPressTimer = null;
+              if (longPressTarget === selected && pointers.size === 1) {
+                dragArmed = true;
+                isDraggingModel = true;
+                controls.enabled = false;
+                dragStartPos = selected.position.clone();
+                toast('拖移已啟動：沿單一軸（X/Y/Z）移動');
+              }
+            }, 200);
           }
         }
       } else if (pointers.size === 2) {
         // 雙指：取消模型拖移，改為平移 / 縮放整個畫面
         multiTouch = true;
         isDraggingModel = false;
+        dragArmed = false;
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
         controls.enabled = false;
 
         var pts = Array.from(pointers.values());
@@ -1894,16 +2161,52 @@ window.addEventListener('load', function() {
       if (!pointers.has(e.pointerId)) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      if (isDraggingModel && pointers.size === 1 && !measureMode) {
-        toNDC(e.clientX, e.clientY);
-        var hitPoint = new THREE.Vector3();
-        raycaster.ray.intersectPlane(dragPlane, hitPoint);
-        if (hitPoint) {
-          selected.position.copy(hitPoint).add(dragOffset);
-          snapPos3(selected.position);
+      // 長按完成前若移動太多則取消（視為旋轉視角）
+      if (!dragArmed && longPressTimer && dragStartClient && pointers.size === 1) {
+        var pdx0 = e.clientX - dragStartClient.x;
+        var pdy0 = e.clientY - dragStartClient.y;
+        if (Math.hypot(pdx0, pdy0) > 14) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+          longPressTarget = null;
+        }
+      }
+
+      if (isDraggingModel && dragArmed && selected && pointers.size === 1 && !measureMode && dragStartClient) {
+        var dx = e.clientX - dragStartClient.x;
+        var dy = e.clientY - dragStartClient.y;
+        // 首次有效移動決定軸向
+        if (!dragAxis && Math.hypot(dx, dy) >= 8) {
+          var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+          var up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+          var screenMove = new THREE.Vector3().addScaledVector(right, dx).addScaledVector(up, -dy);
+          var ax = Math.abs(screenMove.x), ay = Math.abs(screenMove.y), az = Math.abs(screenMove.z);
+          if (ax >= ay && ax >= az) dragAxis = 'x';
+          else if (ay >= ax && ay >= az) dragAxis = 'y';
+          else dragAxis = 'z';
+          // 以啟動拖移當下的位置為原點
+          if (!dragStartPos) dragStartPos = selected.position.clone();
+          toast('沿 ' + dragAxis.toUpperCase() + ' 軸移動');
+          showDragAxisHud(dragAxis, selected);
+        }
+        if (dragAxis && dragStartPos) {
+          // 螢幕像素 → 世界距離（依相機距離估算）
+          var distCam = camera.position.distanceTo(controls.target);
+          if (distCam < 1) distCam = 1;
+          var rect = renderer.domElement.getBoundingClientRect();
+          var vFov = THREE.MathUtils.degToRad(camera.fov);
+          var worldPerPx = (2 * distCam * Math.tan(vFov / 2)) / Math.max(rect.height, 1);
+          var right2 = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+          var up2 = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+          var move3 = new THREE.Vector3().addScaledVector(right2, dx * worldPerPx).addScaledVector(up2, -dy * worldPerPx);
+          var delta = move3[dragAxis];
+          selected.position.copy(dragStartPos);
+          selected.position[dragAxis] = snap01(dragStartPos[dragAxis] + delta);
           selected.updateMatrixWorld(true);
-          if (selectionBox) selectionBox.update();
+          if (selectionBox) updateSelectionVisual();
           syncPanelToObject(selected);
+          syncRecipeTransform(selected);
+          showDragAxisHud(dragAxis, selected);
         }
       } else if (multiTouch && pointers.size === 2 && panStartMid) {
         var pts = Array.from(pointers.values());
@@ -1952,12 +2255,13 @@ window.addEventListener('load', function() {
       }
 
       if (pointers.size === 0) {
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
         if (isDraggingModel) {
           controls.enabled = true;
           if (selected) {
             snapPos3(selected.position);
             selected.updateMatrixWorld(true);
-            if (selectionBox) selectionBox.update();
+            if (selectionBox) updateSelectionVisual();
             syncPanelToObject(selected);
             syncRecipeTransform(selected);
           }
@@ -1970,13 +2274,20 @@ window.addEventListener('load', function() {
         var dist = Math.hypot(dx, dy);
         var dt = performance.now() - downT;
         
-        if (!isDraggingModel && !multiTouch && dist < 9 && dt < 500) {
+        // 未啟動拖移的短按才算點選
+        if (!isDraggingModel && !dragArmed && !multiTouch && dist < 9 && dt < 500) {
           handleTap(e.clientX, e.clientY);
         }
         
         isDraggingModel = false;
+        dragArmed = false;
+        dragAxis = null;
+        dragStartPos = null;
+        dragStartClient = null;
+        longPressTarget = null;
         multiTouch = false;
         panStartMid = null;
+        hideDragAxisHud();
       }
     };
 
@@ -2044,6 +2355,53 @@ window.addEventListener('load', function() {
     var tmpV = new THREE.Vector3();
     var quant = 1000; // 0.001 精度去重
 
+    function pushSnap(pos, label, objName, kind) {
+      measureSnapPoints.push({ pos: pos.clone(), label: label, objName: objName, kind: kind });
+    }
+
+    // 在指定平面上偵測圓：>32 點且半徑變異小 → 8 方位 + 圓心
+    function detectCircleOnPlane(pts, plane, objName, usedInCircle) {
+      if (pts.length <= 32) return false;
+      var ax = plane === 'xz' ? 'x' : (plane === 'xy' ? 'x' : 'y');
+      var ay = plane === 'xz' ? 'z' : (plane === 'xy' ? 'y' : 'z');
+      var fixed = plane === 'xz' ? 'y' : (plane === 'xy' ? 'z' : 'x');
+
+      var c0 = 0, c1 = 0, fAvg = 0;
+      pts.forEach(function(p) { c0 += p[ax]; c1 += p[ay]; fAvg += p[fixed]; });
+      c0 /= pts.length; c1 /= pts.length; fAvg /= pts.length;
+
+      var radii = pts.map(function(p) {
+        return Math.hypot(p[ax] - c0, p[ay] - c1);
+      });
+      var meanR = 0;
+      radii.forEach(function(r) { meanR += r; });
+      meanR /= radii.length;
+      if (meanR < 0.05) return false;
+
+      var varSum = 0;
+      radii.forEach(function(r) { varSum += (r - meanR) * (r - meanR); });
+      var std = Math.sqrt(varSum / radii.length);
+      if (std > meanR * 0.12) return false;
+
+      for (var a = 0; a < 8; a++) {
+        var ang = (a / 8) * Math.PI * 2;
+        var p = new THREE.Vector3();
+        p[ax] = c0 + meanR * Math.cos(ang);
+        p[ay] = c1 + meanR * Math.sin(ang);
+        p[fixed] = fAvg;
+        pushSnap(p, '圓' + (a * 45) + '°', objName, 'circle');
+      }
+      var center = new THREE.Vector3();
+      center[ax] = c0; center[ay] = c1; center[fixed] = fAvg;
+      pushSnap(center, '圓心', objName, 'circle');
+
+      pts.forEach(function(p) {
+        var key = Math.round(p.x * quant) + ',' + Math.round(p.y * quant) + ',' + Math.round(p.z * quant);
+        usedInCircle[key] = true;
+      });
+      return true;
+    }
+
     objects.forEach(function(root) {
       root.updateMatrixWorld(true);
       var objName = root.userData.name || '物件';
@@ -2051,14 +2409,23 @@ window.addEventListener('load', function() {
       if (!box.isEmpty()) {
         var c = box.getCenter(new THREE.Vector3());
         var min = box.min, max = box.max;
-        // 包圍盒中心與 XYZ 極值中點（方便跨物件量軸向）
-        measureSnapPoints.push({ pos: c.clone(), label: '中心', objName: objName, kind: 'box' });
-        measureSnapPoints.push({ pos: new THREE.Vector3(min.x, c.y, c.z), label: 'X最小', objName: objName, kind: 'box' });
-        measureSnapPoints.push({ pos: new THREE.Vector3(max.x, c.y, c.z), label: 'X最大', objName: objName, kind: 'box' });
-        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, min.y, c.z), label: 'Y最小', objName: objName, kind: 'box' });
-        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, max.y, c.z), label: 'Y最大', objName: objName, kind: 'box' });
-        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, c.y, min.z), label: 'Z最小', objName: objName, kind: 'box' });
-        measureSnapPoints.push({ pos: new THREE.Vector3(c.x, c.y, max.z), label: 'Z最大', objName: objName, kind: 'box' });
+        pushSnap(c, '中心', objName, 'box');
+        pushSnap(new THREE.Vector3(min.x, c.y, c.z), 'X最小', objName, 'box');
+        pushSnap(new THREE.Vector3(max.x, c.y, c.z), 'X最大', objName, 'box');
+        pushSnap(new THREE.Vector3(c.x, min.y, c.z), 'Y最小', objName, 'box');
+        pushSnap(new THREE.Vector3(c.x, max.y, c.z), 'Y最大', objName, 'box');
+        pushSnap(new THREE.Vector3(c.x, c.y, min.z), 'Z最小', objName, 'box');
+        pushSnap(new THREE.Vector3(c.x, c.y, max.z), 'Z最大', objName, 'box');
+        // 包圍盒 8 個轉角
+        var corners = [
+          [min.x, min.y, min.z], [max.x, min.y, min.z],
+          [min.x, max.y, min.z], [max.x, max.y, min.z],
+          [min.x, min.y, max.z], [max.x, min.y, max.z],
+          [min.x, max.y, max.z], [max.x, max.y, max.z]
+        ];
+        corners.forEach(function(xyz, idx) {
+          pushSnap(new THREE.Vector3(xyz[0], xyz[1], xyz[2]), '角' + (idx + 1), objName, 'corner');
+        });
       }
 
       root.traverse(function(child) {
@@ -2078,84 +2445,55 @@ window.addEventListener('load', function() {
         }
         if (!verts.length) return;
 
-        // 依 Y 分層，偵測圓形截面（>32 點視為圓）
-        var layers = {};
-        var yBin = 0.5; // 0.5 單位一層
-        verts.forEach(function(v) {
-          var yk = Math.round(v.y / yBin) * yBin;
-          var k = yk.toFixed(2);
-          if (!layers[k]) layers[k] = [];
-          layers[k].push(v);
-        });
-
         var usedInCircle = {};
-        Object.keys(layers).forEach(function(k) {
-          var pts = layers[k];
-          if (pts.length <= 32) return;
-
-          var cx = 0, cz = 0;
-          pts.forEach(function(p) { cx += p.x; cz += p.z; });
-          cx /= pts.length; cz /= pts.length;
-
-          var radii = pts.map(function(p) {
-            return Math.hypot(p.x - cx, p.z - cz);
+        // 三個主軸方向分層偵測圓：每方向最多取 3 層（最小／中／最大），避免圓環密點
+        [['y', 'xz', 0.5], ['z', 'xy', 0.5], ['x', 'yz', 0.5]].forEach(function(cfg) {
+          var axis = cfg[0], plane = cfg[1], bin = cfg[2];
+          var layers = {};
+          verts.forEach(function(v) {
+            var lk = Math.round(v[axis] / bin) * bin;
+            var k = lk.toFixed(2);
+            if (!layers[k]) layers[k] = [];
+            layers[k].push(v);
           });
-          var meanR = 0;
-          radii.forEach(function(r) { meanR += r; });
-          meanR /= radii.length;
-          if (meanR < 0.05) return;
-
-          var varSum = 0;
-          radii.forEach(function(r) { varSum += (r - meanR) * (r - meanR); });
-          var std = Math.sqrt(varSum / radii.length);
-          // 半徑變異小 → 視為圓
-          if (std > meanR * 0.12) return;
-
-          var yAvg = 0;
-          pts.forEach(function(p) { yAvg += p.y; });
-          yAvg /= pts.length;
-
-          // 只保留 8 個基準點（每 45°）
-          for (var a = 0; a < 8; a++) {
-            var ang = (a / 8) * Math.PI * 2;
-            var px = cx + meanR * Math.cos(ang);
-            var pz = cz + meanR * Math.sin(ang);
-            measureSnapPoints.push({
-              pos: new THREE.Vector3(px, yAvg, pz),
-              label: '圓' + (a * 45) + '°',
-              objName: objName,
-              kind: 'circle'
-            });
+          var keys = Object.keys(layers).filter(function(k) { return layers[k].length > 32; });
+          if (!keys.length) return;
+          keys.sort(function(a, b) { return parseFloat(a) - parseFloat(b); });
+          var pick = [];
+          if (keys.length <= 3) {
+            pick = keys;
+          } else {
+            pick = [keys[0], keys[Math.floor(keys.length / 2)], keys[keys.length - 1]];
           }
-          // 圓心
-          measureSnapPoints.push({
-            pos: new THREE.Vector3(cx, yAvg, cz),
-            label: '圓心',
-            objName: objName,
-            kind: 'circle'
-          });
-
-          pts.forEach(function(p) {
-            var key = Math.round(p.x * quant) + ',' + Math.round(p.y * quant) + ',' + Math.round(p.z * quant);
-            usedInCircle[key] = true;
+          pick.forEach(function(k) {
+            detectCircleOnPlane(layers[k], plane, objName, usedInCircle);
           });
         });
 
-        // 非圓形的頂點：若數量不多則全部作為吸附點
+        // 非圓形轉角：密度高的網格（如圓環）只保留外圍少量點
         var remain = [];
         verts.forEach(function(v) {
           var key = Math.round(v.x * quant) + ',' + Math.round(v.y * quant) + ',' + Math.round(v.z * quant);
           if (!usedInCircle[key]) remain.push(v);
         });
-        if (remain.length <= 64) {
+        if (remain.length <= 24) {
           remain.forEach(function(v) {
-            measureSnapPoints.push({ pos: v, label: '頂點', objName: objName, kind: 'vertex' });
+            pushSnap(v, '轉角', objName, 'vertex');
           });
+        } else if (remain.length <= 64) {
+          // 中等密度：抽樣約 24 點
+          var step = Math.ceil(remain.length / 24);
+          for (var j = 0; j < remain.length; j += step) {
+            pushSnap(remain[j], '轉角', objName, 'vertex');
+          }
         } else {
-          // 太多則只保留外圍抽樣
-          var step = Math.ceil(remain.length / 48);
-          for (var i = 0; i < remain.length; i += step) {
-            measureSnapPoints.push({ pos: remain[i], label: '頂點', objName: objName, kind: 'vertex' });
+          // 高密度（圓環等）：只留最外圍 16 點，其餘靠圓形 8 方位
+          var ctr = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+          remain.sort(function(a, b) {
+            return b.distanceToSquared(ctr) - a.distanceToSquared(ctr);
+          });
+          for (var j2 = 0; j2 < 16 && j2 < remain.length; j2++) {
+            pushSnap(remain[j2], '轉角', objName, 'vertex');
           }
         }
       });
@@ -2177,12 +2515,16 @@ window.addEventListener('load', function() {
     measureSnapVisuals.raycast = function() {};
     var r = estimateSceneScale() * 0.45;
     var geo = new THREE.SphereGeometry(r, 8, 8);
-    var matCircle = new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.85, depthTest: false });
-    var matBox = new THREE.MeshBasicMaterial({ color: 0x74c0fc, transparent: true, opacity: 0.7, depthTest: false });
-    var matVert = new THREE.MeshBasicMaterial({ color: 0x868e96, transparent: true, opacity: 0.55, depthTest: false });
+    var matCircle = new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.9, depthTest: false });
+    var matBox = new THREE.MeshBasicMaterial({ color: 0x74c0fc, transparent: true, opacity: 0.75, depthTest: false });
+    var matCorner = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.9, depthTest: false });
+    var matVert = new THREE.MeshBasicMaterial({ color: 0x51cf66, transparent: true, opacity: 0.8, depthTest: false });
 
     measureSnapPoints.forEach(function(sp) {
-      var mat = sp.kind === 'circle' ? matCircle : (sp.kind === 'box' ? matBox : matVert);
+      var mat = matVert;
+      if (sp.kind === 'circle') mat = matCircle;
+      else if (sp.kind === 'box') mat = matBox;
+      else if (sp.kind === 'corner') mat = matCorner;
       var m = new THREE.Mesh(geo, mat);
       m.position.copy(sp.pos);
       m.renderOrder = 990;
@@ -2391,23 +2733,62 @@ window.addEventListener('load', function() {
     refreshMeasureInfo();
   }
 
+  function pickObjectAt(clientX, clientY) {
+    if (!objects.length || !camera || !renderer) return null;
+    toNDC(clientX, clientY);
+    // 略放寬三角形命中
+    raycaster.params.Mesh = raycaster.params.Mesh || {};
+    raycaster.params.Line = raycaster.params.Line || {};
+    raycaster.params.Points = raycaster.params.Points || {};
+
+    var hits = raycaster.intersectObjects(objects, true);
+    if (hits.length) {
+      var obj = hits[0].object;
+      while (obj && objects.indexOf(obj) === -1) obj = obj.parent;
+      if (obj) return obj;
+    }
+
+    // 後備：點擊靠近包圍盒中心／投影輪廓時也算選中（改善 STL／腳本模型難選）
+    var rect = renderer.domElement.getBoundingClientRect();
+    var best = null;
+    var bestScore = 36; // px
+    objects.forEach(function(root) {
+      root.updateMatrixWorld(true);
+      var box = new THREE.Box3().setFromObject(root);
+      if (box.isEmpty()) return;
+      var c = box.getCenter(new THREE.Vector3());
+      var proj = c.clone().project(camera);
+      if (proj.z < -1 || proj.z > 1) return;
+      var sx = (proj.x * 0.5 + 0.5) * rect.width + rect.left;
+      var sy = (-proj.y * 0.5 + 0.5) * rect.height + rect.top;
+      var d = Math.hypot(sx - clientX, sy - clientY);
+      // 依物體螢幕大小放寬容許距離
+      var size = box.getSize(new THREE.Vector3());
+      var corner = box.max.clone().project(camera);
+      var cx2 = (corner.x * 0.5 + 0.5) * rect.width + rect.left;
+      var cy2 = (-corner.y * 0.5 + 0.5) * rect.height + rect.top;
+      var screenR = Math.hypot(cx2 - sx, cy2 - sy);
+      var allow = Math.max(28, Math.min(screenR * 0.85, 90));
+      if (d < allow && d < bestScore) {
+        bestScore = d;
+        best = root;
+      }
+    });
+    return best;
+  }
+
   function handleTap(clientX, clientY) {
     if (!scene || !camera) { init3D(); return; }
     if (drawMode) { addDrawPoint(clientX, clientY); return; }
     if (measureMode) { addMeasurePoint(clientX, clientY); return; }
 
-    toNDC(clientX, clientY);
-    var hits = objects.length ? raycaster.intersectObjects(objects, true) : [];
-
-    if (!hits.length) {
+    var obj = pickObjectAt(clientX, clientY);
+    if (!obj) {
       if (panel.classList.contains('open')) { setPanelOpen(false); }
       else { selectObject(null); }
       return;
     }
-
-    var obj = hits[0].object;
-    while (obj && objects.indexOf(obj) === -1) obj = obj.parent;
-    if (obj) selectObject(obj);
+    selectObject(obj);
   }
 
   // ---------------- 物件管理 ----------------
@@ -2627,7 +3008,8 @@ window.addEventListener('load', function() {
     if (recipe.kind === 'csg') {
       var meshA = meshFromRecipe(recipe.a);
       var meshB = meshFromRecipe(recipe.b);
-      if (!meshA || !meshB || !CSG) return meshA || meshB;
+      if (!meshA && !meshB) return null;
+      if (!meshA || !meshB) return meshA || meshB;
       meshA.updateMatrixWorld(true);
       meshB.updateMatrixWorld(true);
       var geoA = extractMergedGeometry(meshA);
@@ -2635,13 +3017,42 @@ window.addEventListener('load', function() {
       if (!geoA || !geoB) return null;
       if (!geoA.attributes.normal) geoA.computeVertexNormals();
       if (!geoB.attributes.normal) geoB.computeVertexNormals();
-      var tmpA = new THREE.Mesh(geoA, makeMaterial(color));
-      var tmpB = new THREE.Mesh(geoB, makeMaterial(color));
-      var bspA = CSG.fromMesh(tmpA);
-      var bspB = CSG.fromMesh(tmpB);
-      var resultBsp = (recipe.op === 'union') ? bspA.union(bspB) : bspA.subtract(bspB);
-      var resultGeo = CSG.toMesh(resultBsp, new THREE.Matrix4(), makeMaterial(color)).geometry;
-      resultGeo.computeVertexNormals();
+      var resultGeo = null;
+      // 合併：用幾何拼合，避免 STL 重載變成空殼
+      if (recipe.op === 'union') {
+        if (typeof mergeGeometriesFallback === 'function') {
+          resultGeo = mergeGeometriesFallback(geoA, geoB);
+        }
+        if (!resultGeo || !resultGeo.attributes || !resultGeo.attributes.position ||
+            resultGeo.attributes.position.count < 3) {
+          // 後備再試 CSG
+          if (CSG) {
+            try {
+              var tmpAu = new THREE.Mesh(geoA, makeMaterial(color));
+              var tmpBu = new THREE.Mesh(geoB, makeMaterial(color));
+              var bspAu = CSG.fromMesh(tmpAu);
+              var bspBu = CSG.fromMesh(tmpBu);
+              var uni = bspAu.union(bspBu);
+              resultGeo = CSG.toMesh(uni, new THREE.Matrix4(), makeMaterial(color)).geometry;
+            } catch (eU) { resultGeo = null; }
+          }
+        }
+      } else if (CSG) {
+        try {
+          var tmpA = new THREE.Mesh(geoA, makeMaterial(color));
+          var tmpB = new THREE.Mesh(geoB, makeMaterial(color));
+          var bspA = CSG.fromMesh(tmpA);
+          var bspB = CSG.fromMesh(tmpB);
+          var resultBsp = bspA.subtract(bspB);
+          resultGeo = CSG.toMesh(resultBsp, new THREE.Matrix4(), makeMaterial(color)).geometry;
+        } catch (eS) { resultGeo = null; }
+      }
+      if (!resultGeo || !resultGeo.attributes || !resultGeo.attributes.position ||
+          resultGeo.attributes.position.count < 3) {
+        // 最後保底：至少回傳 A，避免整顆消失
+        return meshA;
+      }
+      try { resultGeo.computeVertexNormals(); } catch (eN) {}
       mesh = new THREE.Mesh(resultGeo, makeMaterial(color));
       applyTransformRecipe(mesh, recipe.transform);
       return mesh;
@@ -3117,12 +3528,9 @@ window.addEventListener('load', function() {
     var box = new THREE.Box3().setFromObject(obj);
     if (box.isEmpty()) return;
     var center = box.getCenter(new THREE.Vector3());
-    // X、Z 軸置中於原點
     obj.position.x = -center.x;
     obj.position.z = -center.z;
-    // Y 軸底部對齊於 0（將模型最低點移到 Y=0）
     obj.position.y = -box.min.y;
-    // 四捨五入到 0.1 精度
     obj.position.x = Math.round(obj.position.x * 10) / 10;
     obj.position.y = Math.round(obj.position.y * 10) / 10;
     obj.position.z = Math.round(obj.position.z * 10) / 10;
@@ -3146,25 +3554,134 @@ window.addEventListener('load', function() {
     }
   }
 
+  var selectionEmissiveBackup = [];
+  function clearSelectionHighlight() {
+    for (var i = 0; i < selectionEmissiveBackup.length; i++) {
+      var item = selectionEmissiveBackup[i];
+      if (item.mat && item.mat.emissive) {
+        item.mat.emissive.setHex(item.hex);
+        item.mat.needsUpdate = true;
+      }
+    }
+    selectionEmissiveBackup = [];
+  }
+  function applySelectionHighlight(obj) {
+    clearSelectionHighlight();
+    if (!obj) return;
+    obj.traverse(function(o) {
+      if (!o.isMesh || !o.material) return;
+      var mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(function(m) {
+        if (!m.emissive) return;
+        selectionEmissiveBackup.push({ mat: m, hex: m.emissive.getHex() });
+        m.emissive.setHex(0x1a6cff);
+        if (m.emissiveIntensity !== undefined) m.emissiveIntensity = 0.55;
+        m.needsUpdate = true;
+      });
+    });
+  }
+
+  function updateSelectionVisual() {
+    if (!selectionBox || !selected || !scene) return;
+    selected.updateMatrixWorld(true);
+    var bb = new THREE.Box3().setFromObject(selected);
+    if (bb.isEmpty()) return;
+
+    // 更新 BoxHelper（兼容無 isBoxHelper 的版本）
+    selectionBox.children.forEach(function(ch) {
+      if (ch.type === 'BoxHelper' || ch.isBoxHelper) {
+        if (typeof ch.setFromObject === 'function') ch.setFromObject(selected);
+        else if (typeof ch.update === 'function') ch.update();
+      }
+    });
+
+    var corners = [
+      new THREE.Vector3(bb.min.x, bb.min.y, bb.min.z),
+      new THREE.Vector3(bb.max.x, bb.min.y, bb.min.z),
+      new THREE.Vector3(bb.min.x, bb.max.y, bb.min.z),
+      new THREE.Vector3(bb.max.x, bb.max.y, bb.min.z),
+      new THREE.Vector3(bb.min.x, bb.min.y, bb.max.z),
+      new THREE.Vector3(bb.max.x, bb.min.y, bb.max.z),
+      new THREE.Vector3(bb.min.x, bb.max.y, bb.max.z),
+      new THREE.Vector3(bb.max.x, bb.max.y, bb.max.z)
+    ];
+    var ci = 0;
+    selectionBox.children.forEach(function(ch) {
+      if (ch.isMesh && ci < corners.length) {
+        ch.position.copy(corners[ci]);
+        ci++;
+      }
+    });
+  }
+
   function selectObject(obj) {
     if (selected === obj && obj !== null) return;
     selected = obj;
 
+    clearSelectionHighlight();
     if (selectionBox) {
       scene.remove(selectionBox);
-      if (selectionBox.geometry) selectionBox.geometry.dispose();
-      if (selectionBox.material) selectionBox.material.dispose();
+      selectionBox.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          if (Array.isArray(o.material)) o.material.forEach(function(m) { m.dispose(); });
+          else o.material.dispose();
+        }
+      });
       selectionBox = null;
     }
 
     if (obj) {
-      selectionBox = new THREE.BoxHelper(obj, 0x5b9cff);
-      selectionBox.material.depthTest = false;
-      selectionBox.material.transparent = true;
-      selectionBox.renderOrder = 999;
+      // 高亮：發光 + 粗框 + 角點
+      applySelectionHighlight(obj);
+      selectionBox = new THREE.Group();
       selectionBox.raycast = function() {};
+
+      var boxHelper = new THREE.BoxHelper(obj, 0x00f0ff);
+      if (boxHelper.material) {
+        boxHelper.material.depthTest = false;
+        boxHelper.material.transparent = true;
+        boxHelper.material.opacity = 1;
+        boxHelper.material.linewidth = 3;
+      }
+      boxHelper.renderOrder = 999;
+      boxHelper.raycast = function() {};
+      selectionBox.add(boxHelper);
+
+      // 包圍盒 8 個角點標記
+      obj.updateMatrixWorld(true);
+      var bb = new THREE.Box3().setFromObject(obj);
+      if (!bb.isEmpty()) {
+        var corners = [
+          new THREE.Vector3(bb.min.x, bb.min.y, bb.min.z),
+          new THREE.Vector3(bb.max.x, bb.min.y, bb.min.z),
+          new THREE.Vector3(bb.min.x, bb.max.y, bb.min.z),
+          new THREE.Vector3(bb.max.x, bb.max.y, bb.min.z),
+          new THREE.Vector3(bb.min.x, bb.min.y, bb.max.z),
+          new THREE.Vector3(bb.max.x, bb.min.y, bb.max.z),
+          new THREE.Vector3(bb.min.x, bb.max.y, bb.max.z),
+          new THREE.Vector3(bb.max.x, bb.max.y, bb.max.z)
+        ];
+        var size = bb.getSize(new THREE.Vector3());
+        var cr = Math.max(size.x, size.y, size.z) * 0.035;
+        if (cr < 0.4) cr = 0.4;
+        if (cr > 3) cr = 3;
+        var cGeo = new THREE.SphereGeometry(cr, 10, 10);
+        var cMat = new THREE.MeshBasicMaterial({
+          color: 0xfff200, depthTest: false, transparent: true, opacity: 0.95
+        });
+        corners.forEach(function(p) {
+          var m = new THREE.Mesh(cGeo, cMat);
+          m.position.copy(p);
+          m.renderOrder = 1000;
+          m.raycast = function() {};
+          selectionBox.add(m);
+        });
+      }
+
       scene.add(selectionBox);
       syncPanelToObject(obj);
+      if (typeof setPanelOpen === 'function') setPanelOpen(true);
     } else {
       syncing = true;
       ['posX','posY','posZ','rotX','rotY','rotZ','clipPos'].forEach(function(id) { 
@@ -3189,15 +3706,26 @@ window.addEventListener('load', function() {
   function removeObject(obj) {
     var idx = objects.indexOf(obj);
     if (idx < 0) return;
+    if (selected === obj) {
+      clearSelectionHighlight();
+      selected = null;
+      if (selectionBox) {
+        scene.remove(selectionBox);
+        selectionBox.traverse(function(o) {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            if (Array.isArray(o.material)) o.material.forEach(function(m) { m.dispose(); });
+            else o.material.dispose();
+          }
+        });
+        selectionBox = null;
+      }
+    }
     objects.splice(idx, 1);
     if (scene) scene.remove(obj);
     disposeObject(obj);
 
-    if (selected === obj) {
-      selected = null;
-      if (selectionBox) { scene.remove(selectionBox); selectionBox = null; }
-      if (objects.length) selectObject(objects[objects.length - 1]);
-    }
+    if (!selected && objects.length) selectObject(objects[objects.length - 1]);
 
     refreshObjectList();
     updateCSGDropdowns();
@@ -3269,26 +3797,16 @@ window.addEventListener('load', function() {
     var center = sphere.center.clone();
     var radius = Math.max(sphere.radius, 1e-6);
 
-    // 計算物件的邊界框尺寸
-    var size = new THREE.Vector3();
-    box.getSize(size);
-    var maxDim = Math.max(size.x, size.y, size.z);
-    
-    // 保持當前相機縮放比例，根據物件大小調整距離
-    // 目標：讓最大邊長在螢幕上佔約 40% 的寬度
-    var targetObjectScreenRatio = 0.4;
-    var currentScreenRatio = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect) / Math.PI;
-    
-    // 計算新的距離，保持縮放比例
-    var newDistance = (maxDim / currentScreenRatio) * targetObjectScreenRatio * 1.5;
-    
-    // 確保最小距離不會太近
-    newDistance = Math.max(newDistance, maxDim * 2.5);
+    var vFov = THREE.MathUtils.degToRad(camera.fov);
+    var hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+    var distV = radius / Math.sin(vFov / 2);
+    var distH = radius / Math.sin(hFov / 2);
+    var distance = Math.max(distV, distH) * 1.15;
 
     var dir = new THREE.Vector3(0.9, 0.75, 1.15).normalize();
-    camera.position.copy(center).addScaledVector(dir, newDistance);
-    camera.near = Math.max(newDistance * 0.001, 1e-6);
-    camera.far  = newDistance * 1000;
+    camera.position.copy(center).addScaledVector(dir, distance);
+    camera.near = Math.max(distance * 0.001, 1e-6);
+    camera.far  = distance * 1000;
     camera.updateProjectionMatrix();
 
     controls.target.copy(center);
@@ -3344,20 +3862,61 @@ window.addEventListener('load', function() {
     selected.rotation.set(rx * DEG, ry * DEG, rz * DEG);
     selected.scale.setScalar(sc);
     selected.updateMatrixWorld(true);
-    if (selectionBox) selectionBox.update();
+    if (selectionBox) updateSelectionVisual();
     syncRecipeTransform(selected);
+  }
+
+  function getNudgeStep() {
+    return (typeof microNudge !== 'undefined' && microNudge) ? 0.1 : 1.0;
+  }
+
+  function getAxisRefCoord(obj, axis) {
+    if (!obj) return 0;
+    obj.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) {
+      return axis === 'x' ? obj.position.x : (axis === 'y' ? obj.position.y : obj.position.z);
+    }
+    // X：最左；Y：最底；Z：最小 Z（後側基準）
+    if (axis === 'x') return box.min.x;
+    if (axis === 'y') return box.min.y;
+    return box.min.z;
+  }
+
+  function formatRefLabel(axis, value) {
+    var name = axis === 'x' ? '最左 X' : (axis === 'y' ? '底部 Y' : '基準 Z');
+    return name + ' = ' + (Math.round(value * 10) / 10).toFixed(1);
+  }
+
+  function showDragAxisHud(axis, obj) {
+    var el = document.getElementById('dragAxisHud');
+    if (!el) return;
+    var v = getAxisRefCoord(obj, axis);
+    el.innerHTML = '<span class="axis">沿 ' + axis.toUpperCase() + '</span>' +
+      '<span class="val">' + formatRefLabel(axis, v) + '</span>';
+    el.classList.add('show');
+  }
+
+  function hideDragAxisHud() {
+    var el = document.getElementById('dragAxisHud');
+    if (el) el.classList.remove('show');
   }
 
   function nudgeSelected(axis, dir) {
     if (!selected) { toast('請先選取物件'); return; }
-    var delta = SNAP * dir;
+    var step = getNudgeStep();
+    var delta = step * dir;
     if (axis === 'x') selected.position.x = snap01(selected.position.x + delta);
     if (axis === 'y') selected.position.y = snap01(selected.position.y + delta);
     if (axis === 'z') selected.position.z = snap01(selected.position.z + delta);
     selected.updateMatrixWorld(true);
-    if (selectionBox) selectionBox.update();
+    if (selectionBox) updateSelectionVisual();
     syncPanelToObject(selected);
     syncRecipeTransform(selected);
+    // 按鈕微調也顯示基準點
+    showDragAxisHud(axis, selected);
+    clearTimeout(window.__nudgeHudTimer);
+    window.__nudgeHudTimer = setTimeout(hideDragAxisHud, 1200);
   }
 
   // ---------------- 一鍵對齊 ----------------
@@ -3378,7 +3937,7 @@ window.addEventListener('load', function() {
     obj.position.y = snap01(obj.position.y + dy);
     obj.position.z = snap01(obj.position.z + dz);
     obj.updateMatrixWorld(true);
-    if (selectionBox && selected === obj) selectionBox.update();
+    if (selectionBox && selected === obj) updateSelectionVisual();
     if (selected === obj) syncPanelToObject(obj);
     syncRecipeTransform(obj);
   }
@@ -3611,16 +4170,90 @@ window.addEventListener('load', function() {
     obj.traverse(function(child) {
       if (child.isMesh && child.geometry) {
         var g = child.geometry.clone();
+        // 轉成非索引，避免 CSG / merge 混用出問題
+        if (g.index && g.toNonIndexed) {
+          try { g = g.toNonIndexed(); } catch (e) {}
+        }
         g.applyMatrix4(child.matrixWorld);
+        if (!g.attributes.normal) {
+          try { g.computeVertexNormals(); } catch (e2) {}
+        }
         geos.push(g);
       }
     });
     if (geos.length === 0) return null;
     if (geos.length === 1) return geos[0];
     if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
-      return THREE.BufferGeometryUtils.mergeBufferGeometries(geos, false);
+      var merged = THREE.BufferGeometryUtils.mergeBufferGeometries(geos, false);
+      if (merged) return merged;
     }
     return geos[0];
+  }
+
+  function geometryHasTriangles(geo) {
+    if (!geo || !geo.attributes || !geo.attributes.position) return false;
+    return geo.attributes.position.count >= 3;
+  }
+
+  function geometryBBoxSize(geo) {
+    if (!geo) return new THREE.Vector3();
+    try { geo.computeBoundingBox(); } catch (e) {}
+    if (!geo.boundingBox || geo.boundingBox.isEmpty()) return new THREE.Vector3();
+    return geo.boundingBox.getSize(new THREE.Vector3());
+  }
+
+  function geometryLooksValid(geo, refSize) {
+    if (!geometryHasTriangles(geo)) return false;
+    var s = geometryBBoxSize(geo);
+    var maxDim = Math.max(s.x, s.y, s.z);
+    if (!(maxDim > 1e-6)) return false;
+    if (refSize) {
+      var refMax = Math.max(refSize.x, refSize.y, refSize.z);
+      // 結果比輸入小很多（例如 < 1%）視為失敗
+      if (refMax > 1e-6 && maxDim < refMax * 0.01) return false;
+    }
+    return true;
+  }
+
+  // 轉成只含 position 的非索引幾何，避免 STL 多餘屬性令 merge 失敗
+  function toPlainNonIndexed(geo) {
+    var g = geo.clone();
+    if (g.index && g.toNonIndexed) {
+      try { g = g.toNonIndexed(); } catch (e) {}
+    }
+    var posAttr = g.attributes.position;
+    if (!posAttr) return null;
+    var plain = new THREE.BufferGeometry();
+    plain.setAttribute('position', posAttr.clone());
+    try { plain.computeVertexNormals(); } catch (e2) {}
+    return plain;
+  }
+
+  function mergeGeometriesFallback(geoA, geoB) {
+    try {
+      var a = toPlainNonIndexed(geoA);
+      var b = toPlainNonIndexed(geoB);
+      if (!a || !b) return null;
+
+      if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
+        var merged = THREE.BufferGeometryUtils.mergeBufferGeometries([a, b], false);
+        if (merged && geometryHasTriangles(merged)) return merged;
+      }
+
+      // 最後手段：手動串接頂點
+      var arrA = a.attributes.position.array;
+      var arrB = b.attributes.position.array;
+      var out = new Float32Array(arrA.length + arrB.length);
+      out.set(arrA, 0);
+      out.set(arrB, arrA.length);
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
+      try { geo.computeVertexNormals(); } catch (e3) {}
+      return geo;
+    } catch (e) {
+      console.warn('merge fallback failed', e);
+      return null;
+    }
   }
 
   function performCSG(operation) {
@@ -3630,66 +4263,149 @@ window.addEventListener('load', function() {
     var tool = null;
     for (var i=0; i<objects.length; i++) { if (objects[i].uuid === toolId) { tool = objects[i]; break; } }
     if (!tool) { toast('請選擇工具物件'); return; }
+    if (tool === selected) { toast('工具物件不能與目標相同'); return; }
 
     if (!CSG) { toast('無法進行布林運算：運算模組未載入'); return; }
 
-    var geoA = extractMergedGeometry(selected);
-    var geoB = extractMergedGeometry(tool);
+    // 先記住要刪的物件，避免過程中 selected 被改掉
+    var targetObj = selected;
+    var toolObj = tool;
+
+    var geoA = extractMergedGeometry(targetObj);
+    var geoB = extractMergedGeometry(toolObj);
     if (!geoA || !geoB) { toast('幾何資料異常'); return; }
-    
+    if (!geometryHasTriangles(geoA) || !geometryHasTriangles(geoB)) {
+      toast('幾何資料異常（三角形不足）'); return;
+    }
+
     if (!geoA.attributes.normal) geoA.computeVertexNormals();
     if (!geoB.attributes.normal) geoB.computeVertexNormals();
 
+    var sizeA = geometryBBoxSize(geoA);
+    var sizeB = geometryBBoxSize(geoB);
+    var refSize = new THREE.Vector3(
+      Math.max(sizeA.x, sizeB.x),
+      Math.max(sizeA.y, sizeB.y),
+      Math.max(sizeA.z, sizeB.z)
+    );
+
     var meshA = new THREE.Mesh(geoA, makeMaterial());
     var meshB = new THREE.Mesh(geoB, makeMaterial());
+    meshA.updateMatrixWorld(true);
+    meshB.updateMatrixWorld(true);
 
-    var resultBsp;
-    try {
-      var bspA = CSG.fromMesh(meshA);
-      var bspB = CSG.fromMesh(meshB);
-      if (operation === 'union') {
-        resultBsp = bspA.union(bspB);
-      } else {
-        resultBsp = bspA.subtract(bspB);
+    var resultGeo = null;
+    var usedFallback = false;
+
+    // 合併：
+    // - 載入的 STL / 高面數模型：CSG 布林極易失敗或「吃掉」模型
+    // - 因此合併一律優先「幾何拼合」（兩個模型都保留），不再先走 CSG
+    if (operation === 'union') {
+      resultGeo = mergeGeometriesFallback(geoA, geoB);
+      usedFallback = true;
+      if (!geometryLooksValid(resultGeo, refSize)) {
+        // 極少數情況再試 CSG
+        usedFallback = false;
+        try {
+          var bspA = CSG.fromMesh(meshA);
+          var bspB = CSG.fromMesh(meshB);
+          if (bspA.polygons.length && bspB.polygons.length) {
+            var unionBsp = bspA.union(bspB);
+            if (unionBsp && unionBsp.polygons && unionBsp.polygons.length > 0) {
+              var gUnion = CSG.toMesh(unionBsp, new THREE.Matrix4(), meshA.material).geometry;
+              if (geometryLooksValid(gUnion, refSize)) resultGeo = gUnion;
+            }
+          }
+        } catch (err) {
+          console.warn('CSG union failed', err);
+          resultGeo = null;
+        }
       }
-    } catch (err) { 
-      console.error(err);
-      toast('布林運算失敗，模型可能過於複雜或有破面'); 
-      return; 
+    } else {
+      // 相減必須用 CSG
+      try {
+        var bspA2 = CSG.fromMesh(meshA);
+        var bspB2 = CSG.fromMesh(meshB);
+        if (!bspA2.polygons.length || !bspB2.polygons.length) {
+          toast('無法讀取模型面片，相減取消（已保留原物件）');
+          return;
+        }
+        var subBsp = bspA2.subtract(bspB2);
+        if (subBsp && subBsp.polygons && subBsp.polygons.length > 0) {
+          var gSub = CSG.toMesh(subBsp, new THREE.Matrix4(), meshA.material).geometry;
+          if (geometryLooksValid(gSub, sizeA)) resultGeo = gSub;
+        }
+      } catch (err2) {
+        console.warn('CSG subtract failed', err2);
+        resultGeo = null;
+      }
     }
 
-    if (!resultBsp) { toast('運算未產生結果'); return; }
+    if (!geometryLooksValid(resultGeo, operation === 'union' ? refSize : sizeA)) {
+      toast(operation === 'union'
+        ? '合併失敗：結果無效，已保留原物件'
+        : '相減失敗：結果無效（可能不相交或破面），已保留原物件');
+      return;
+    }
 
-    var resultGeo = CSG.toMesh(resultBsp, new THREE.Matrix4(), meshA.material).geometry;
-    resultGeo.computeVertexNormals();
+    try { resultGeo.computeVertexNormals(); } catch (e3) {}
+    resultGeo.computeBoundingBox();
+    resultGeo.computeBoundingSphere();
 
     var opSymbol = operation === 'union' ? ' + ' : ' - ';
-    var newName = selected.userData.name + opSymbol + tool.userData.name;
+    var baseName = (targetObj.userData.name || 'A') + opSymbol + (toolObj.userData.name || 'B');
 
-    // 布林前寫入雙方最新變換到歷程（優先保留 prim 參數，避免烘焙成超長 base64）
-    syncRecipeTransform(selected);
-    syncRecipeTransform(tool);
-    var recipeA = recipeOrBake(selected);
-    var recipeB = recipeOrBake(tool);
-    if (recipeA.kind === 'mesh' || recipeB.kind === 'mesh') {
-      toast('注意：有物件缺少參數歷程，短碼可能較長');
+    syncRecipeTransform(targetObj);
+    syncRecipeTransform(toolObj);
+    var recipeA = recipeOrBake(targetObj);
+    var recipeB = recipeOrBake(toolObj);
+
+    var keepColor = '#63b8ff';
+    try {
+      if (targetObj.material && targetObj.material.color) {
+        keepColor = '#' + targetObj.material.color.getHexString();
+      }
+    } catch (e4) {}
+
+    // 最後才刪原物件
+    removeObject(targetObj);
+    removeObject(toolObj);
+
+    var newMesh = new THREE.Mesh(resultGeo, makeMaterial(keepColor));
+    newMesh.position.set(0, 0, 0);
+    newMesh.rotation.set(0, 0, 0);
+    newMesh.scale.set(1, 1, 1);
+    // 合併若含 STL／拼合結果：烘焙成單一 mesh，避免匯出後重載變空殼
+    var baked = false;
+    if (operation === 'union' && usedFallback) {
+      try {
+        var bufBake = meshToSTLBuffer(newMesh);
+        if (bufBake && bufBake.byteLength > 84) {
+          setRecipe(newMesh, {
+            kind: 'mesh',
+            stlBase64: arrayBufferToBase64(bufBake),
+            color: keepColor,
+            transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
+          });
+          baked = true;
+        }
+      } catch (eBake) { baked = false; }
     }
-    
-    removeObject(selected); 
-    removeObject(tool);
-
-    var newMesh = new THREE.Mesh(resultGeo, makeMaterial());
-    setRecipe(newMesh, {
-      kind: 'csg',
-      op: operation === 'union' ? 'union' : 'subtract',
-      a: recipeA,
-      b: recipeB,
-      color: '#63b8ff',
-      transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
-    });
-    addObject(newMesh, newName);
-    applyMaterial(); applyClipAll(); fitView();
-    toast(operation === 'union' ? '合併完成' : '相減完成');
+    if (!baked) {
+      setRecipe(newMesh, {
+        kind: 'csg',
+        op: operation === 'union' ? 'union' : 'subtract',
+        a: recipeA,
+        b: recipeB,
+        color: keepColor,
+        transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
+      });
+    }
+    addObject(newMesh, baseName);
+    applyMaterial();
+    applyClipAll();
+    fitView();
+    toast((operation === 'union' ? '合併完成' : '相減完成') + (usedFallback ? '（幾何拼合）' : ''));
   }
 
   // ---------------- 檔案與建模 ----------------
@@ -3721,7 +4437,13 @@ window.addEventListener('load', function() {
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
 
+    // 確保可被 raycast 選取
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+
     var mesh = new THREE.Mesh(geometry, makeMaterial());
+    mesh.matrixAutoUpdate = true;
+    mesh.frustumCulled = true;
     try {
       mesh.userData.recipe = {
         kind: 'mesh',
@@ -3735,6 +4457,22 @@ window.addEventListener('load', function() {
 
     if (!append) clearAllObjects();
     placeObjectAtOriginBottom(mesh);
+    // 附加模式：若與既有物件幾乎重疊，沿 X 稍微錯開方便點選
+    if (append && objects.length) {
+      var myBox = new THREE.Box3().setFromObject(mesh);
+      var mySize = myBox.getSize(new THREE.Vector3());
+      var shifted = false;
+      for (var oi = 0; oi < objects.length; oi++) {
+        var ob = new THREE.Box3().setFromObject(objects[oi]);
+        if (myBox.intersectsBox(ob)) {
+          mesh.position.x = snap01(mesh.position.x + Math.max(mySize.x, 5) + 2);
+          mesh.updateMatrixWorld(true);
+          myBox.setFromObject(mesh);
+          shifted = true;
+        }
+      }
+      if (shifted) toast('已自動錯開位置以便選取');
+    }
     addObject(mesh, filename || '腳本模型');
     if (mesh.userData.recipe) {
       mesh.userData.recipe.transform = {
@@ -4223,41 +4961,55 @@ window.addEventListener('load', function() {
     typeRow.className = 'screw-type-row';
     typeRow.innerHTML =
       '<span>類型</span>' +
+      '<div class="screw-chip-grid">' +
       '<button type="button" class="screw-chip active" data-mode="1">六角螺絲</button>' +
       '<button type="button" class="screw-chip" data-mode="2">螺母</button>' +
       '<button type="button" class="screw-chip" data-mode="3">法蘭螺絲</button>' +
       '<button type="button" class="screw-chip" data-mode="4">法蘭螺母</button>' +
       '<button type="button" class="screw-chip" data-mode="5">平頭螺絲</button>' +
+      '</div>' +
       '<input type="hidden" id="dim_mode" value="1">';
     container.appendChild(typeRow);
 
-    // 規格：標準牙快捷 / 非標準
+    // 規格：橫向滑桿（左小右大，最右＝其他規格）
+    var defaultIdx = 4; // M6
+    var customIdx = ISO_METRIC_COARSE.length; // 最後一格
     var specRow = document.createElement('div');
     specRow.className = 'screw-spec-row';
-    var chips = ISO_METRIC_COARSE.map(function(s) {
-      return '<button type="button" class="screw-chip' + (s.name === 'M6' ? ' active' : '') +
-        '" data-iso="' + s.name + '">' + s.name + '</button>';
-    }).join('');
+    var tickHtml = ISO_METRIC_COARSE.map(function(s) {
+      return '<span>' + s.name.replace('M', '') + '</span>';
+    }).join('') + '<span>其他</span>';
     specRow.innerHTML =
-      '<span>標準牙</span>' + chips +
-      '<button type="button" class="screw-chip" id="chipCustom">非標準牙</button>';
+      '<span>標準牙尺寸</span>' +
+      '<div class="screw-size-slider-wrap">' +
+        '<div class="screw-size-slider-head">' +
+          '<span class="size-label" id="screwSizeLabel">' + defaultSpec.name + '</span>' +
+          '<span class="size-range-hint">左小 → 右大／其他</span>' +
+        '</div>' +
+        '<input type="range" class="screw-size-slider" id="screwSizeSlider" ' +
+          'min="0" max="' + customIdx + '" step="1" value="' + defaultIdx + '">' +
+        '<div class="screw-size-ticks">' + tickHtml + '</div>' +
+      '</div>';
     container.appendChild(specRow);
 
-    // 數值欄位
+    // 數值欄位：兩欄
     var fields = [
       { key: 'd', label: '公稱直徑', val: defaultSpec.d },
       { key: 'pitch', label: '螺距', val: defaultSpec.pitch },
       { key: 'L', label: '桿長/厚度', val: Math.max(12, Math.round(base)) },
       { key: 'headAF', label: '六角對邊', val: defaultSpec.headAF }
     ];
+    var grid = document.createElement('div');
+    grid.className = 'dim-fields-grid';
     fields.forEach(function(f) {
       var row = document.createElement('div');
       row.className = 'dim-row';
       row.innerHTML =
         '<label for="dim_' + f.key + '">' + f.label + '</label>' +
         '<input type="number" id="dim_' + f.key + '" min="0.1" step="0.1" value="' + Number(f.val).toFixed(1) + '">';
-      container.appendChild(row);
+      grid.appendChild(row);
     });
+    container.appendChild(grid);
 
     // ISO 參考
     var isoBox = document.createElement('div');
@@ -4265,7 +5017,18 @@ window.addEventListener('load', function() {
     isoBox.id = 'screwIsoRef';
     container.appendChild(isoBox);
 
-    appendColorAndHint(container, '標準牙一鍵填入 ISO 粗牙；非標準可自由改數值，下方顯示 ISO 參考。');
+    appendColorAndHint(container, '拖動滑桿選擇標準牙；拉到最右「其他」可自訂數值。');
+
+    var customMode = false;
+    function setCustomMode(on) {
+      customMode = !!on;
+      var lab = document.getElementById('screwSizeLabel');
+      var slider = document.getElementById('screwSizeSlider');
+      if (customMode) {
+        if (lab) lab.textContent = '其他規格';
+        if (slider) slider.value = String(customIdx);
+      }
+    }
 
     function isNut() {
       var m = parseInt(document.getElementById('dim_mode').value, 10);
@@ -4285,33 +5048,38 @@ window.addEventListener('load', function() {
       });
     });
 
-    specRow.querySelectorAll('[data-iso]').forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        specRow.querySelectorAll('.screw-chip').forEach(function(b) { b.classList.remove('active'); });
-        btn.classList.add('active');
-        var name = btn.getAttribute('data-iso');
-        var spec = ISO_METRIC_COARSE.filter(function(s) { return s.name === name; })[0];
-        if (spec) applyISOStandard(spec, isNut());
+    function applySliderIndex(idx) {
+      idx = parseInt(idx, 10);
+      if (isNaN(idx)) idx = defaultIdx;
+      if (idx >= customIdx) {
+        setCustomMode(true);
+        updateScrewIsoRef();
+        return;
+      }
+      idx = Math.max(0, Math.min(ISO_METRIC_COARSE.length - 1, idx));
+      var spec = ISO_METRIC_COARSE[idx];
+      var lab = document.getElementById('screwSizeLabel');
+      if (lab) lab.textContent = spec.name;
+      customMode = false;
+      applyISOStandard(spec, isNut());
+    }
+
+    var slider = document.getElementById('screwSizeSlider');
+    if (slider) {
+      slider.addEventListener('input', function() {
+        applySliderIndex(slider.value);
       });
-    });
-    document.getElementById('chipCustom').addEventListener('click', function() {
-      specRow.querySelectorAll('.screw-chip').forEach(function(b) { b.classList.remove('active'); });
-      document.getElementById('chipCustom').classList.add('active');
-      updateScrewIsoRef();
-    });
+    }
 
     ['dim_d', 'dim_pitch', 'dim_headAF', 'dim_L'].forEach(function(id) {
       var el = document.getElementById(id);
       if (el) el.addEventListener('input', function() {
-        // 手動改數值 → 視為非標準
-        specRow.querySelectorAll('.screw-chip').forEach(function(b) { b.classList.remove('active'); });
-        var custom = document.getElementById('chipCustom');
-        if (custom) custom.classList.add('active');
+        setCustomMode(true);
         updateScrewIsoRef();
       });
     });
 
-    applyISOStandard(defaultSpec, false);
+    applySliderIndex(defaultIdx);
     setMode(1);
     var colorInput = document.getElementById('dimColor');
     if (colorInput) colorInput.value = '#FFD100'; // 香港車牌黃
@@ -4345,6 +5113,8 @@ window.addEventListener('load', function() {
     container.innerHTML = '';
 
     var base = guessDefaultSize();
+    var grid = document.createElement('div');
+    grid.className = 'dim-fields-grid';
     fields.forEach(function(f) {
       var defVal = f.def;
       if (type === 'box' || type === 'plane') defVal = base;
@@ -4367,8 +5137,9 @@ window.addEventListener('load', function() {
       row.innerHTML =
         '<label for="dim_' + f.key + '">' + f.label + '</label>' +
         '<input type="number" id="dim_' + f.key + '" min="' + minAttr + '" step="0.1" value="' + defVal.toFixed(1) + '">';
-      container.appendChild(row);
+      grid.appendChild(row);
     });
+    container.appendChild(grid);
 
     var cylHint = (type === 'cylinder')
       ? '頂部或底部直徑設為 0 可建立尖錐。單位通常為 mm。'
@@ -4632,6 +5403,7 @@ window.addEventListener('load', function() {
     syncRecipeTransform(mesh);
     closeDimModal();
     setPanelOpen(false);
+    fitView();
     toast('已新增 ' + mesh.userData.name);
   }
 
@@ -4798,22 +5570,10 @@ window.addEventListener('load', function() {
   checkOrientation();
   try {
     init3D();
-    setInitialView();
   } catch (err) {
     console.error(err);
   }
 });
-
-  // 設定初始視角（無物件時）
-  function setInitialView() {
-    if (!camera || !controls) return;
-    
-    // 非常遠的距離，讓單邊能看到約 300-400mm
-    camera.position.set(120, 84, 160);
-    controls.target.set(0, 0, 0);
-    camera.updateProjectionMatrix();
-    controls.update();
-  }
 </script>
 
 </body>
