@@ -68,7 +68,6 @@
 
   .oil-card { background: #fdf6e3; border-radius: 4px; }
 
-  /* 拖曳握把 */
   .drag-handle {
     height: 16px;
     background: repeating-linear-gradient(45deg, #f0f0f0, #f0f0f0 6px, #e0e0e0 6px, #e0e0e0 12px);
@@ -87,7 +86,6 @@
     letter-spacing: 2px;
   }
 
-  /* 縮放握把 */
   .resize-grip {
     position: absolute;
     right: 0; bottom: 0;
@@ -99,7 +97,6 @@
   }
   .resize-grip:hover { background: linear-gradient(135deg, transparent 50%, #888 50%); }
 
-  /* 手機加大觸控區域 */
   @media (pointer: coarse), (max-width: 768px) {
     .drag-handle { height: 28px; }
     .drag-handle::after { font-size: 11px; }
@@ -148,85 +145,51 @@
 
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   
-  /* ===== 終極列印防禦 (防第二頁空白) ===== */
+  /* ===== 完美列印設定 ===== */
   @media print {
     @page { 
       size: A4 portrait; 
       margin: 0 !important; 
     }
-    
-    /* 鎖死 html / body 尺寸，防止任何溢出 */
+
+    /* 隱藏所有 UI */
+    #controls, .add-row-btn, .grid-toggle, .drag-handle, .resize-grip, .a4-paper::before {
+      display: none !important;
+    }
+
+    /* 歸零底層，避免高度溢出 */
     html, body {
-      width: 210mm !important;
-      height: 296.8mm !important; /* 微調少 0.2mm，預留誤差空間 */
-      max-height: 296.8mm !important;
+      width: 100%;
+      height: 100%;
       margin: 0 !important;
       padding: 0 !important;
       background: #fff !important;
       overflow: hidden !important;
     }
 
-    /* 隱藏所有非列印範圍嘅嘢 */
-    body * {
-      visibility: hidden !important;
-    }
-
-    /* 唔要嘅容器直接隱藏，免除 margin/padding 干擾 */
-    .paper-wrap, #controls, .no-print, .add-row-btn, .grid-toggle {
-      display: none !important;
-      width: 0 !important;
-      height: 0 !important;
-      overflow: hidden !important;
-    }
-
-    /* 用 absolute 取代 fixed，部分瀏覽器列印 fixed 會有 bug */
-    .a4-paper {
+    .paper-wrap {
+      padding: 0 !important;
+      margin: 0 !important;
       display: block !important;
-      visibility: visible !important;
-      position: absolute !important;
-      left: 0 !important;
-      top: 0 !important;
-      margin: 0 !important;
-      padding: 0 !important;
+    }
+
+    /* 重點：用 zoom 微縮，對抗 Safari 嘅白邊設定 */
+    .a4-paper {
+      transform: none !important;
+      margin: 0 auto !important; /* 保持置中 */
       box-shadow: none !important;
-      width: 210mm !important;
-      height: 296.8mm !important; /* 同 body 一樣，唔用盡 297mm */
-      max-height: 296.8mm !important;
-      transform: none !important; /* 強制取消縮放 */
-      overflow: hidden !important;
-      background: #fff !important;
-      z-index: 99999 !important;
+      zoom: 0.96 !important; /* 縮細 4%，確保就算有隱形白邊都塞得落一頁 */
     }
 
-    .a4-paper * {
-      visibility: visible !important;
-    }
-
-    .a4-paper::before {
-      display: none !important; /* 隱藏網格 */
-    }
-
-    .card {
-      box-shadow: none !important;
-      outline: none !important;
-    }
-    .card:hover {
-      outline: none !important;
-    }
-    
-    .drag-handle, .resize-grip {
-      display: none !important;
-    }
-
+    /* 輸入框無邊框 */
     input {
       border: none !important;
-      padding: 2px !important;
       background: transparent !important;
     }
-    
+
+    /* 避免捲軸影響 */
     .table-body {
       overflow: hidden !important;
-      padding-bottom: 0 !important;
     }
   }
 
