@@ -145,11 +145,11 @@
 
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   
-  /* ===== 完美列印設定 (90% A4 尺寸) ===== */
+  /* ===== 最安全、最原始嘅列印設定 ===== */
   @media print {
     @page { 
       size: A4 portrait; 
-      margin: 0 !important; 
+      margin: 10mm !important; /* 預留四邊各 10mm 邊距，即係大約 90% 內容 */
     }
 
     /* 隱藏所有 UI */
@@ -157,7 +157,7 @@
       display: none !important;
     }
 
-    /* 歸零底層，避免高度溢出 */
+    /* 歸零底層 */
     html, body {
       width: 100%;
       height: 100%;
@@ -173,13 +173,12 @@
       display: block !important;
     }
 
-    /* 關鍵：用 zoom 設為 0.9 (即 90% 尺寸) */
+    /* 完全唔用 zoom/transform，交返俾瀏覽器自己縮放 */
     .a4-paper {
       transform: none !important;
-      margin: 0 auto !important; 
+      margin: 0 !important; 
       box-shadow: none !important;
-      zoom: 0.9 !important; 
-      /* 確保印出嚟嘅比例係 90% */
+      /* 我哋改為將紙張實體尺寸設定為 100% 可列印範圍 */
       width: 100% !important; 
       height: 100% !important;
     }
