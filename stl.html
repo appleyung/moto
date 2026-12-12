@@ -737,6 +737,7 @@
         <button type="button" data-shape="screw">螺絲/螺母</button>
         <button type="button" data-shape="torus">圓環</button>
         <button type="button" data-shape="plane">平面</button>
+        <button type="button" data-shape="text">文字（立體）</button>
         <button type="button" id="btnDraw" class="model-menu-draw">繪製多邊形 → 拉伸</button>
       </div>
     </div>
@@ -966,6 +967,23 @@
       <section class="group">
         <div class="group-title">物件列表 (點擊選取)</div>
         <div id="objectList" class="object-list"></div>
+      </section>
+
+      <!-- 拉伸 -->
+      <section class="group">
+        <div class="group-title">拉伸</div>
+        <button type="button" class="btn" id="btnExtrudeToggle" style="width:100%;min-height:42px;">拉伸模式</button>
+        <div id="extrudeHint" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45;">
+          按住 0.2 秒後沿 XYZ 軸面拖動延伸；螺絲對準螺桿方向時會加長／縮短並重建螺紋。可改黃色數值。
+        </div>
+        <div class="row-sm" style="margin-top:8px;align-items:center;">
+          <span id="extrudeAxisLabel" style="flex:0 0 auto;font-size:13px;font-weight:600;color:#ffe066;min-width:3.5em;">—</span>
+          <input type="number" id="extrudeDistInput" step="0.1" value="0"
+            style="flex:1;height:34px;padding:0 10px;border:1px solid #38414f;border-radius:8px;background:#0f1318;color:#ffe066;font-size:14px;font-weight:600;">
+          <span style="font-size:12px;color:var(--muted);">mm</span>
+          <button type="button" class="btn" id="btnExtrudeApplyNum" style="flex:0 0 auto;min-height:34px;padding:0 12px;">套用</button>
+        </div>
+        <div id="extrudeDistReadout" style="display:none;"></div>
       </section>
 
       <!-- 布林運算 (合併 / 相減) -->
@@ -2073,6 +2091,7 @@ window.addEventListener('load', function() {
   var dragStartPos = null;     // Vector3
   var dragStartClient = null;  // {x,y}
   var longPressTarget = null;
+  var blockOrbitGesture = false; // 點在物件上時禁止軌道旋轉
   
   var multiTouch = false;
   // 雙指：平移畫面 + 捏合縮放視角（不改物件）
@@ -2083,6 +2102,26 @@ window.addEventListener('load', function() {
   var pinchStartDist = 0;    // 兩指初始像素距離
   var panRight = new THREE.Vector3();
   var panUp = new THREE.Vector3();
+
+  function hitSelectableObject(clientX, clientY) {
+    if (!camera || !objects.length) return null;
+    toNDC(clientX, clientY);
+    // 優先目前選取（含包圍盒）
+    if (selected) {
+      if (raycaster.intersectObject(selected, true).length > 0) return selected;
+      selected.updateMatrixWorld(true);
+      var bb = new THREE.Box3().setFromObject(selected);
+      if (!bb.isEmpty() && raycaster.ray.intersectsBox(bb)) return selected;
+    }
+    // 其他物件實體
+    var hits = raycaster.intersectObjects(objects, true);
+    if (hits.length) {
+      var o = hits[0].object;
+      while (o && objects.indexOf(o) < 0) o = o.parent;
+      if (o) return o;
+    }
+    return null;
+  }
 
   function bindPointerEvents(canvas) {
     canvas.addEventListener('pointerdown', function(e) {
@@ -2097,6 +2136,53 @@ window.addEventListener('load', function() {
         
         // 量尺模式不拖模型
         if (measureMode) return;
+
+        // 點在物件／選取框上：立即禁止軌道旋轉（避免點選時畫面跟著轉）
+        blockOrbitGesture = false;
+        var hitObj = hitSelectableObject(e.clientX, e.clientY);
+        if (hitObj && controls) {
+          blockOrbitGesture = true;
+          controls.enabled = false;
+          // 中止 OrbitControls 可能已開始的旋轉狀態
+          try {
+            if (typeof controls.saveState === 'function') { /* no-op */ }
+            controls.enableRotate = false;
+          } catch (err) {}
+        }
+
+        // 拉伸模式：按住物件 0.2 秒後才開始沿軸拉伸
+        isExtrudeDragging = false;
+        extrudeArmed = false;
+        if (extrudePressTimer) { clearTimeout(extrudePressTimer); extrudePressTimer = null; }
+        if (extrudeMode && selected && !drawMode) {
+          toNDC(e.clientX, e.clientY);
+          var hitEx = raycaster.intersectObject(selected, true).length > 0;
+          if (!hitEx) {
+            selected.updateMatrixWorld(true);
+            var bbEx = new THREE.Box3().setFromObject(selected);
+            if (!bbEx.isEmpty() && raycaster.ray.intersectsBox(bbEx)) hitEx = true;
+          }
+          if (hitEx) {
+            extrudeDragStart = { x: e.clientX, y: e.clientY };
+            extrudeLiveDist = 0;
+            extrudePressTimer = setTimeout(function() {
+              extrudePressTimer = null;
+              if (!extrudeMode || selected !== selected) return;
+              if (pointers.size !== 1) return;
+              extrudeArmed = true;
+              isExtrudeDragging = true;
+              controls.enabled = false;
+              if (!extrudeBaseGeo) extrudeBaseGeo = extractMergedGeometry(selected);
+              extrudeDragStart = { x: pointers.values().next().value.x, y: pointers.values().next().value.y };
+              // 重新取目前 pointer 位置
+              var last = null;
+              pointers.forEach(function(p) { last = p; });
+              if (last) extrudeDragStart = { x: last.x, y: last.y };
+              toast('拉伸已啟動：拖動以選擇軸向');
+            }, 200);
+            return; // 未 armed 前不啟動物件位移長按
+          }
+        }
 
         // 按住選取物件的包圍盒 0.2 秒後可拖移（單軸）
         dragArmed = false;
@@ -2160,6 +2246,67 @@ window.addEventListener('load', function() {
     canvas.addEventListener('pointermove', function(e) {
       if (!pointers.has(e.pointerId)) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // 拉伸：長按完成前移動太多則取消（改為旋轉視角）
+      if (extrudePressTimer && extrudeDragStart && !extrudeArmed && pointers.size === 1) {
+        var pdx = e.clientX - extrudeDragStart.x;
+        var pdy = e.clientY - extrudeDragStart.y;
+        if (Math.hypot(pdx, pdy) > 14) {
+          clearTimeout(extrudePressTimer);
+          extrudePressTimer = null;
+          extrudeDragStart = null;
+        }
+      }
+
+      // 拉伸拖動（須已 armed）
+      if (isExtrudeDragging && extrudeArmed && extrudeMode && selected && extrudeDragStart && pointers.size === 1) {
+        var edx = e.clientX - extrudeDragStart.x;
+        var edy = e.clientY - extrudeDragStart.y;
+        var distCam = camera.position.distanceTo(controls.target);
+        if (distCam < 1) distCam = 1;
+        var rect = renderer.domElement.getBoundingClientRect();
+        var vFov = THREE.MathUtils.degToRad(camera.fov);
+        var worldPerPx = (2 * distCam * Math.tan(vFov / 2)) / Math.max(rect.height, 1);
+        var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+        var up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+        var move3 = new THREE.Vector3().addScaledVector(right, edx * worldPerPx).addScaledVector(up, -edy * worldPerPx);
+        // 首次有效移動決定軸向
+        if (!extrudeAxis && Math.hypot(edx, edy) >= 8) {
+          // 一律先判斷世界 XYZ 面方向
+          var ax = Math.abs(move3.x), ay = Math.abs(move3.y), az = Math.abs(move3.z);
+          if (ax >= ay && ax >= az) extrudeAxis = 'x';
+          else if (ay >= ax && ay >= az) extrudeAxis = 'y';
+          else extrudeAxis = 'z';
+
+          // 螺絲：若該方向幾乎平行螺桿 → 用螺紋參數加長；否則只係該軸面延伸
+          if (extrudeScrewState && extrudeScrewState.shaftDir) {
+            var shaft = extrudeScrewState.shaftDir;
+            var axisVec = new THREE.Vector3(
+              extrudeAxis === 'x' ? 1 : 0,
+              extrudeAxis === 'y' ? 1 : 0,
+              extrudeAxis === 'z' ? 1 : 0
+            );
+            var align = Math.abs(shaft.dot(axisVec));
+            if (align > 0.75) {
+              extrudeAxis = 'shaft';
+              toast('沿螺桿面延伸（自動螺紋）');
+            } else {
+              toast('沿 ' + extrudeAxis.toUpperCase() + ' 軸面延伸');
+            }
+          } else {
+            toast('沿 ' + extrudeAxis.toUpperCase() + ' 軸面延伸');
+          }
+        }
+        if (!extrudeAxis) return;
+        var dist;
+        if (extrudeAxis === 'shaft' && extrudeScrewState) {
+          dist = move3.dot(extrudeScrewState.shaftDir);
+        } else {
+          dist = move3[extrudeAxis] || 0;
+        }
+        previewExtrudeDist(dist);
+        return;
+      }
 
       // 長按完成前若移動太多則取消（視為旋轉視角）
       if (!dragArmed && longPressTimer && dragStartClient && pointers.size === 1) {
@@ -2256,8 +2403,23 @@ window.addEventListener('load', function() {
 
       if (pointers.size === 0) {
         if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
-        if (isDraggingModel) {
-          controls.enabled = true;
+        if (extrudePressTimer) { clearTimeout(extrudePressTimer); extrudePressTimer = null; }
+
+        var wasDragModel = isDraggingModel && dragArmed;
+        var wasExtrude = isExtrudeDragging && extrudeArmed;
+
+        if (isExtrudeDragging) {
+          if (extrudeArmed && selected && extrudeAxis && Math.abs(extrudeLiveDist) >= 0.1) {
+            commitExtrudeGeometry(selected.geometry, extrudeLiveDist);
+            toast('拉伸 ' + extrudeAxis.toUpperCase() + ' ' +
+              (extrudeLiveDist >= 0 ? '+' : '−') + Math.abs(extrudeLiveDist).toFixed(1) + ' mm');
+          }
+          isExtrudeDragging = false;
+          extrudeArmed = false;
+          extrudeDragStart = null;
+          extrudeAxis = null;
+          hideDragAxisHud();
+        } else if (wasDragModel) {
           if (selected) {
             snapPos3(selected.position);
             selected.updateMatrixWorld(true);
@@ -2265,17 +2427,22 @@ window.addEventListener('load', function() {
             syncPanelToObject(selected);
             syncRecipeTransform(selected);
           }
-        } else {
-          controls.enabled = true;
         }
+
+        // 無論是否點在物件上，鬆手後恢復視角操作
+        if (controls) {
+          controls.enabled = true;
+          controls.enableRotate = true;
+        }
+        blockOrbitGesture = false;
         
         var dx = e.clientX - downX;
         var dy = e.clientY - downY;
         var dist = Math.hypot(dx, dy);
         var dt = performance.now() - downT;
         
-        // 未啟動拖移的短按才算點選
-        if (!isDraggingModel && !dragArmed && !multiTouch && dist < 9 && dt < 500) {
+        // 未啟動拖移／拉伸的短按才算點選（避免當成旋轉）
+        if (!wasDragModel && !wasExtrude && !dragArmed && !multiTouch && dist < 12 && dt < 500) {
           handleTap(e.clientX, e.clientY);
         }
         
@@ -2950,6 +3117,8 @@ window.addEventListener('load', function() {
         return new THREE.TorusGeometry((p.D || 1) / 2, (p.d || 0.2) / 2, 16, 48);
       case 'plane':
         return new THREE.PlaneGeometry(p.w || 1, p.h || 1, 1, 1);
+      case 'text':
+        return buildExtrudedTextGeometry(p.text || 'A', p.cw || p.size || 3, p.ch || p.size || 3, p.t || 1.5, p.slots || 15);
       default:
         return new THREE.BoxGeometry(1, 1, 1);
     }
@@ -4256,6 +4425,552 @@ window.addEventListener('load', function() {
     }
   }
 
+
+  // ---------------- 沿軸拉伸 ----------------
+  var extrudeAxis = 'x';
+  var extrudeAxisHelper = null;
+  var extrudeMode = false;          // 已選軸，可在模型上拖動拉伸
+  var isExtrudeDragging = false;
+  var extrudeArmed = false;         // 長按 0.2 秒後才真正開始拉伸
+  var extrudePressTimer = null;
+  var extrudeBaseGeo = null;        // 進入模式／開始拖時的原始幾何（世界座標）
+  var extrudeDragStart = null;      // {x,y}
+  var extrudeLiveDist = 0;
+  var extrudeScrewState = null;     // { params, quat, tipWorld, baseL }
+
+  function clearExtrudeAxisHelper() {
+    if (extrudeAxisHelper && scene) {
+      scene.remove(extrudeAxisHelper);
+      extrudeAxisHelper.traverse(function(o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          if (Array.isArray(o.material)) o.material.forEach(function(m) { m.dispose(); });
+          else o.material.dispose();
+        }
+      });
+    }
+    extrudeAxisHelper = null;
+  }
+
+  function showExtrudeAxisHelper(obj, axis, dist) {
+    clearExtrudeAxisHelper();
+    if (!obj || !scene) return;
+    obj.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return;
+    var c = box.getCenter(new THREE.Vector3());
+    var size = box.getSize(new THREE.Vector3());
+    var len = Math.max(size.x, size.y, size.z, Math.abs(dist) || 10) * 1.2;
+    if (len < 20) len = 20;
+
+    extrudeAxisHelper = new THREE.Group();
+    extrudeAxisHelper.raycast = function() {};
+
+    // XYZ 軸線
+    function addAxisLine(dir, color, length) {
+      var g = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        dir.clone().multiplyScalar(length)
+      ]);
+      var m = new THREE.LineBasicMaterial({ color: color, depthTest: false, transparent: true, opacity: 0.95 });
+      var line = new THREE.Line(g, m);
+      line.renderOrder = 1001;
+      line.raycast = function() {};
+      extrudeAxisHelper.add(line);
+    }
+    addAxisLine(new THREE.Vector3(1, 0, 0), 0xff4444, len);
+    addAxisLine(new THREE.Vector3(0, 1, 0), 0x44ff44, len);
+    addAxisLine(new THREE.Vector3(0, 0, 1), 0x4488ff, len);
+
+    // 拉伸方向粗箭頭（從物體中心沿軸）
+    var axisDir = new THREE.Vector3(
+      axis === 'x' ? 1 : 0,
+      axis === 'y' ? 1 : 0,
+      axis === 'z' ? 1 : 0
+    );
+    var d = dist || 0;
+    if (d !== 0) {
+      var g2 = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        axisDir.clone().multiplyScalar(d)
+      ]);
+      var m2 = new THREE.LineBasicMaterial({ color: 0xffe066, depthTest: false, linewidth: 2 });
+      var line2 = new THREE.Line(g2, m2);
+      line2.renderOrder = 1002;
+      line2.raycast = function() {};
+      extrudeAxisHelper.add(line2);
+    }
+
+    extrudeAxisHelper.position.copy(c);
+    scene.add(extrudeAxisHelper);
+  }
+
+  // 沿世界軸線性拉伸幾何（保留截面形狀）
+  function extrudeGeometryAlongAxis(geo, axis, dist, dirMode) {
+    if (!geo || !geo.attributes || !geo.attributes.position) return null;
+    dist = Math.abs(dist);
+    if (!(dist > 1e-8)) return null;
+
+    var g = geo.index && geo.toNonIndexed ? geo.toNonIndexed() : geo.clone();
+    var pos = g.attributes.position;
+    var axisIdx = axis === 'x' ? 0 : (axis === 'y' ? 1 : 2);
+
+    var positions = [];
+    var shiftPos = dirMode === '-1' ? -dist : dist;
+    var shiftNeg = dirMode === 'both' ? -dist : (dirMode === '-1' ? -dist : 0);
+    var shiftPos2 = dirMode === 'both' ? dist : (dirMode === '-1' ? 0 : dist);
+
+    // 若只向一側：底面 = 原幾何，頂面 = 平移；雙向：兩側各移
+    function addTri(ax, ay, az, bx, by, bz, cx, cy, cz) {
+      positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    }
+    function getV(i, shift) {
+      var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (axisIdx === 0) x += shift;
+      else if (axisIdx === 1) y += shift;
+      else z += shift;
+      return [x, y, z];
+    }
+
+    var baseShift = (dirMode === 'both') ? 0 : (dirMode === '-1' ? 0 : 0);
+    // 底面（shift 0 或 -dist/2）
+    var s0 = (dirMode === 'both') ? -dist : (dirMode === '-1' ? -dist : 0);
+    var s1 = (dirMode === 'both') ? dist : (dirMode === '-1' ? 0 : dist);
+
+    for (var i = 0; i + 2 < pos.count; i += 3) {
+      var a0 = getV(i, s0), b0 = getV(i + 1, s0), c0 = getV(i + 2, s0);
+      var a1 = getV(i, s1), b1 = getV(i + 1, s1), c1 = getV(i + 2, s1);
+      // 底
+      addTri(a0[0], a0[1], a0[2], c0[0], c0[1], c0[2], b0[0], b0[1], b0[2]);
+      // 頂
+      addTri(a1[0], a1[1], a1[2], b1[0], b1[1], b1[2], c1[0], c1[1], c1[2]);
+      // 側面
+      function addSide(p0, p1, q0, q1) {
+        addTri(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], q1[0], q1[1], q1[2]);
+        addTri(p0[0], p0[1], p0[2], q1[0], q1[1], q1[2], q0[0], q0[1], q0[2]);
+      }
+      addSide(a0, b0, a1, b1);
+      addSide(b0, c0, b1, c1);
+      addSide(c0, a0, c1, a1);
+    }
+
+    var out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    out.computeVertexNormals();
+    out.computeBoundingBox();
+    out.computeBoundingSphere();
+    return out;
+  }
+
+  function extrudeAxisLabelText(axis) {
+    if (!axis) return '—';
+    if (axis === 'shaft') return '螺桿';
+    if (axis === 'x' || axis === 'X') return 'X 面';
+    if (axis === 'y' || axis === 'Y') return 'Y 面';
+    if (axis === 'z' || axis === 'Z') return 'Z 面';
+    return String(axis);
+  }
+
+  function updateExtrudeReadout(axis, dist) {
+    var label = extrudeAxisLabelText(axis);
+    var sign = dist >= 0 ? '+' : '−';
+    var txt = label + ' ' + sign + Math.abs(dist).toFixed(1) + ' mm';
+    var el = document.getElementById('dragAxisHud');
+    if (el) {
+      el.innerHTML = '<span class="axis">拉伸</span><span class="val">' + txt + '</span>';
+      el.classList.add('show');
+    }
+    var lab = document.getElementById('extrudeAxisLabel');
+    if (lab) lab.textContent = label;
+    var inp = document.getElementById('extrudeDistInput');
+    if (inp && document.activeElement !== inp) {
+      // 顯示有號數值，方便修改
+      inp.value = (Math.round(dist * 10) / 10).toFixed(1);
+    }
+    var ro = document.getElementById('extrudeDistReadout');
+    if (ro) ro.textContent = txt;
+  }
+
+  function isScrewObject(obj) {
+    var r = obj && obj.userData && obj.userData.recipe;
+    return !!(r && r.kind === 'prim' && r.shape === 'screw');
+  }
+
+  function captureScrewExtrudeState(obj) {
+    if (!isScrewObject(obj)) return null;
+    obj.updateMatrixWorld(true);
+    var r = obj.userData.recipe;
+    var p = {};
+    var src = r.params || {};
+    for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) p[k] = src[k];
+    // 螺桿本地 +Y；旋轉後世界方向
+    var shaftDir = new THREE.Vector3(0, 1, 0).applyQuaternion(obj.quaternion).normalize();
+    // 底部尖端約為 bounding box 沿 -shaft 的極端
+    var box = new THREE.Box3().setFromObject(obj);
+    var center = box.getCenter(new THREE.Vector3());
+    var size = box.getSize(new THREE.Vector3());
+    // 取中心沿 -shaft 半長作為 tip 近似
+    var tipWorld = center.clone().addScaledVector(shaftDir, -Math.max(size.x, size.y, size.z) * 0.5);
+    // 更準：用 8 角點投影到 shaft，取最小
+    var pts = [
+      new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+      new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+      new THREE.Vector3(box.min.x, box.max.y, box.min.z),
+      new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+      new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+      new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+      new THREE.Vector3(box.max.x, box.max.y, box.min.z),
+      new THREE.Vector3(box.max.x, box.max.y, box.max.z)
+    ];
+    var minP = Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      var proj = pts[i].dot(shaftDir);
+      if (proj < minP) { minP = proj; tipWorld = shaftDir.clone().multiplyScalar(proj); }
+    }
+    // tipWorld 上面算法不完整：應用角點本身
+    minP = Infinity;
+    var tipPt = pts[0].clone();
+    for (var j = 0; j < pts.length; j++) {
+      var pr = pts[j].dot(shaftDir);
+      if (pr < minP) { minP = pr; tipPt.copy(pts[j]); }
+    }
+    return {
+      params: p,
+      quat: obj.quaternion.clone(),
+      tipWorld: tipPt,
+      shaftDir: shaftDir,
+      baseL: p.L || 20,
+      color: (obj.material && obj.material.color) ? ('#' + obj.material.color.getHexString()) : '#FFD100'
+    };
+  }
+
+  function buildScrewGeoFromParams(p) {
+    var style = Math.round(p.mode) || 1;
+    var isNut = (style === 2 || style === 4);
+    var geo = isNut ? buildNutGeometry(p) : buildScrewGeometry(p);
+    if (!geo) return null;
+    try {
+      geo.computeBoundingBox();
+      if (geo.boundingBox) geo.translate(0, -geo.boundingBox.min.y, 0);
+    } catch (e) {}
+    return geo;
+  }
+
+  // 沿螺桿方向加長／縮短：+ 加長 − 縮短，重建螺紋（與世界軸無關）
+  function tryScrewShaftPreview(dist) {
+    if (!extrudeScrewState) return null;
+    var p = {};
+    var src = extrudeScrewState.params;
+    for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) p[k] = src[k];
+    var newL = Math.round((extrudeScrewState.baseL + dist) * 10) / 10;
+    if (newL < 1) newL = 1;
+    if (newL > 500) newL = 500;
+    p.L = newL;
+    var geo = buildScrewGeoFromParams(p);
+    if (!geo) return null;
+    return { geo: geo, params: p, length: newL };
+  }
+
+  // 邊緣拉闊：改直徑（非整體縮放倍率）
+  function tryScrewRadialPreview(dist) {
+    if (!extrudeScrewState) return null;
+    var p = {};
+    var src = extrudeScrewState.params;
+    for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) p[k] = src[k];
+    var baseD = p.d || 6;
+    var newD = Math.round((baseD + dist) * 10) / 10;
+    if (newD < 0.5) newD = 0.5;
+    if (newD > 200) newD = 200;
+    var ratio = newD / baseD;
+    p.d = newD;
+    if (p.headAF > 0) p.headAF = Math.max(newD * 1.2, Math.round(p.headAF * ratio * 10) / 10);
+    var geo = buildScrewGeoFromParams(p);
+    if (!geo) return null;
+    return { geo: geo, params: p };
+  }
+
+  // 沿任意軸縮放尺寸：+ 加長該軸，− 縮短該軸（最小面固定）
+  function scaleGeometryAlongAxis(geo, axis, delta) {
+    if (!geo || !geo.attributes || !geo.attributes.position) return null;
+    delta = snap01(delta);
+    if (Math.abs(delta) < 0.05) return null;
+
+    var g = geo.clone();
+    if (g.index && g.toNonIndexed) {
+      try { g = g.toNonIndexed(); } catch (e) {}
+    }
+    g.computeBoundingBox();
+    var bb = g.boundingBox;
+    if (!bb || bb.isEmpty()) return null;
+
+    var axisIdx = axis === 'x' ? 0 : (axis === 'y' ? 1 : 2);
+    var min = axisIdx === 0 ? bb.min.x : (axisIdx === 1 ? bb.min.y : bb.min.z);
+    var max = axisIdx === 0 ? bb.max.x : (axisIdx === 1 ? bb.max.y : bb.max.z);
+    var S = max - min;
+    if (S < 1e-6) {
+      if (delta <= 0) return null;
+      return extrudeGeometryAlongAxis(geo, axis, delta, '1');
+    }
+    var newS = S + delta;
+    if (newS < 0.1) newS = 0.1;
+    var scale = newS / S;
+    var pos = g.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var v = axisIdx === 0 ? pos.getX(i) : (axisIdx === 1 ? pos.getY(i) : pos.getZ(i));
+      var nv = min + (v - min) * scale;
+      if (axisIdx === 0) pos.setX(i, nv);
+      else if (axisIdx === 1) pos.setY(i, nv);
+      else pos.setZ(i, nv);
+    }
+    pos.needsUpdate = true;
+    try { g.computeVertexNormals(); } catch (e2) {}
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  function applyScrewGeoWithOrientation(mesh, geo) {
+    if (mesh.geometry) mesh.geometry.dispose();
+    mesh.geometry = geo;
+    if (extrudeScrewState) {
+      mesh.quaternion.copy(extrudeScrewState.quat);
+      // 本地 y=0 為底部尖端 → 對齊保存的 tip 世界座標
+      mesh.position.copy(extrudeScrewState.tipWorld);
+    } else {
+      mesh.position.set(0, 0, 0);
+      mesh.rotation.set(0, 0, 0);
+    }
+    mesh.scale.set(1, 1, 1);
+    mesh.updateMatrixWorld(true);
+  }
+
+  function previewExtrudeDist(dist) {
+    if (!selected || !extrudeAxis) return;
+    dist = snap01(dist);
+    extrudeLiveDist = dist;
+
+    if (Math.abs(dist) < 0.1) {
+      if (extrudeBaseGeo) {
+        if (selected.geometry) selected.geometry.dispose();
+        selected.geometry = extrudeBaseGeo.clone();
+      }
+      if (extrudeScrewState) {
+        selected.quaternion.copy(extrudeScrewState.quat);
+        selected.position.copy(extrudeScrewState.tipWorld);
+      } else {
+        selected.position.set(0, 0, 0);
+        selected.rotation.set(0, 0, 0);
+      }
+      selected.scale.set(1, 1, 1);
+      selected.updateMatrixWorld(true);
+      if (selectionBox) updateSelectionVisual();
+      showExtrudeAxisHelper(selected, (extrudeAxis === 'shaft' || extrudeAxis === 'radial') ? 'y' : extrudeAxis, 0);
+      updateExtrudeReadout(extrudeAxis === 'shaft' ? '螺桿' : (extrudeAxis === 'radial' ? '徑向' : extrudeAxis), 0);
+      selected.userData._extrudeScrewParams = null;
+      return;
+    }
+
+    var result = null;
+    selected.userData._extrudeScrewParams = null;
+
+    if (extrudeAxis === 'shaft' && extrudeScrewState) {
+      var sp = tryScrewShaftPreview(dist);
+      if (sp && sp.geo) {
+        applyScrewGeoWithOrientation(selected, sp.geo);
+        selected.userData._extrudeScrewParams = sp.params;
+        if (selectionBox) updateSelectionVisual();
+        showExtrudeAxisHelper(selected, 'y', dist);
+        updateExtrudeReadout('shaft', dist);
+        return;
+      }
+    }
+    // XYZ 軸向面延伸（加長／縮短該方向尺寸，唔係改直徑）
+    if (extrudeBaseGeo && (extrudeAxis === 'x' || extrudeAxis === 'y' || extrudeAxis === 'z')) {
+      selected.userData._extrudeScrewParams = null;
+      result = scaleGeometryAlongAxis(extrudeBaseGeo, extrudeAxis, dist);
+    }
+
+    if (!result) return;
+    if (selected.geometry) selected.geometry.dispose();
+    selected.geometry = result;
+    selected.position.set(0, 0, 0);
+    selected.rotation.set(0, 0, 0);
+    selected.scale.set(1, 1, 1);
+    selected.updateMatrixWorld(true);
+    if (selectionBox) updateSelectionVisual();
+    showExtrudeAxisHelper(selected, extrudeAxis, dist);
+    updateExtrudeReadout(extrudeAxis, dist);
+  }
+
+  function commitExtrudeGeometry(result, dist) {
+    if (!selected || !result) return;
+    // result 可能已在 preview 中套用；再同步一次
+    if (selected.geometry !== result) {
+      if (selected.geometry) selected.geometry.dispose();
+      selected.geometry = result;
+    }
+    selected.scale.set(1, 1, 1);
+    selected.updateMatrixWorld(true);
+
+    var color = (extrudeScrewState && extrudeScrewState.color) || '#63b8ff';
+    try {
+      if (selected.material && selected.material.color) {
+        color = '#' + selected.material.color.getHexString();
+      }
+    } catch (e0) {}
+
+    if (selected.userData._extrudeScrewParams) {
+      var euler = new THREE.Euler().setFromQuaternion(selected.quaternion, 'XYZ');
+      setRecipe(selected, {
+        kind: 'prim',
+        shape: 'screw',
+        params: selected.userData._extrudeScrewParams,
+        color: color,
+        transform: {
+          p: [selected.position.x, selected.position.y, selected.position.z],
+          r: [euler.x / DEG, euler.y / DEG, euler.z / DEG],
+          s: 1
+        }
+      });
+      // 更新 state 以便連續拉伸
+      if (extrudeScrewState) {
+        extrudeScrewState.params = selected.userData._extrudeScrewParams;
+        extrudeScrewState.baseL = selected.userData._extrudeScrewParams.L || extrudeScrewState.baseL;
+        extrudeScrewState.quat = selected.quaternion.clone();
+        var box2 = new THREE.Box3().setFromObject(selected);
+        var shaft2 = extrudeScrewState.shaftDir;
+        var minP2 = Infinity, tip2 = selected.position.clone();
+        var corners = [box2.min, box2.max];
+        // 粗略更新 tip
+        extrudeScrewState.tipWorld = selected.position.clone();
+      }
+      selected.userData._extrudeScrewParams = null;
+    } else {
+      try {
+        var buf = meshToSTLBuffer(selected);
+        if (buf) {
+          setRecipe(selected, {
+            kind: 'mesh',
+            stlBase64: arrayBufferToBase64(buf),
+            color: color,
+            transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
+          });
+        }
+      } catch (e) {}
+    }
+
+    extrudeBaseGeo = extractMergedGeometry(selected);
+    if (selectionBox) updateSelectionVisual();
+    syncPanelToObject(selected);
+    var sign = dist >= 0 ? '+' : '−';
+    var hint = document.getElementById('extrudeHint');
+    if (hint) {
+      hint.innerHTML = '已拉伸：<b style="color:#ffe066;">' + extrudeAxisLabelText(extrudeAxis) +
+        ' ' + sign + Math.abs(dist).toFixed(1) + ' mm</b>　（可改數值或繼續拖動）';
+    }
+    updateExtrudeReadout(extrudeAxis, dist);
+  }
+
+  function enterExtrudeMode() {
+    if (!selected) { toast('請先選取物件'); return; }
+    extrudeMode = true;
+    extrudeAxis = null; // 拖動時再決定
+    isExtrudeDragging = false;
+    extrudeArmed = false;
+    extrudeLiveDist = 0;
+    selected.updateMatrixWorld(true);
+    extrudeScrewState = isScrewObject(selected) ? captureScrewExtrudeState(selected) : null;
+    extrudeBaseGeo = extractMergedGeometry(selected);
+    if (!extrudeBaseGeo) { toast('無法讀取幾何'); extrudeMode = false; return; }
+    showExtrudeAxisHelper(selected, 'x', 0);
+    toast(extrudeScrewState
+      ? '拉伸：沿軸面延伸；對準螺桿會改長度+螺紋'
+      : '拉伸：沿 X／Y／Z 軸面延伸，可輸入數值');
+    var hint = document.getElementById('extrudeHint');
+    if (hint) {
+      hint.innerHTML = extrudeScrewState
+        ? '沿 <strong>X／Y／Z 軸面</strong>延伸尺寸。螺絲沿螺桿方向時重建螺紋。黃色數值可改後按套用。'
+        : '已開啟 — <strong>按住模型 0.2 秒</strong>後拖動，自動判斷方向與距離。';
+    }
+    var btn = document.getElementById('btnExtrudeToggle');
+    if (btn) {
+      btn.classList.add('primary');
+      btn.textContent = '結束拉伸';
+    }
+  }
+
+  function exitExtrudeMode() {
+    extrudeMode = false;
+    isExtrudeDragging = false;
+    extrudeArmed = false;
+    extrudeAxis = 'x';
+    if (extrudePressTimer) { clearTimeout(extrudePressTimer); extrudePressTimer = null; }
+    extrudeBaseGeo = null;
+    extrudeDragStart = null;
+    extrudeLiveDist = 0;
+    extrudeScrewState = null;
+    clearExtrudeAxisHelper();
+    hideDragAxisHud();
+    var hint = document.getElementById('extrudeHint');
+    if (hint) {
+      hint.innerHTML = '點擊開啟後，按住模型約 0.2 秒再拖動。螺絲只沿螺桿加減長度；放大請用縮放倍率。';
+    }
+    var btn = document.getElementById('btnExtrudeToggle');
+    if (btn) {
+      btn.classList.remove('primary');
+      btn.textContent = '拉伸模式';
+    }
+  }
+
+  (function setupExtrudeUI() {
+    var btn = document.getElementById('btnExtrudeToggle');
+    if (btn) {
+      btn.addEventListener('click', function() {
+        if (extrudeMode) {
+          exitExtrudeMode();
+          toast('已結束拉伸模式');
+        } else {
+          enterExtrudeMode();
+        }
+      });
+    }
+    function applyNumericExtrude() {
+      if (!extrudeMode || !selected) { toast('請先開啟拉伸模式並選取物件'); return; }
+      var inp = document.getElementById('extrudeDistInput');
+      var v = inp ? parseFloat(inp.value) : NaN;
+      if (isNaN(v)) { toast('請輸入有效數值'); return; }
+      v = Math.round(v * 10) / 10;
+      if (!extrudeAxis) {
+        extrudeAxis = 'y';
+      }
+      if (!extrudeBaseGeo) extrudeBaseGeo = extractMergedGeometry(selected);
+      if (extrudeScrewState && !extrudeScrewState.baseL) {
+        extrudeScrewState.baseL = (extrudeScrewState.params && extrudeScrewState.params.L) || 20;
+      }
+      previewExtrudeDist(v);
+      if (selected && Math.abs(v) >= 0.1) {
+        commitExtrudeGeometry(selected.geometry, v);
+        toast('已套用 ' + extrudeAxisLabelText(extrudeAxis) + ' ' + (v >= 0 ? '+' : '') + v.toFixed(1) + ' mm');
+        // 套用後以新尺寸為基準，輸入歸零方便再調
+        if (extrudeScrewState && extrudeScrewState.params) {
+          extrudeScrewState.baseL = extrudeScrewState.params.L || extrudeScrewState.baseL;
+          extrudeScrewState.params = Object.assign({}, extrudeScrewState.params);
+        }
+        extrudeBaseGeo = extractMergedGeometry(selected);
+        extrudeLiveDist = 0;
+        if (inp) inp.value = '0.0';
+      }
+    }
+    var applyBtn = document.getElementById('btnExtrudeApplyNum');
+    if (applyBtn) applyBtn.addEventListener('click', applyNumericExtrude);
+    var distInp = document.getElementById('extrudeDistInput');
+    if (distInp) {
+      distInp.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); applyNumericExtrude(); }
+      });
+    }
+  })();
+
   function performCSG(operation) {
     if (!selected) { toast('請先選取目標物件'); return; }
     var toolIdEl = document.getElementById('csgToolSelect');
@@ -4775,7 +5490,8 @@ window.addEventListener('load', function() {
 
   var SHAPE_NAMES = {
     box: '立方體', sphere: '球體', cylinder: '圓柱/圓錐',
-    screw: '螺絲/螺母', cone: '圓錐', torus: '圓環', plane: '平面'
+    screw: '螺絲/螺母', cone: '圓錐', torus: '圓環', plane: '平面',
+    text: '文字'
   };
 
   // 各形狀的尺寸欄位定義（step 固定 0.1）
@@ -4812,6 +5528,12 @@ window.addEventListener('load', function() {
     plane: [
       { key: 'w', label: '寬度', def: 20 },
       { key: 'h', label: '高度', def: 20 }
+    ],
+    text: [
+      { key: 'cw', label: '每字寬', def: 3 },
+      { key: 'ch', label: '每字高', def: 3 },
+      { key: 't', label: '厚度Y', def: 1.5 },
+      { key: 'slots', label: '字位', def: 15 }
     ]
   };
 
@@ -5095,9 +5817,258 @@ window.addEventListener('load', function() {
     }, 50);
   }
 
+
+  // 以系統字型繪製文字 → 擠出為實體（支援中文；預設厚度 1mm）
+  // 英數符號銘牌：可大小寫＋符號；預設每格 3×3 mm、厚度 1.5 mm（Y）
+  function buildExtrudedTextGeometry(text, charW, charH, thicknessMm, slots) {
+    slots = (slots > 0) ? Math.min(32, Math.round(slots)) : 15;
+    charW = (charW > 0) ? charW : 3;
+    charH = (charH > 0) ? charH : 3;
+    thicknessMm = (thicknessMm > 0) ? thicknessMm : 1.5;
+
+    // 允許大小寫英文、數字、常見符號與空白
+    var raw = String(text || '').replace(/[^\x20-\x7E]/g, '');
+    raw = raw.slice(0, slots);
+    if (!raw.length) return null;
+
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // 更高解析度 → 輪廓更圓滑（尤其 O / 0 / o）
+    var cellPx = 128;
+    var cw = cellPx * slots;
+    var ch = cellPx;
+    canvas.width = cw;
+    canvas.height = ch;
+    ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // 優先用較易分辨 0/O 的字型
+    var fontFamily = '"Segoe UI","Helvetica Neue","Arial","Monaco","Consolas",monospace';
+
+    function drawSpecialGlyph(ch, cx, cy, box) {
+      var r;
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      if (ch === 'O') {
+        // 大寫 O：正圓、較粗
+        r = box * 0.34;
+        ctx.lineWidth = Math.max(3, box * 0.12);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (ch === 'o') {
+        // 小寫 o：較小正圓
+        r = box * 0.24;
+        ctx.lineWidth = Math.max(2.5, box * 0.10);
+        ctx.beginPath();
+        ctx.arc(cx, cy + box * 0.06, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (ch === '0') {
+        // 數字 0：直立橢圓 + 中間明顯斜線
+        ctx.lineWidth = Math.max(3, box * 0.11);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, box * 0.26, box * 0.36, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // 中間斜線（更粗、貫穿）
+        ctx.lineWidth = Math.max(3.5, box * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(cx + box * 0.18, cy - box * 0.28);
+        ctx.lineTo(cx - box * 0.18, cy + box * 0.28);
+        ctx.stroke();
+      } else {
+        ctx.restore();
+        return false;
+      }
+      ctx.restore();
+      return true;
+    }
+
+    for (var i = 0; i < raw.length; i++) {
+      var chs = raw.charAt(i);
+      if (chs === ' ') continue;
+      var cx = (i + 0.5) * cellPx;
+      var cy = ch / 2;
+      if (drawSpecialGlyph(chs, cx, cy, cellPx)) continue;
+
+      // 其餘字：描邊 + 填充，令輪廓更完整圓滑
+      var isLower = (chs >= 'a' && chs <= 'z');
+      var fontPx = Math.floor(cellPx * (isLower ? 0.62 : 0.72));
+      ctx.font = '600 ' + fontPx + 'px ' + fontFamily;
+      ctx.lineWidth = Math.max(2, cellPx * 0.045);
+      ctx.strokeText(chs, cx, cy);
+      ctx.fillText(chs, cx, cy);
+    }
+
+    var data = ctx.getImageData(0, 0, cw, ch).data;
+    // 更細採樣 → 外輪廓更圓
+    var step = 1;
+    var scaleX = charW / cellPx;
+    var scaleY = charH / cellPx;
+    var cellX = step * scaleX;
+    var cellY = step * scaleY;
+    var geos = [];
+    var totalW = charW * slots;
+    var totalH = charH;
+
+    for (var y = 0; y < ch; y += step) {
+      for (var x = 0; x < cw; x += step) {
+        var pidx = (y * cw + x) * 4;
+        if (data[pidx + 3] > 120) {
+          var box = new THREE.BoxGeometry(cellX * 1.08, thicknessMm, cellY * 1.08);
+          box.translate(
+            (x + step / 2) * scaleX - totalW / 2,
+            thicknessMm / 2,
+            (y + step / 2) * scaleY - totalH / 2
+          );
+          geos.push(box);
+        }
+      }
+    }
+    if (!geos.length) return null;
+
+    // 分批 merge，避免一次合併過多 geometry
+    var merged = null;
+    var batch = [];
+    function flushBatch() {
+      if (!batch.length) return;
+      var part = null;
+      try {
+        if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
+          part = THREE.BufferGeometryUtils.mergeBufferGeometries(batch, false);
+        }
+      } catch (e) { part = null; }
+      if (!part) part = batch[0];
+      for (var bi = 0; bi < batch.length; bi++) {
+        if (part !== batch[bi]) batch[bi].dispose();
+      }
+      batch = [];
+      if (!merged) merged = part;
+      else {
+        var both = null;
+        try {
+          both = THREE.BufferGeometryUtils.mergeBufferGeometries([merged, part], false);
+        } catch (e2) { both = null; }
+        if (both) {
+          if (merged !== both) merged.dispose();
+          if (part !== both) part.dispose();
+          merged = both;
+        }
+      }
+    }
+    for (var gi = 0; gi < geos.length; gi++) {
+      batch.push(geos[gi]);
+      if (batch.length >= 400) flushBatch();
+    }
+    flushBatch();
+    if (!merged) return null;
+    merged.computeVertexNormals();
+    merged.computeBoundingBox();
+    return merged;
+  }
+
+  function openTextDimModal() {
+    pendingShapeType = 'text';
+    var titleEl = document.getElementById('dimTitle');
+    if (titleEl) titleEl.textContent = '設定尺寸 · 文字（立體）';
+
+    var container = document.getElementById('dimFields');
+    if (!container) return;
+    container.innerHTML = '';
+
+    var textRow = document.createElement('div');
+    textRow.className = 'dim-row';
+    textRow.style.gridColumn = '1 / -1';
+    textRow.innerHTML =
+      '<label for="dim_text">文字內容（最多 15 字，可大小寫＋符號）</label>' +
+      '<input type="text" id="dim_text" value="Hello!" maxlength="15" ' +
+      'placeholder="A-Z a-z 0-9 符號" ' +
+      'style="width:100%;height:36px;padding:0 10px;border:1px solid #38414f;border-radius:8px;' +
+      'background:#0f1318;color:#dbe6f3;font-size:14px;font-family:inherit;box-sizing:border-box;' +
+      'letter-spacing:0.06em;">' +
+      '<div id="textSlotHint" style="font-size:11px;color:var(--muted);margin-top:4px;">0 / 15 格</div>';
+    container.appendChild(textRow);
+
+    var grid = document.createElement('div');
+    grid.className = 'dim-fields-grid';
+    grid.innerHTML =
+      '<div class="dim-row">' +
+        '<label for="dim_cw">每字寬 (mm)</label>' +
+        '<input type="number" id="dim_cw" min="0.1" step="0.1" value="3.0">' +
+      '</div>' +
+      '<div class="dim-row">' +
+        '<label for="dim_ch">每字高 (mm)</label>' +
+        '<input type="number" id="dim_ch" min="0.1" step="0.1" value="3.0">' +
+      '</div>' +
+      '<div class="dim-row">' +
+        '<label for="dim_t">厚度 Y (mm)</label>' +
+        '<input type="number" id="dim_t" min="0.1" step="0.1" value="1.5">' +
+      '</div>' +
+      '<div class="dim-row">' +
+        '<label for="dim_slots">字位數量</label>' +
+        '<input type="number" id="dim_slots" min="1" max="32" step="1" value="15">' +
+      '</div>';
+    container.appendChild(grid);
+
+    appendColorAndHint(container,
+      '預設每字 3×3 mm、厚度 1.5 mm（Y 軸）。可輸入大小寫英文、數字與符號；O／0／o 已特別區分繪製。');
+
+    function updateSlotHint() {
+      var el = document.getElementById('dim_text');
+      var slotsEl = document.getElementById('dim_slots');
+      var hint = document.getElementById('textSlotHint');
+      if (!el || !hint) return;
+      var slots = slotsEl ? Math.max(1, Math.min(32, parseInt(slotsEl.value, 10) || 15)) : 15;
+      var cleaned = String(el.value || '').replace(/[^\x20-\x7E]/g, '');
+      if (cleaned.length > slots) {
+        cleaned = cleaned.slice(0, slots);
+        el.value = cleaned;
+      }
+      hint.textContent = cleaned.length + ' / ' + slots + ' 格　｜　平面寬 ≈ ' +
+        ((parseFloat(document.getElementById('dim_cw') && document.getElementById('dim_cw').value) || 5) * slots).toFixed(1) + ' mm';
+    }
+    var textInput = document.getElementById('dim_text');
+    if (textInput) {
+      textInput.addEventListener('input', function() {
+        var slots = parseInt((document.getElementById('dim_slots') || {}).value, 10) || 15;
+        var v = String(textInput.value || '').replace(/[^\x20-\x7E]/g, '');
+        if (v.length > slots) v = v.slice(0, slots);
+        if (textInput.value !== v) textInput.value = v;
+        updateSlotHint();
+      });
+    }
+    ['dim_slots', 'dim_cw'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('input', updateSlotHint);
+    });
+    updateSlotHint();
+
+    var modal = document.getElementById('dimModal');
+    if (modal) {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    }
+    setTimeout(function() {
+      var el = document.getElementById('dim_text');
+      if (el) { el.focus(); el.select(); }
+    }, 50);
+  }
+
   function openDimModal(type) {
     if (type === 'screw') {
       openScrewDimModal();
+      return;
+    }
+    if (type === 'text') {
+      openTextDimModal();
       return;
     }
 
@@ -5308,8 +6279,13 @@ window.addEventListener('load', function() {
   function confirmCreatePrimitive() {
     var type = pendingShapeType;
     if (!type) return;
-    var vals = readDimValues(type);
-    if (!vals) return;
+    var vals;
+    if (type === 'text') {
+      vals = {}; // 文字欄位在 case 內讀取
+    } else {
+      vals = readDimValues(type);
+      if (!vals) return;
+    }
 
     if (!scene) { init3D(); }
     if (!scene) { toast('3D 引擎無法啟動'); return; }
@@ -5342,6 +6318,28 @@ window.addEventListener('load', function() {
         break;
       case 'plane':
         geo = new THREE.PlaneGeometry(vals.w, vals.h, 1, 1);
+        break;
+      case 'text':
+        var textEl = document.getElementById('dim_text');
+        var textStr = textEl ? String(textEl.value || '').replace(/[^\x20-\x7E]/g, '') : '';
+        if (!textStr) { toast('請輸入英文／數字／符號'); if (textEl) textEl.focus(); return; }
+        var cwEl = document.getElementById('dim_cw');
+        var chEl = document.getElementById('dim_ch');
+        var tEl = document.getElementById('dim_t');
+        var slotsEl = document.getElementById('dim_slots');
+        vals.cw = cwEl ? parseFloat(cwEl.value) : 3;
+        vals.ch = chEl ? parseFloat(chEl.value) : 3;
+        vals.t = tEl ? parseFloat(tEl.value) : 1.5;
+        vals.slots = slotsEl ? parseInt(slotsEl.value, 10) : 15;
+        if (!(vals.cw > 0)) vals.cw = 3;
+        if (!(vals.ch > 0)) vals.ch = 3;
+        if (!(vals.t > 0)) vals.t = 1.5;
+        if (!(vals.slots > 0)) vals.slots = 15;
+        vals.slots = Math.min(32, Math.max(1, vals.slots));
+        textStr = textStr.slice(0, vals.slots);
+        vals.text = textStr;
+        toast('正在生成文字立體…');
+        geo = buildExtrudedTextGeometry(vals.text, vals.cw, vals.ch, vals.t, vals.slots);
         break;
       default:
         return;
@@ -5380,6 +6378,7 @@ window.addEventListener('load', function() {
     else if (type === 'cone') sizeTag = ' Ø' + vals.d + ' h' + vals.h;
     else if (type === 'torus') sizeTag = ' Ø' + vals.D + '/' + vals.d;
     else if (type === 'plane') sizeTag = ' ' + vals.w + '×' + vals.h;
+    else if (type === 'text') sizeTag = '「' + String(vals.text || '').slice(0, 15) + '」 ' + vals.cw + '×' + vals.ch + ' t' + vals.t;
 
     // 預設放在 (0,0,0) 且底部中心對齊
     placeObjectAtOriginBottom(mesh);
