@@ -2,45 +2,47 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>價目表</title>
 <style>
-  @page { size: A4; margin: 8mm; }
+  @page { size: A4; margin: 0; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; background: #ddd; color: #222; font-size: 11px; }
-
-  /* ===== 統一所有 input 模組：字體與格式單一來源 ===== */
-  input[type="text"] {
-    font-family: inherit;
-    font-size: inherit;
-    font-weight: inherit;
-    color: inherit;
-    line-height: inherit;
-    letter-spacing: normal;
-    border: none;
-    outline: none;
-    background: transparent;
-    padding: 2px;
-    margin: 0;
-    box-shadow: none;
-    -webkit-appearance: none;
-    appearance: none;
+  body {
+    font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    background: #ddd;
+    color: #222;
+    font-size: 11px;
+    padding-bottom: 80px;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
-  h1.title-bar { text-align: center; font-size: 22px; margin-bottom: 4px; border-bottom: 2px solid #333; padding-bottom: 3px; position: absolute; left: 2.5mm; right: 2.5mm; top: 0; }
+  h1.title-bar {
+    text-align: center; font-size: 22px; margin-bottom: 4px;
+    border-bottom: 2px solid #333; padding-bottom: 3px;
+    position: absolute; left: 5mm; right: 5mm; top: 0;
+  }
 
-  /* ===== A4 紙張 (可拖曳的畫布) ===== */
+  .paper-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    overflow: auto;
+    padding: 10px 0 20px;
+  }
+
   .a4-paper {
     width: 210mm;
     height: 297mm;
-    margin: 10px auto;
+    margin: 0 auto;
     background: #fff;
     position: relative;
     overflow: hidden;
     box-shadow: 0 2px 12px rgba(0,0,0,.3);
+    flex-shrink: 0;
+    transform-origin: top center;
   }
 
-  /* ===== 輔助網格 (對齊用) ===== */
   .a4-paper.show-grid::before {
     content: '';
     position: absolute;
@@ -52,29 +54,21 @@
       linear-gradient(to bottom, rgba(41,128,185,.18) 1px, transparent 1px);
     background-size: 2.5mm 2.5mm;
   }
-  .grid-toggle {
-    position: relative; display: inline-block;
-    padding: 8px 16px; font-size: 13px; font-weight: bold;
-    border: none; border-radius: 6px; cursor: pointer;
-    background: #27ae60; color: #fff;
-  }
-  .grid-toggle.active { background: #8e44ad; }
-  @media print { .grid-toggle { display: none !important; } }
 
-  /* ===== 卡片共同樣式 ===== */
   .card {
     position: absolute;
     background: #fff;
-    border: 2px solid #333;
-    border-radius: 6px;
+    border: 1px solid #333;
+    border-radius: 0;
     overflow: hidden;
-    box-shadow: 0 1px 4px rgba(0,0,0,.15);
     z-index: 1;
   }
-  .card:hover { outline: 1px dashed #2980b9; }
-  .card.dragging { opacity: .75; z-index: 999 !important; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .card:hover { outline: 1px dashed #2980b9; outline-offset: -1px; }
+  .card.dragging { opacity: .85; z-index: 999 !important; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 
-  /* 拖曳握把 (頂部細長列) */
+  .oil-card { background: #fdf6e3; border-radius: 4px; }
+
+  /* 拖曳握把 */
   .drag-handle {
     height: 16px;
     background: repeating-linear-gradient(45deg, #f0f0f0, #f0f0f0 6px, #e0e0e0 6px, #e0e0e0 12px);
@@ -84,6 +78,7 @@
     align-items: center;
     justify-content: center;
     user-select: none;
+    touch-action: none;
   }
   .drag-handle::after {
     content: '⠿⠿ 拖曳移動';
@@ -92,39 +87,46 @@
     letter-spacing: 2px;
   }
 
-  /* 調整大小握把 (右下角) */
+  /* 縮放握把 */
   .resize-grip {
     position: absolute;
     right: 0; bottom: 0;
-    width: 18px; height: 18px;
+    width: 22px; height: 22px;
     cursor: nwse-resize;
     z-index: 10;
     background: linear-gradient(135deg, transparent 50%, #bbb 50%);
+    touch-action: none;
   }
   .resize-grip:hover { background: linear-gradient(135deg, transparent 50%, #888 50%); }
 
-  /* ===== 機油卡片內部 ===== */
-  .oil-body { padding: 4px 5px; text-align: center; height: calc(100% - 16px); display: flex; flex-direction: column; justify-content: center; }
-  .oil-card { background: #fdf6e3; }
-  .oil-card .name input { width: 100%; text-align: center; font-size: 11px; font-weight: bold; }
-  .oil-card .price { font-size: 13px; font-weight: bold; color: #c0392b; margin: 4px 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .oil-card .price input { width: 60px; text-align: center; font-size: inherit; font-weight: inherit; color: inherit; }
+  /* 手機加大觸控區域 */
+  @media (pointer: coarse), (max-width: 768px) {
+    .drag-handle { height: 28px; }
+    .drag-handle::after { font-size: 11px; }
+    .resize-grip {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, transparent 40%, #888 40%);
+      border-radius: 4px 0 0 0;
+    }
+  }
+
+  .oil-body { padding: 6px 5px; text-align: center; height: calc(100% - 16px); display: flex; flex-direction: column; }
+  .oil-card .name input { width: 100%; text-align: center; font-weight: bold; font-size: 13px; border: none; padding: 2px 0; background: transparent !important; }
+  .oil-card .price { font-size: 16px; font-weight: bold; color: #c0392b; margin: 2px 0; }
+  .oil-card .price input { width: 60px; text-align: center; font-size: 16px; font-weight: bold; color: #c0392b; border: none; padding: 0; background: transparent !important; }
   .img-placeholder { flex: 1; min-height: 50px; border: 2px dashed #aaa; border-radius: 5px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #f9f9f9; margin-top: 3px; position: relative; overflow: hidden; }
   .img-placeholder img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; background: #fff; border-radius: 3px; }
   .img-placeholder input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
-  /* ===== 表格卡片內部 ===== */
-  .table-body { height: calc(100% - 16px); overflow-y: visible; }
+  .table-body { height: calc(100% - 16px); overflow-y: auto; }
   .card table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .card th, .card td { border: 1px solid #333; padding: 0.5px 2px; text-align: center; font-size: 12.5px; white-space: nowrap; overflow: visible; vertical-align: middle; line-height: 1.2; }
-  .card th input, .card td input { width: calc(100% - 4px); text-align: center; border: none; padding: 0; font-size: 12.5px; background: transparent; cursor: text; display: inline-block; margin: 0 auto; }
-  .card th input { font-weight: bold; }
-  .card th, .card td { vertical-align: middle; }
+  .card th, .card td { border: 1px solid #333; padding: 2px 3px; text-align: center; font-size: 9px; white-space: nowrap; vertical-align: middle; }
+  .card td input { width: calc(100% - 8px); text-align: center; border: none; padding: 2px; font-size: 9px; background: transparent; cursor: text; display: inline-block; }
 
   .tire-section th { background: #e8f4f8; font-weight: bold; }
   .tire-section tr:nth-child(even) { background: #f5f5f5; }
-
-
+  .tire-section tr:nth-child(odd) td:first-child { background: #e8f8e8; }
 
   .battery-section th { background: #fff3cd; font-weight: bold; }
   .battery-section tr:nth-child(even) { background: #fdf6e3; }
@@ -135,62 +137,82 @@
   .chain-section th { background: #fef9e7; font-weight: bold; }
   .chain-section tr:nth-child(even) { background: #fdf2e9; }
 
-  /* 新增列按鈕 */
   .add-row-btn {
-    display: block;
-    margin: 4px auto;
-    padding: 3px 14px;
-    font-size: 10px;
-    background: #eee;
-    border: 1px dashed #aaa;
-    border-radius: 4px;
-    cursor: pointer;
-    color: #666;
+    display: block; margin: 4px auto; padding: 3px 14px;
+    font-size: 10px; background: #eee; border: 1px dashed #aaa;
+    border-radius: 4px; cursor: pointer; color: #666;
   }
   .add-row-btn:hover { background: #ddd; color: #333; }
 
-  /* ===== 預留新增列空間 ===== */
   .tire-section .table-body { padding-bottom: 28px; }
 
-  /* ===== 列印 ===== */
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   @media print {
-    body { background: #fff; }
-    .a4-paper { margin: 0; box-shadow: none; width: 210mm; height: 297mm; }
-    .drag-handle, .resize-grip, .no-print, .add-row-btn, .grid-toggle { display: none !important; }
+    @page { size: A4 portrait; margin: 0 !important; }
+    html, body {
+      width: 210mm !important; height: 297mm !important;
+      margin: 0 !important; padding: 0 !important;
+      background: #fff !important; overflow: hidden !important;
+    }
+    body * { visibility: hidden !important; }
+    .a4-paper, .a4-paper * { visibility: visible !important; }
+    .paper-wrap { padding: 0 !important; margin: 0 !important; overflow: hidden !important; display: block !important; width: 0 !important; height: 0 !important; }
+    .a4-paper {
+      position: absolute !important; left: 0 !important; top: 0 !important;
+      margin: 0 !important; box-shadow: none !important;
+      width: 210mm !important; height: 297mm !important; max-height: 297mm !important;
+      transform: none !important; overflow: hidden !important; background: #fff !important;
+    }
+    .drag-handle, .resize-grip, .no-print, .add-row-btn, .grid-toggle, #controls {
+      display: none !important; visibility: hidden !important;
+    }
     .a4-paper::before { display: none !important; }
     .card { box-shadow: none !important; outline: none !important; }
     .card:hover { outline: none !important; }
     input { border: none !important; padding: 2px !important; background: transparent !important; }
-    .table-body { overflow: visible !important; }
+    .table-body { overflow: hidden !important; padding-bottom: 0 !important; }
   }
 
-  /* ===== 螢幕預覽 ===== */
   @media screen {
     #controls {
-      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 8px; z-index: 9999;
+      position: fixed; bottom: 0; left: 0; right: 0;
+      display: flex; justify-content: center; flex-wrap: wrap; gap: 8px;
+      z-index: 9999; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      background: rgba(30, 30, 30, 0.92); box-shadow: 0 -2px 12px rgba(0,0,0,.25);
     }
-    .grid-toggle { margin-right: 4px; }
     .print-btn, .reset-btn, .grid-toggle {
-      padding: 10px 28px; font-size: 14px; border: none; border-radius: 6px; cursor: pointer;
-      color: #fff; font-weight: bold;
+      padding: 10px 20px; font-size: 13px; border: none;
+      border-radius: 6px; cursor: pointer; color: #fff;
+      font-weight: bold; white-space: nowrap;
     }
     .print-btn { background: #2980b9; }
     .print-btn:hover { background: #1a5276; }
     .reset-btn { background: #c0392b; }
     .reset-btn:hover { background: #922b21; }
+    .grid-toggle { background: #27ae60; }
     .grid-toggle.active { background: #8e44ad; }
+  }
+
+  @media screen and (max-width: 900px) {
+    body { padding-bottom: 70px; }
+    .paper-wrap { padding: 6px 4px 16px; overflow-x: hidden; }
+    .a4-paper {
+      transform: scale(var(--paper-scale, 0.48));
+      margin-bottom: calc(297mm * (var(--paper-scale, 0.48) - 1));
+    }
+    #controls { gap: 6px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .print-btn, .reset-btn, .grid-toggle { padding: 9px 12px; font-size: 12px; }
   }
 </style>
 </head>
 <body>
 
+<div class="paper-wrap">
 <div class="a4-paper" id="paper">
   <h1 class="title-bar" contenteditable="true">價目表</h1>
 
   <!-- ========== 機油卡片 x4 ========== -->
-  <div class="card oil-card" data-card-id="oil-elf" style="left:2.5mm;top:7.5mm;width:51.25mm;height:60mm;">
+  <div class="card oil-card" data-card-id="oil-elf" style="left:4mm;top:11mm;width:50.5mm;height:64mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="ELF Road 10w40"></div>
@@ -203,7 +225,7 @@
     <div class="resize-grip"></div>
   </div>
 
-  <div class="card oil-card" data-card-id="oil-eneos" style="left:53.75mm;top:7.5mm;width:51.25mm;height:60mm;">
+  <div class="card oil-card" data-card-id="oil-eneos" style="left:54.2mm;top:11mm;width:50.5mm;height:64mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="Eneos 10w40"></div>
@@ -216,7 +238,7 @@
     <div class="resize-grip"></div>
   </div>
 
-  <div class="card oil-card" data-card-id="oil-silko" style="left:105mm;top:7.5mm;width:51.25mm;height:60mm;">
+  <div class="card oil-card" data-card-id="oil-silko" style="left:104.4mm;top:11mm;width:50.5mm;height:64mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="Silkolene XP 10w40"></div>
@@ -229,7 +251,7 @@
     <div class="resize-grip"></div>
   </div>
 
-  <div class="card oil-card" data-card-id="oil-motul" style="left:156.25mm;top:7.5mm;width:51.25mm;height:60mm;">
+  <div class="card oil-card" data-card-id="oil-motul" style="left:154.6mm;top:11mm;width:50.5mm;height:64mm;">
     <div class="drag-handle"></div>
     <div class="oil-body">
       <div class="name"><input type="text" value="Motul 7100 10w30"></div>
@@ -243,107 +265,108 @@
   </div>
 
   <!-- ========== 輪胎 ========== -->
-  <div class="card tire-section" data-card-id="tire" style="left:2.5mm;top:67.5mm;width:205mm;height:122.5mm;">
+  <div class="card tire-section" data-card-id="tire" style="left:4mm;top:77mm;width:101mm;height:132mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="3"><input type="text" value="輪胎"></th></tr>
-        <tr><th><input type="text" value="尺寸"></th><th><input type="text" value="價格1"></th><th><input type="text" value="價格2"></th></tr>
-        <tr><td><input type="text" value="3.5x10"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="750" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="120/70-12"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="800" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="130/70-12"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="950" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="140/70-12"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1050" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1150" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="110/90-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="800" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="120/70-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="750" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="130/70-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="950" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="140/70-13"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1100" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1300" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="100/80-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="110/80-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="120/70-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1050" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="140/70-14"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1000" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1150" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="120/70-15"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1250" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="110/70-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1100 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1350 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="120/70-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1580 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="140/70-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1500 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1650 (Michelin)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="150/60-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1550 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1760 (Power 6)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="160/60-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="2050 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1700 (Road6)" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="180/55-17"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="2100 (S23)" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1900 (Raod6)" style="width:calc(100% - 8px);"></td></tr>
+        <tr><th colspan="3">輪胎</th></tr>
+        <tr><th>尺寸</th><th>價格1</th><th>價格2</th></tr>
+        <tr><td>3.5x10</td><td><span style="color:#c0392b;">$</span><input type="text" value="750"></td><td><span style="color:#c0392b;">$</span><input type="text" value="850"></td></tr>
+        <tr><td>120/70-12</td><td><span style="color:#c0392b;">$</span><input type="text" value="800"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td></tr>
+        <tr><td>130/70-12</td><td><span style="color:#c0392b;">$</span><input type="text" value="850"></td><td><span style="color:#c0392b;">$</span><input type="text" value="950"></td></tr>
+        <tr><td>140/70-12</td><td><span style="color:#c0392b;">$</span><input type="text" value="1050"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1150"></td></tr>
+        <tr><td>110/90-13</td><td><span style="color:#c0392b;">$</span><input type="text" value="800"></td><td><span style="color:#c0392b;">$</span><input type="text" value="850"></td></tr>
+        <tr><td>120/70-13</td><td><span style="color:#c0392b;">$</span><input type="text" value="750"></td><td><span style="color:#c0392b;">$</span><input type="text" value="850"></td></tr>
+        <tr><td>130/70-13</td><td><span style="color:#c0392b;">$</span><input type="text" value="850"></td><td><span style="color:#c0392b;">$</span><input type="text" value="950"></td></tr>
+        <tr><td>140/70-13</td><td><span style="color:#c0392b;">$</span><input type="text" value="1100"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1300"></td></tr>
+        <tr><td>100/80-14</td><td><span style="color:#c0392b;">$</span><input type="text" value="850"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td></tr>
+        <tr><td>110/80-14</td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td></tr>
+        <tr><td>120/70-14</td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1050"></td></tr>
+        <tr><td>140/70-14</td><td><span style="color:#c0392b;">$</span><input type="text" value="1000"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1150"></td></tr>
+        <tr><td>120/70-15</td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1250"></td></tr>
+        <tr><td>110/70-17</td><td><span style="color:#c0392b;">$</span><input type="text" value="1100 (S23)"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1350 (Michelin)"></td></tr>
+        <tr><td>120/70-17</td><td><span style="color:#c0392b;">$</span><input type="text" value="1450 (S23)"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1580 (Michelin)"></td></tr>
+        <tr><td>140/70-17</td><td><span style="color:#c0392b;">$</span><input type="text" value="1500 (S23)"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1650 (Michelin)"></td></tr>
+        <tr><td>150/60-17</td><td><span style="color:#c0392b;">$</span><input type="text" value="1550 (S23)"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1760 (Power 6)"></td></tr>
+        <tr><td>160/60-17</td><td><span style="color:#c0392b;">$</span><input type="text" value="2050 (S23)"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1700 (Road6)"></td></tr>
+        <tr><td>180/55-17</td><td><span style="color:#c0392b;">$</span><input type="text" value="2100 (S23)"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1900 (Road6)"></td></tr>
       </table>
     </div>
     <div class="resize-grip"></div>
   </div>
 
   <!-- ========== 電池 ========== -->
-  <div class="card battery-section" data-card-id="battery" style="left:2.5mm;top:190mm;width:102.5mm;height:107mm;">
+  <div class="card battery-section" data-card-id="battery" style="left:104.7mm;top:77mm;width:100.4mm;height:88mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="3"><input type="text" value="電池 (消耗品無保)"></th></tr>
-        <tr><th><input type="text" value="型號"></th><th><input type="text" value="尺寸"></th><th><input type="text" value="價格"></th></tr>
-        <tr><td><input type="text" value="YTX 4L"></td><td><input type="text" value="113*70*85"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="400" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YTX 5L"></td><td><input type="text" value="113*70*105"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="420" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YTX7L (8V)"></td><td><input type="text" value="113*70*130"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="650" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YT 7B"></td><td><input type="text" value="150*65*93"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="500" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YTX 7A"></td><td><input type="text" value="150*87*93"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="500" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YTX 9"></td><td><input type="text" value="150*87*105"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="500" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="TTZ 10S"></td><td><input type="text" value="150*87*93"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="670" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YT 12A"></td><td><input type="text" value="150*87*105"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="850" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="TTZ 12S"></td><td><input type="text" value="150*87*110"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="950" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="TTZ 14S"></td><td><input type="text" value="150*87*110"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1070" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YTX 12"></td><td><input type="text" value="150*87*130"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="YTX 14"></td><td><input type="text" value="150*87*145"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="790" style="width:calc(100% - 8px);"></td></tr>
+        <tr><th colspan="3">電池 (消耗品無保)</th></tr>
+        <tr><th>型號</th><th>尺寸</th><th>價格</th></tr>
+        <tr><td><input type="text" value="YTX 4L"></td><td><input type="text" value="113*70*85"></td><td><span style="color:#c0392b;">$</span><input type="text" value="400"></td></tr>
+        <tr><td><input type="text" value="YTX 5L"></td><td><input type="text" value="113*70*105"></td><td><span style="color:#c0392b;">$</span><input type="text" value="420"></td></tr>
+        <tr><td><input type="text" value="YTX7L (8V)"></td><td><input type="text" value="113*70*130"></td><td><span style="color:#c0392b;">$</span><input type="text" value="650"></td></tr>
+        <tr><td><input type="text" value="YT 7B"></td><td><input type="text" value="150*65*93"></td><td><span style="color:#c0392b;">$</span><input type="text" value="500"></td></tr>
+        <tr><td><input type="text" value="YTX 7A"></td><td><input type="text" value="150*87*93"></td><td><span style="color:#c0392b;">$</span><input type="text" value="500"></td></tr>
+        <tr><td><input type="text" value="YTX 9"></td><td><input type="text" value="150*87*105"></td><td><span style="color:#c0392b;">$</span><input type="text" value="500"></td></tr>
+        <tr><td><input type="text" value="TTZ 10S"></td><td><input type="text" value="150*87*93"></td><td><span style="color:#c0392b;">$</span><input type="text" value="670"></td></tr>
+        <tr><td><input type="text" value="YT 12A"></td><td><input type="text" value="150*87*105"></td><td><span style="color:#c0392b;">$</span><input type="text" value="850"></td></tr>
+        <tr><td><input type="text" value="TTZ 12S"></td><td><input type="text" value="150*87*110"></td><td><span style="color:#c0392b;">$</span><input type="text" value="950"></td></tr>
+        <tr><td><input type="text" value="TTZ 14S"></td><td><input type="text" value="150*87*110"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1070"></td></tr>
+        <tr><td><input type="text" value="YTX 12"></td><td><input type="text" value="150*87*130"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td></tr>
+        <tr><td><input type="text" value="YTX 14"></td><td><input type="text" value="150*87*145"></td><td><span style="color:#c0392b;">$</span><input type="text" value="790"></td></tr>
       </table>
     </div>
     <div class="resize-grip"></div>
   </div>
 
   <!-- ========== 傳動 ========== -->
-  <div class="card transmission-section" data-card-id="trans" style="left:105mm;top:190mm;width:102.5mm;height:50mm;">
+  <div class="card transmission-section" data-card-id="trans" style="left:4mm;top:208.7mm;width:201.1mm;height:68mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="4"><input type="text" value="傳動 (自來件$500)"></th></tr>
-        <tr><th><input type="text" value="車款"></th><th><input type="text" value="三寶"></th><th><input type="text" value="前組"></th><th><input type="text" value="後組"></th></tr>
-        <tr><td><input type="text" value="Force/Smax"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="780" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="B8R 引擎"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1280" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="Nmax"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="780" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="Xmax"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1280" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="GTS300i"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="980" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="900" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="Forza/ADV 350"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1280" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1450" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value=""></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value=""></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td></tr>
+        <tr><th colspan="4">傳動 (自來件$500)</th></tr>
+        <tr><th>車款</th><th>三寶</th><th>前組</th><th>後組</th></tr>
+        <tr><td><input type="text" value="Force/Smax"></td><td><span style="color:#c0392b;">$</span><input type="text" value="780"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td></tr>
+        <tr><td><input type="text" value="B8R 引擎"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1280"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1450"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1450"></td></tr>
+        <tr><td><input type="text" value="Nmax"></td><td><span style="color:#c0392b;">$</span><input type="text" value="780"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td></tr>
+        <tr><td><input type="text" value="Xmax"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1280"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1450"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1450"></td></tr>
+        <tr><td><input type="text" value="GTS300i"></td><td><span style="color:#c0392b;">$</span><input type="text" value="980"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td><td><span style="color:#c0392b;">$</span><input type="text" value="900"></td></tr>
+        <tr><td><input type="text" value="Forza/ADV 350"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1280"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1450"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1450"></td></tr>
+        <tr><td><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td></tr>
+        <tr><td><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td></tr>
       </table>
     </div>
     <div class="resize-grip"></div>
   </div>
 
   <!-- ========== 鏈條 ========== -->
-  <div class="card chain-section" data-card-id="chain" style="left:105mm;top:240mm;width:102.5mm;height:54.5mm;">
+  <div class="card chain-section" data-card-id="chain" style="left:104.7mm;top:164.7mm;width:100.4mm;height:44.3mm;">
     <div class="drag-handle"></div>
     <div class="table-body">
       <table>
-        <tr><th colspan="4"><input type="text" value="鏈條 ($400 安裝)"></th></tr>
-        <tr><th><input type="text" value="型號"></th><th><input type="text" value="420/428"></th><th><input type="text" value="520"></th><th><input type="text" value="525"></th></tr>
-        <tr><td><input type="text" value="XSO/XRE"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="880" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="980" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1080" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="GXW/ZXW"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="N/A" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1180" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="1280" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value="DID"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td></tr>
-        <tr><td><input type="text" value=""></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td><td style="white-space:nowrap;"><span style="color:#c0392b;">$</span><input type="text" value="" style="width:calc(100% - 8px);"></td></tr>
+        <tr><th colspan="4">鏈條 ($400 安裝)</th></tr>
+        <tr><th>型號</th><th>420/428</th><th>520</th><th>525</th></tr>
+        <tr><td><input type="text" value="XSO/XRE"></td><td><span style="color:#c0392b;">$</span><input type="text" value="880"></td><td><span style="color:#c0392b;">$</span><input type="text" value="980"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1080"></td></tr>
+        <tr><td><input type="text" value="GXW/ZXW"></td><td><span style="color:#c0392b;">$</span><input type="text" value="N/A"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1180"></td><td><span style="color:#c0392b;">$</span><input type="text" value="1280"></td></tr>
+        <tr><td><input type="text" value="DID"></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td></tr>
+        <tr><td><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td><td><span style="color:#c0392b;">$</span><input type="text" value=""></td></tr>
       </table>
     </div>
     <div class="resize-grip"></div>
   </div>
 
 </div><!-- end .a4-paper -->
+</div><!-- end .paper-wrap -->
 
 <!-- 控制按鈕 -->
 <div id="controls" class="no-print">
   <button class="grid-toggle" id="gridToggle" onclick="toggleGrid()">⊞ 顯示網格</button>
-  <button class="print-btn" onclick="window.print()">🖨️ 列印 / 另存 PDF</button>
+  <button class="print-btn" onclick="printPriceList()">🖨️ 列印 / 另存 PDF</button>
   <button class="reset-btn" onclick="resetLayout()">↺ 重設版面</button>
 </div>
 
 <script>
-// ===== 圖片預覽 =====
+// ===== 圖片預覽 (不存入 localStorage) =====
 function previewImage(input) {
   if (input.files && input.files[0]) {
     const reader = new FileReader();
@@ -359,107 +382,218 @@ function previewImage(input) {
   }
 }
 
-// ===== 拖曳移動 =====
-(function() {
+// ===== 輔助函數 =====
+function getPointerPos(e) {
+  if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+  return { x: e.clientX, y: e.clientY };
+}
+
+function getPaperScale() {
   const paper = document.getElementById('paper');
-  let activeCard = null;
-  let offsetX, offsetY;
+  if (!paper) return 1;
+  const s = parseFloat(getComputedStyle(paper).getPropertyValue('--paper-scale'));
+  return (s && s > 0) ? s : 1;
+}
 
-  function onMouseDown(e) {
-    // 只在 drag-handle 上啟動拖曳
-    if (!e.target.classList.contains('drag-handle')) return;
-    e.preventDefault();
-    activeCard = e.target.closest('.card');
-    if (!activeCard) return;
-    activeCard.classList.add('dragging');
-    const rect = activeCard.getBoundingClientRect();
-    offsetX = e.clientX - rect.left;
-    offsetY = e.clientY - rect.top;
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
+// ===== 長按 0.2 秒啟動拖曳 / 縮放 (手機專用) =====
+const LONG_PRESS_MS = 200;
+let longPressTimer = null;
+let isDragging = false;
+let isResizing = false;
+
+function startDrag(e) {
+  if (!e.target.classList.contains('drag-handle')) return;
+  e.preventDefault();
+
+  const card = e.target.closest('.card');
+  if (!card) return;
+
+  const pos = getPointerPos(e);
+  const scale = getPaperScale();
+  const cardRect = card.getBoundingClientRect();
+  const offsetX = (pos.x - cardRect.left) / scale;
+  const offsetY = (pos.y - cardRect.top) / scale;
+  const isTouch = e.type.startsWith('touch');
+
+  const begin = () => {
+    isDragging = true;
+    card.classList.add('dragging');
+    window._activeCard = card;
+    window._offsetX = offsetX;
+    window._offsetY = offsetY;
+    
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd);
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onEnd);
+    document.addEventListener('touchcancel', onEnd);
+  };
+
+  if (isTouch) {
+    longPressTimer = setTimeout(begin, LONG_PRESS_MS);
+  } else {
+    begin();
   }
 
-  function onMouseMove(e) {
-    if (!activeCard) return;
-    const paperRect = paper.getBoundingClientRect();
-    let x = e.clientX - paperRect.left - offsetX;
-    let y = e.clientY - paperRect.top - offsetY;
-    // 吸附到網格
-    x = snapToGrid(x);
-    y = snapToGrid(y);
-    // 限制在 A4 範圍內
-    x = Math.max(0, Math.min(x, paper.offsetWidth - activeCard.offsetWidth));
-    y = Math.max(0, Math.min(y, paper.offsetHeight - activeCard.offsetHeight));
-    activeCard.style.left = x + 'px';
-    activeCard.style.top = y + 'px';
-  }
-
-  function onMouseUp() {
-    if (activeCard) {
-      activeCard.classList.remove('dragging');
-      saveLayout();
+  const cancelLongPress = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
     }
-    activeCard = null;
-    document.removeEventListener('mousemove', onMouseMove);
-    document.removeEventListener('mouseup', onMouseUp);
-  }
+  };
 
-  paper.addEventListener('mousedown', onMouseDown);
-})();
+  const onEarlyMove = (ev) => {
+    const p = getPointerPos(ev);
+    if (Math.abs(p.x - pos.x) > 10 || Math.abs(p.y - pos.y) > 10) {
+      cancelLongPress();
+      document.removeEventListener('touchmove', onEarlyMove);
+      document.removeEventListener('touchend', onEarlyMove);
+    }
+  };
+  document.addEventListener('touchmove', onEarlyMove, { passive: true });
+  document.addEventListener('touchend', onEarlyMove);
+}
+
+function onMove(e) {
+  if (!isDragging) return;
+  e.preventDefault();
+  const card = window._activeCard;
+  if (!card) return;
+
+  const pos = getPointerPos(e);
+  const scale = getPaperScale();
+  const paper = document.getElementById('paper');
+  const paperRect = paper.getBoundingClientRect();
+  
+  let x = (pos.x - paperRect.left) / scale - window._offsetX;
+  let y = (pos.y - paperRect.top) / scale - window._offsetY;
+  
+  const snapped = snapCardPosition(card, x, y);
+  x = snapped.x; y = snapped.y;
+  x = Math.max(0, Math.min(x, paper.offsetWidth - card.offsetWidth));
+  y = Math.max(0, Math.min(y, paper.offsetHeight - card.offsetHeight));
+  
+  card.style.left = x + 'px';
+  card.style.top = y + 'px';
+}
+
+function onEnd() {
+  if (isDragging) {
+    const card = window._activeCard;
+    if (card) card.classList.remove('dragging');
+    isDragging = false;
+    window._activeCard = null;
+    saveLayout();
+  }
+  document.removeEventListener('mousemove', onMove);
+  document.removeEventListener('mouseup', onEnd);
+  document.removeEventListener('touchmove', onMove);
+  document.removeEventListener('touchend', onEnd);
+  document.removeEventListener('touchcancel', onEnd);
+}
 
 // ===== 調整大小 =====
-(function() {
-  let resizingCard = null;
-  let startX, startY, startW, startH;
+let resizingCard = null;
+let startX, startY, startW, startH;
 
-  function onGripMouseDown(e) {
-    if (!e.target.classList.contains('resize-grip')) return;
-    e.preventDefault();
-    resizingCard = e.target.closest('.card');
-    if (!resizingCard) return;
-    startX = e.clientX;
-    startY = e.clientY;
-    startW = resizingCard.offsetWidth;
-    startH = resizingCard.offsetHeight;
+function startResize(e) {
+  if (!e.target.classList.contains('resize-grip')) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  const card = e.target.closest('.card');
+  if (!card) return;
+
+  const pos = getPointerPos(e);
+  const scale = getPaperScale();
+  const sx = pos.x / scale;
+  const sy = pos.y / scale;
+  const sw = card.offsetWidth;
+  const sh = card.offsetHeight;
+  const isTouch = e.type.startsWith('touch');
+
+  const begin = () => {
+    isResizing = true;
+    resizingCard = card;
+    startX = sx; startY = sy; startW = sw; startH = sh;
+    
     document.addEventListener('mousemove', onResizeMove);
     document.addEventListener('mouseup', onResizeEnd);
+    document.addEventListener('touchmove', onResizeMove, { passive: false });
+    document.addEventListener('touchend', onResizeEnd);
+    document.addEventListener('touchcancel', onResizeEnd);
+  };
+
+  if (isTouch) {
+    longPressTimer = setTimeout(begin, LONG_PRESS_MS);
+  } else {
+    begin();
   }
 
-  function onResizeMove(e) {
-    if (!resizingCard) return;
-    let newW = startW + (e.clientX - startX);
-    let newH = startH + (e.clientY - startY);
-    // 吸附到網格
-    if (snapEnabled) {
-      const gridPx = mmToPx(GRID_MM);
-      newW = Math.max(gridPx * 2, Math.round(newW / gridPx) * gridPx);
-      newH = Math.max(gridPx * 2, Math.round(newH / gridPx) * gridPx);
-    } else {
-      newW = Math.max(80, newW);
-      newH = Math.max(50, newH);
+  const cancelLongPress = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
     }
-    resizingCard.style.width = newW + 'px';
-    resizingCard.style.height = newH + 'px';
-  }
+  };
 
-  function onResizeEnd() {
+  const onEarlyMove = (ev) => {
+    const p = getPointerPos(ev);
+    if (Math.abs(p.x - pos.x) > 10 || Math.abs(p.y - pos.y) > 10) {
+      cancelLongPress();
+      document.removeEventListener('touchmove', onEarlyMove);
+      document.removeEventListener('touchend', onEarlyMove);
+    }
+  };
+  document.addEventListener('touchmove', onEarlyMove, { passive: true });
+  document.addEventListener('touchend', onEarlyMove);
+}
+
+function onResizeMove(e) {
+  if (!isResizing) return;
+  e.preventDefault();
+  if (!resizingCard) return;
+
+  const pos = getPointerPos(e);
+  const scale = getPaperScale();
+  let newW = startW + (pos.x / scale - startX);
+  let newH = startH + (pos.y / scale - startY);
+  newW = Math.max(80, newW);
+  newH = Math.max(50, newH);
+  
+  const snapped = snapCardSize(resizingCard, newW, newH);
+  resizingCard.style.width = snapped.w + 'px';
+  resizingCard.style.height = snapped.h + 'px';
+}
+
+function onResizeEnd() {
+  if (isResizing) {
     if (resizingCard) saveLayout();
+    isResizing = false;
     resizingCard = null;
-    document.removeEventListener('mousemove', onResizeMove);
-    document.removeEventListener('mouseup', onResizeEnd);
   }
+  document.removeEventListener('mousemove', onResizeMove);
+  document.removeEventListener('mouseup', onResizeEnd);
+  document.removeEventListener('touchmove', onResizeMove);
+  document.removeEventListener('touchend', onResizeEnd);
+  document.removeEventListener('touchcancel', onResizeEnd);
+}
 
-  document.getElementById('paper').addEventListener('mousedown', onGripMouseDown);
-})();
+// ===== localStorage (只存文字/版面) =====
+function syncInputValues(root) {
+  root.querySelectorAll('input[type=text]').forEach(inp => {
+    inp.setAttribute('value', inp.value);
+  });
+}
 
-// ===== localStorage 記憶版面 =====
 function saveLayout() {
   const cards = {};
   document.querySelectorAll('.card[data-card-id]').forEach(c => {
+    syncInputValues(c);
     const tableBody = c.querySelector('.table-body');
     let rowsHTML = '';
     if (tableBody) {
-      // 只儲存資料列（跳過標題列）
       const allRows = tableBody.querySelectorAll('tr');
       rowsHTML = Array.from(allRows).slice(2).map(r => r.innerHTML).join('|||');
     }
@@ -486,18 +620,15 @@ function loadLayout() {
       if (pos.top) el.style.top = pos.top;
       if (pos.width) el.style.width = pos.width;
       if (pos.height) el.style.height = pos.height;
-      // 還原資料列
       if (pos.rowsHTML !== undefined) {
         const tableBody = el.querySelector('.table-body');
         if (tableBody) {
           const table = tableBody.querySelector('table');
           if (table) {
             const allRows = table.querySelectorAll('tr');
-            // 移除舊的資料列（保留前兩列標題）
             while (allRows.length > 2) {
               table.removeChild(table.lastElementChild);
             }
-            // 加入儲存的列
             if (pos.rowsHTML) {
               pos.rowsHTML.split('|||').forEach(html => {
                 const tr = document.createElement('tr');
@@ -517,23 +648,64 @@ function resetLayout() {
   location.reload();
 }
 
-// ===== 網格開關 + 吸附對齊 =====
-const GRID_MM = 2.5; // 網格大小 (mm)
+// ===== 網格 / 吸附 =====
+const GRID_MM = 2.5;
+const EDGE_SNAP_PX = 8;
+const BORDER_OVERLAP_PX = 1;
 let snapEnabled = true;
 
-function mmToPx(mm) {
-  // 1mm ≈ 3.7795px (96dpi)
-  return mm * 96 / 25.4;
-}
-
-function pxToMm(px) {
-  return px * 25.4 / 96;
-}
-
+function mmToPx(mm) { return mm * 96 / 25.4; }
 function snapToGrid(value) {
   if (!snapEnabled) return value;
   const gridPx = mmToPx(GRID_MM);
   return Math.round(value / gridPx) * gridPx;
+}
+function getCardXY(el) { return { x: el.offsetLeft, y: el.offsetTop }; }
+
+function snapCardPosition(card, x, y) {
+  if (!snapEnabled) return { x, y };
+  const w = card.offsetWidth, h = card.offsetHeight;
+  let bestX = x, bestY = y;
+  let minDx = EDGE_SNAP_PX + 1, minDy = EDGE_SNAP_PX + 1;
+  document.querySelectorAll('.card[data-card-id]').forEach(other => {
+    if (other === card) return;
+    const { x: ox, y: oy } = getCardXY(other);
+    const ow = other.offsetWidth, oh = other.offsetHeight;
+    const cx = [ox, ox + ow - w, ox + ow - BORDER_OVERLAP_PX, ox - w + BORDER_OVERLAP_PX];
+    cx.forEach(v => { const d = Math.abs(x - v); if (d < minDx) { minDx = d; bestX = v; } });
+    const cy = [oy, oy + oh - h, oy + oh - BORDER_OVERLAP_PX, oy - h + BORDER_OVERLAP_PX];
+    cy.forEach(v => { const d = Math.abs(y - v); if (d < minDy) { minDy = d; bestY = v; } });
+  });
+  x = (minDx <= EDGE_SNAP_PX) ? bestX : snapToGrid(x);
+  y = (minDy <= EDGE_SNAP_PX) ? bestY : snapToGrid(y);
+  return { x, y };
+}
+
+function snapCardSize(card, newW, newH) {
+  if (!snapEnabled) return { w: newW, h: newH };
+  const { x, y } = getCardXY(card);
+  let bestW = newW, bestH = newH;
+  let minDw = EDGE_SNAP_PX + 1, minDh = EDGE_SNAP_PX + 1;
+  document.querySelectorAll('.card[data-card-id]').forEach(other => {
+    if (other === card) return;
+    const { x: ox, y: oy } = getCardXY(other);
+    const ow = other.offsetWidth, oh = other.offsetHeight;
+    [ox - x + BORDER_OVERLAP_PX, ox + ow - x, ox + ow - x - BORDER_OVERLAP_PX].forEach(cw => {
+      if (cw < 40) return;
+      const d = Math.abs(newW - cw);
+      if (d < minDw) { minDw = d; bestW = cw; }
+    });
+    [oy - y + BORDER_OVERLAP_PX, oy + oh - y, oy + oh - y - BORDER_OVERLAP_PX].forEach(ch => {
+      if (ch < 40) return;
+      const d = Math.abs(newH - ch);
+      if (d < minDh) { minDh = d; bestH = ch; }
+    });
+  });
+  if (minDw <= EDGE_SNAP_PX) newW = bestW;
+  else { const g = mmToPx(GRID_MM); newW = Math.max(g * 2, Math.round(newW / g) * g); }
+  if (minDh <= EDGE_SNAP_PX) newH = bestH;
+  else { const g = mmToPx(GRID_MM); newH = Math.max(g * 2, Math.round(newH / g) * g); }
+  return { w: newW, h: newH };
 }
 
 function toggleGrid() {
@@ -546,29 +718,28 @@ function toggleGrid() {
   localStorage.setItem('gridVisible', isOn ? '1' : '0');
 }
 
-// ===== 新增列功能 =====
+// ===== 新增列 =====
 function addRow(btn) {
   const card = btn.closest('.card');
   const table = card.querySelector('table');
   if (!table) return;
-  // 找到最後一個資料列 (跳過標題列)
   const rows = table.querySelectorAll('tr');
   const lastDataRow = rows[rows.length - 1];
   if (!lastDataRow) return;
-  
-  // 複製最後一列結構，清空內容
   const newRow = document.createElement('tr');
-  const cells = lastDataRow.querySelectorAll('td, th');
-  cells.forEach(cell => {
+  lastDataRow.querySelectorAll('td, th').forEach(cell => {
     const newCell = document.createElement(cell.tagName.toLowerCase());
     const colspan = cell.getAttribute('colspan');
     if (colspan) newCell.setAttribute('colspan', colspan);
-    // 如果原本的 cell 有 input，建立新的空白 input
     if (cell.querySelector('input')) {
       const inp = document.createElement('input');
       inp.type = 'text';
       inp.value = '';
       newCell.appendChild(inp);
+      inp.addEventListener('input', () => {
+        clearTimeout(window._saveTimer);
+        window._saveTimer = setTimeout(saveLayout, 800);
+      });
     } else {
       newCell.textContent = '';
     }
@@ -578,16 +749,36 @@ function addRow(btn) {
   saveLayout();
 }
 
+// ===== 手機縮放 A4 =====
+function updatePaperScale() {
+  const paper = document.getElementById('paper');
+  if (!paper) return;
+  const screenW = window.innerWidth;
+  if (screenW >= 900) {
+    paper.style.setProperty('--paper-scale', '1');
+    paper.style.transform = '';
+    paper.style.marginBottom = '';
+    paper.style.margin = '';
+    return;
+  }
+  const available = Math.max(280, screenW - 12);
+  const paperPx = mmToPx(210);
+  const scale = Math.min(1, available / paperPx);
+  paper.style.setProperty('--paper-scale', String(scale));
+  paper.style.transform = 'scale(' + scale + ')';
+  paper.style.marginBottom = (297 * (scale - 1)) + 'mm';
+}
+
 // ===== 初始化 =====
 document.addEventListener('DOMContentLoaded', function() {
   loadLayout();
-  // 還原網格顯示狀態
+
   if (localStorage.getItem('gridVisible') === '1') {
     document.getElementById('paper').classList.add('show-grid');
     document.getElementById('gridToggle').textContent = '⊞ 隱藏網格';
     document.getElementById('gridToggle').classList.add('active');
   }
-  // 為每個表格卡片加上「+ 新增列」按鈕
+
   document.querySelectorAll('.card .table-body').forEach(body => {
     const btn = document.createElement('button');
     btn.className = 'no-print add-row-btn';
@@ -595,7 +786,42 @@ document.addEventListener('DOMContentLoaded', function() {
     btn.onclick = function() { addRow(this); };
     body.parentElement.appendChild(btn);
   });
+
+  document.querySelectorAll('input[type=text]').forEach(inp => {
+    inp.addEventListener('input', function() {
+      clearTimeout(window._saveTimer);
+      window._saveTimer = setTimeout(saveLayout, 800);
+    });
+  });
+
+  const paper = document.getElementById('paper');
+  paper.addEventListener('mousedown', startDrag);
+  paper.addEventListener('touchstart', startDrag, { passive: false });
+  paper.addEventListener('mousedown', startResize);
+  paper.addEventListener('touchstart', startResize, { passive: false });
+
+  updatePaperScale();
+  window.addEventListener('resize', updatePaperScale);
+  window.addEventListener('orientationchange', () => setTimeout(updatePaperScale, 200));
+
+  window.addEventListener('beforeprint', () => {
+    const paper = document.getElementById('paper');
+    paper.style.transform = 'none';
+    paper.style.marginBottom = '0';
+    paper.style.margin = '0';
+    paper.style.setProperty('--paper-scale', '1');
+  });
+  window.addEventListener('afterprint', updatePaperScale);
 });
+
+function printPriceList() {
+  const paper = document.getElementById('paper');
+  paper.style.transform = 'none';
+  paper.style.marginBottom = '0';
+  paper.style.margin = '0';
+  paper.style.setProperty('--paper-scale', '1');
+  setTimeout(() => window.print(), 50);
+}
 </script>
 </body>
 </html>
