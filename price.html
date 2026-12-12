@@ -145,7 +145,7 @@
 
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   
-  /* ===== 完美列印設定 ===== */
+  /* ===== 完美列印設定 (90% A4 尺寸) ===== */
   @media print {
     @page { 
       size: A4 portrait; 
@@ -173,12 +173,15 @@
       display: block !important;
     }
 
-    /* 重點：用 zoom 微縮，對抗 Safari 嘅白邊設定 */
+    /* 關鍵：用 zoom 設為 0.9 (即 90% 尺寸) */
     .a4-paper {
       transform: none !important;
-      margin: 0 auto !important; /* 保持置中 */
+      margin: 0 auto !important; 
       box-shadow: none !important;
-      zoom: 0.96 !important; /* 縮細 4%，確保就算有隱形白邊都塞得落一頁 */
+      zoom: 0.9 !important; 
+      /* 確保印出嚟嘅比例係 90% */
+      width: 100% !important; 
+      height: 100% !important;
     }
 
     /* 輸入框無邊框 */
