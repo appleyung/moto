@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>價目表</title>
+<title>價目表 (90% 縮放列印版)</title>
 <style>
   @page { size: A4; margin: 0; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -31,6 +31,7 @@
     padding: 10px 0 20px;
   }
 
+  /* 保持原本的 A4 尺寸 */
   .a4-paper {
     width: 210mm;
     height: 297mm;
@@ -145,11 +146,11 @@
 
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   
-  /* ===== 最安全、最原始嘅列印設定 ===== */
+  /* ===== 完美列印設定 (整體縮小至 90% 置中) ===== */
   @media print {
     @page { 
       size: A4 portrait; 
-      margin: 10mm !important; /* 預留四邊各 10mm 邊距，即係大約 90% 內容 */
+      margin: 0 !important; 
     }
 
     /* 隱藏所有 UI */
@@ -173,14 +174,22 @@
       display: block !important;
     }
 
-    /* 完全唔用 zoom/transform，交返俾瀏覽器自己縮放 */
+    /* 
+      關鍵在這裡：畫布保持 210mm，但用 transform 將佢同裡面所有嘢一齊縮到 90%。
+      scale(0.9) 會令寬度變成 189mm，高度 267.3mm。
+      利用 margin 將佢置中，確保唔會爆去第二頁。
+    */
     .a4-paper {
-      transform: none !important;
-      margin: 0 !important; 
+      transform: scale(0.9) !important;
+      transform-origin: top left !important;
+      margin: 0 !important;
+      /* 計算 A4 留白：左邊距 (210-189)/2 = 10.5mm，上邊距 (297-267.3)/2 = 14.85mm */
+      position: absolute !important;
+      left: 10.5mm !important;
+      top: 14.85mm !important;
       box-shadow: none !important;
-      /* 我哋改為將紙張實體尺寸設定為 100% 可列印範圍 */
-      width: 100% !important; 
-      height: 100% !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
 
     /* 輸入框無邊框 */
@@ -772,7 +781,7 @@ function addRow(btn) {
   saveLayout();
 }
 
-// ===== 手機縮放 A4 =====
+// ===== 手機縮放預覽 =====
 function updatePaperScale() {
   const paper = document.getElementById('paper');
   if (!paper) return;
@@ -785,7 +794,7 @@ function updatePaperScale() {
     return;
   }
   const available = Math.max(280, screenW - 12);
-  const paperPx = mmToPx(210);
+  const paperPx = mmToPx(210); // 螢幕預覽保持 210mm
   const scale = Math.min(1, available / paperPx);
   paper.style.setProperty('--paper-scale', String(scale));
   paper.style.transform = 'scale(' + scale + ')';
@@ -829,9 +838,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
   window.addEventListener('beforeprint', () => {
     const paper = document.getElementById('paper');
-    paper.style.transform = 'none';
-    paper.style.marginBottom = '0';
-    paper.style.margin = '0';
+    paper.style.transform = '';
+    paper.style.marginBottom = '';
+    paper.style.margin = '';
     paper.style.setProperty('--paper-scale', '1');
   });
   window.addEventListener('afterprint', updatePaperScale);
@@ -839,9 +848,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function printPriceList() {
   const paper = document.getElementById('paper');
-  paper.style.transform = 'none';
-  paper.style.marginBottom = '0';
-  paper.style.margin = '0';
+  paper.style.transform = '';
+  paper.style.marginBottom = '';
+  paper.style.margin = '';
   paper.style.setProperty('--paper-scale', '1');
   setTimeout(() => window.print(), 50);
 }
