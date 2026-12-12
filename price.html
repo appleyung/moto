@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>價目表</title>
+<title>價目表 (動態高度縮放列印版)</title>
 <style>
   @page { size: A4; margin: 0; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -146,7 +146,7 @@
 
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   
-  /* ===== 最簡潔列印設定 (直接跟隨要求：Top 1mm、左右置中) ===== */
+  /* ===== 列印設定 ===== */
   @media print {
     @page { 
       size: A4 portrait; 
@@ -175,16 +175,17 @@
     }
 
     /* 
-      取消所有縮放，直接印出 210mm x 297mm。
-      按要求：top 設為 1mm；使用 left 50% + translateX 進行左右置中。
+      列印定位：top 1mm、左右置中。
+      (縮放比例會由 JS 喺列印前動態計出並寫入 --print-scale)
     */
     .a4-paper {
-      transform: none !important;
+      transform: scale(var(--print-scale, 1)) !important;
+      transform-origin: top center !important;
       margin: 0 !important;
       position: absolute !important;
       top: 1mm !important;
       left: 50% !important;
-      margin-left: -105mm !important; /* 210mm 的一半，實現精準置中 */
+      margin-left: -105mm !important; /* 210mm 的一半，確保置中 */
       
       box-shadow: none !important;
       page-break-inside: avoid !important;
@@ -849,13 +850,47 @@ document.addEventListener('DOMContentLoaded', function() {
   window.addEventListener('afterprint', updatePaperScale);
 });
 
+// ===== 核心列印功能：動態計算縮放 =====
 function printPriceList() {
   const paper = document.getElementById('paper');
+  
+  // 1. 先恢復螢幕預覽嘅狀態（取消手機嘅縮放 transform）
   paper.style.transform = '';
   paper.style.marginBottom = '';
   paper.style.margin = '';
   paper.style.setProperty('--paper-scale', '1');
-  setTimeout(() => window.print(), 50);
+
+  // 2. 搵出所有卡片中最底嘅位置 (Y 坐標 + 高度)
+  let maxBottom = 0;
+  document.querySelectorAll('.card').forEach(card => {
+    // 轉換 mm 做 px 進行計算
+    const topPx = mmToPx(parseFloat(card.style.top) || card.offsetTop / (96/25.4));
+    const heightPx = card.offsetHeight;
+    // 如果係新拉出嚟嘅 px 值，直接用 offsetTop
+    const actualBottom = card.offsetTop + card.offsetHeight;
+    if (actualBottom > maxBottom) maxBottom = actualBottom;
+  });
+
+  // A4 紙張高度 (297mm 轉做 px)，減去頂部 1mm 留白
+  const a4HeightPx = mmToPx(297);
+  const topMarginPx = mmToPx(1); // 頂部設為 1mm
+  const availableHeight = a4HeightPx - topMarginPx;
+
+  // 3. 計算所需嘅縮放比例
+  let scale = 1;
+  if (maxBottom > availableHeight) {
+    scale = availableHeight / maxBottom;
+    // 預留少少安全邊距，乘 0.98 避免四捨五入誤差
+    scale = scale * 0.98;
+  }
+
+  // 4. 將計出嚟嘅比例寫入 CSS 變數 --print-scale
+  paper.style.setProperty('--print-scale', scale.toFixed(3));
+
+  // 5. 延遲少少等瀏覽器套用變數，然後列印
+  setTimeout(() => {
+    window.print();
+  }, 100);
 }
 </script>
 </body>
