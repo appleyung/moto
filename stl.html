@@ -845,31 +845,29 @@
         <div id="objectList" class="object-list"></div>
       </section>
 
-      <!-- 位置 -->
+      <!-- 位置：左 − ｜ 滑桿 ｜ 右 + -->
       <section class="group">
         <div class="col-title">位置（0.1 吸附，±250）</div>
-        <div class="row-sm">
+        <div class="row-sm" id="nudgeRow">
+          <button type="button" class="nudge-btn" data-axis="x" data-dir="-1" style="flex:0 0 36px;">X−</button>
           <label class="k">X</label>
           <input type="range" id="posX" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="posXn" class="num-input" value="0" step="0.1" min="-250" max="250">
+          <button type="button" class="nudge-btn" data-axis="x" data-dir="1" style="flex:0 0 36px;">X+</button>
         </div>
         <div class="row-sm">
+          <button type="button" class="nudge-btn" data-axis="y" data-dir="-1" style="flex:0 0 36px;">Y−</button>
           <label class="k">Y</label>
           <input type="range" id="posY" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="posYn" class="num-input" value="0" step="0.1" min="-250" max="250">
+          <button type="button" class="nudge-btn" data-axis="y" data-dir="1" style="flex:0 0 36px;">Y+</button>
         </div>
         <div class="row-sm">
+          <button type="button" class="nudge-btn" data-axis="z" data-dir="-1" style="flex:0 0 36px;">Z−</button>
           <label class="k">Z</label>
           <input type="range" id="posZ" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="posZn" class="num-input" value="0" step="0.1" min="-250" max="250">
-        </div>
-        <div class="nudge-row" id="nudgeRow">
-          <button type="button" class="nudge-btn" data-axis="x" data-dir="-1">X−</button>
-          <button type="button" class="nudge-btn" data-axis="y" data-dir="-1">Y−</button>
-          <button type="button" class="nudge-btn" data-axis="z" data-dir="-1">Z−</button>
-          <button type="button" class="nudge-btn" data-axis="x" data-dir="1">X+</button>
-          <button type="button" class="nudge-btn" data-axis="y" data-dir="1">Y+</button>
-          <button type="button" class="nudge-btn" data-axis="z" data-dir="1">Z+</button>
+          <button type="button" class="nudge-btn" data-axis="z" data-dir="1" style="flex:0 0 36px;">Z+</button>
         </div>
         <div class="nudge-tools">
           <button type="button" id="btnMicroNudge" aria-pressed="false">微移動 ±0.1</button>
@@ -897,29 +895,47 @@
         </div>
       </section>
 
-      <!-- 旋轉 -->
+      <!-- 旋轉：同移動一樣左右 ±，軸可單選，角度有正負 -->
       <section class="group">
-        <div class="col-title">旋轉（度，吸附 0/30/45/90）</div>
+        <div class="col-title">旋轉（度）</div>
         <div class="row-sm">
-          <label class="k">X</label>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="x" data-dir="-1" style="flex:0 0 36px;">X−</button>
+          <button type="button" class="btn align-btn rot-axis-btn primary" data-axis="x" style="flex:0 0 36px;min-height:32px;padding:0;">X</button>
           <input type="range" id="rotX" min="-180" max="180" step="1" value="0">
           <input type="number" id="rotXn" class="num-input" value="0" step="1">
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="x" data-dir="1" style="flex:0 0 36px;">X+</button>
         </div>
         <div class="row-sm">
-          <label class="k">Y</label>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="y" data-dir="-1" style="flex:0 0 36px;">Y−</button>
+          <button type="button" class="btn align-btn rot-axis-btn" data-axis="y" style="flex:0 0 36px;min-height:32px;padding:0;">Y</button>
           <input type="range" id="rotY" min="-180" max="180" step="1" value="0">
           <input type="number" id="rotYn" class="num-input" value="0" step="1">
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="y" data-dir="1" style="flex:0 0 36px;">Y+</button>
         </div>
         <div class="row-sm">
-          <label class="k">Z</label>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="z" data-dir="-1" style="flex:0 0 36px;">Z−</button>
+          <button type="button" class="btn align-btn rot-axis-btn" data-axis="z" style="flex:0 0 36px;min-height:32px;padding:0;">Z</button>
           <input type="range" id="rotZ" min="-180" max="180" step="1" value="0">
           <input type="number" id="rotZn" class="num-input" value="0" step="1">
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="z" data-dir="1" style="flex:0 0 36px;">Z+</button>
         </div>
-        <div class="align-btns" style="margin-top:6px;">
-          <button type="button" class="btn align-btn rot-snap-btn" data-deg="0">0°</button>
-          <button type="button" class="btn align-btn rot-snap-btn" data-deg="30">30°</button>
-          <button type="button" class="btn align-btn rot-snap-btn" data-deg="45">45°</button>
-          <button type="button" class="btn align-btn rot-snap-btn" data-deg="90">90°</button>
+        <div style="font-size:11px;color:var(--muted);margin:6px 0 4px;">選定軸後，快速加減角度：</div>
+        <div class="align-btns">
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-90">−90°</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-45">−45°</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-30">−30°</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-15">−15°</button>
+        </div>
+        <div class="align-btns" style="margin-top:4px;">
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="15">+15°</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="30">+30°</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="45">+45°</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="90">+90°</button>
+        </div>
+        <div class="align-btns" style="margin-top:4px;">
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-5">−5°</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="5">+5°</button>
+          <button type="button" class="btn align-btn rot-snap-btn" data-deg="0">軸歸零</button>
         </div>
       </section>
 
@@ -961,17 +977,44 @@
 
       <!-- 剖面 -->
       <section class="group">
-        <div class="group-title">剖面檢視</div>
+        <div class="group-title">剖面檢視（由上向下）</div>
         <div class="row-sm">
           <label class="switch"><input type="checkbox" id="clipOn"> 開啟</label>
           <select id="clipAxis" aria-label="剖面軸向" style="flex:0 0 60px; height:28px;">
             <option value="x">X 軸</option>
-            <option value="y">Y 軸</option>
-            <option value="z" selected>Z 軸</option>
+            <option value="y" selected>Y 軸</option>
+            <option value="z">Z 軸</option>
           </select>
-          <input type="range" id="clipPos" min="-100" max="100" step="0.1" value="0">
+          <input type="range" id="clipPos" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="clipPosn" class="num-input" value="0" step="0.1">
         </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">上限取全場景各軸最遠點；開啟時由該軸最高處向下剖開</div>
+      </section>
+
+      <!-- 內部填充（FDM 切片邏輯） -->
+      <section class="group">
+        <div class="group-title">內部填充（FDM・層高 0.2mm）</div>
+        <div id="fillLayerInfo" style="font-size:12px;color:#ffe066;font-weight:600;margin-bottom:6px;">層數：—（請先套用填充）</div>
+        <div id="fillProgressBarWrap" style="display:none;margin-bottom:8px;">
+          <div style="height:8px;border-radius:4px;background:#1a2230;overflow:hidden;">
+            <div id="fillProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#3b82f6,#60a5fa);transition:width 0.1s;"></div>
+          </div>
+          <div id="fillProgressText" style="font-size:12px;color:#93c5fd;margin-top:4px;font-weight:600;">準備中…</div>
+        </div>
+        <div class="align-btns" id="fillPatternRow" style="margin-bottom:8px;">
+          <button type="button" class="btn align-btn fill-pat-btn" data-pattern="grid">格線</button>
+          <button type="button" class="btn align-btn fill-pat-btn primary" data-pattern="tri">三角形</button>
+          <button type="button" class="btn align-btn fill-pat-btn" data-pattern="hex">蜂巢</button>
+        </div>
+        <div class="align-btns" id="fillDensityRow">
+          <button type="button" class="btn align-btn fill-den-btn" data-fill="5">5%</button>
+          <button type="button" class="btn align-btn fill-den-btn" data-fill="15">15%</button>
+          <button type="button" class="btn align-btn fill-den-btn" data-fill="30">30%</button>
+          <button type="button" class="btn align-btn fill-den-btn" data-fill="50">50%</button>
+          <button type="button" class="btn align-btn fill-den-btn" data-fill="75">75%</button>
+          <button type="button" class="btn align-btn fill-den-btn primary" data-fill="100">100%</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">實體薄牆填充（非 Line）。三角=等邊三角網；格線=井字格；蜂巢=六角無雙壁。外殼半透明、填充實色。含75%。100%=實心。</div>
       </section>
 
       <!-- 拉伸 -->
@@ -1601,9 +1644,17 @@ window.addEventListener('load', function() {
   var elWire = document.getElementById('wire');
   if (elWire) elWire.addEventListener('change', applyMaterial);
   var elClipOn = document.getElementById('clipOn');
-  if (elClipOn) elClipOn.addEventListener('change', applyClipAll);
+  if (elClipOn) elClipOn.addEventListener('change', function() {
+    if (elClipOn.checked && selected) setClipToObjectTop(selected);
+    applyClipAll();
+  });
   var elClipAxis = document.getElementById('clipAxis');
-  if (elClipAxis) elClipAxis.addEventListener('change', applyClipAll);
+  if (elClipAxis) elClipAxis.addEventListener('change', function() {
+    if (selected && document.getElementById('clipOn') && document.getElementById('clipOn').checked) {
+      setClipToObjectTop(selected);
+    }
+    applyClipAll();
+  });
 
   // 建模選單（頂部單一按鈕）
   (function setupModelMenu() {
@@ -1673,52 +1724,731 @@ window.addEventListener('load', function() {
     }, { passive: false });
 
 
-  // 填滿度：一次套用到所有可參數重建的文字物件
-  function applyFillDensityToAll(pct) {
-    globalFillDensity = pct;
-    var n = 0;
-    objects.forEach(function(obj) {
-      var r = obj.userData && obj.userData.recipe;
-      if (!r || r.kind !== 'prim' || r.shape !== 'text') return;
-      var p = r.params || {};
-      p.fill = pct;
-      r.params = p;
-      var pos = obj.position.clone();
-      var quat = obj.quaternion.clone();
-      var scl = obj.scale.clone();
-      var geo = buildExtrudedTextGeometry(p.text || 'A', p.cw || 8, p.ch || 8, p.t || 4, p.slots || 15, pct);
-      if (!geo) return;
-      if (obj.geometry) obj.geometry.dispose();
-      obj.geometry = geo;
-      obj.position.copy(pos);
-      obj.quaternion.copy(quat);
-      obj.scale.copy(scl);
-      obj.updateMatrixWorld(true);
-      n++;
+
+  var globalFillPattern = 'tri';
+
+  function ensureSolidBackup(obj) {
+    if (!obj || !obj.geometry) return;
+    // 只備份一次「未填充」原模，之後唔好覆蓋
+    if (!obj.userData._solidGeo) {
+      obj.userData._solidGeo = obj.geometry.clone();
+      obj.userData._solidGeo.computeBoundingBox();
+    }
+  }
+
+
+  function clearInfillChild(target) {
+    if (!target || !target.userData) return;
+    if (target.userData.infillMesh) {
+      try {
+        target.remove(target.userData.infillMesh);
+        if (target.userData.infillMesh.geometry) target.userData.infillMesh.geometry.dispose();
+        if (target.userData.infillMesh.material) {
+          var m = target.userData.infillMesh.material;
+          if (Array.isArray(m)) m.forEach(function(x) { try { x.dispose(); } catch (e) {} });
+          else try { m.dispose(); } catch (e2) {}
+        }
+      } catch (e3) {}
+      target.userData.infillMesh = null;
+    }
+    // 清走任何名為 __infill__ 的子物件
+    var toRemove = [];
+    target.traverse(function(ch) {
+      if (ch !== target && (ch.name === '__infill__' || ch.userData.isInfill)) toRemove.push(ch);
     });
-    if (selectionBox) updateSelectionVisual();
-    updateSceneSizeHud();
-    return n;
+    toRemove.forEach(function(ch) {
+      try {
+        if (ch.parent) ch.parent.remove(ch);
+        if (ch.geometry) ch.geometry.dispose();
+      } catch (e4) {}
+    });
+  }
+
+  function forceOuterShellVisible(target) {
+    if (!target) return;
+    target.visible = true;
+    target.renderOrder = 2;
+    target.traverse(function(ch) {
+      if (!ch.isMesh || ch.userData.isInfill) return;
+      if (ch.material) {
+        var mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach(function(mat) {
+          mat.transparent = false;
+          mat.opacity = 1;
+          mat.depthWrite = true;
+          mat.depthTest = true;
+          mat.wireframe = false;
+          mat.side = THREE.DoubleSide;
+          mat.needsUpdate = true;
+        });
+      }
+    });
+  }
+
+  function restoreSolidGeometry(target) {
+    if (!target) return false;
+    ensureSolidBackup(target);
+    var solid = target.userData._solidGeo;
+    if (!solid) return false;
+    clearInfillChild(target);
+    if (target.geometry && target.geometry !== solid) {
+      try { target.geometry.dispose(); } catch (e) {}
+    }
+    target.geometry = solid.clone();
+    target.geometry.computeVertexNormals();
+    target.geometry.computeBoundingBox();
+    forceOuterShellVisible(target);
+    target.updateMatrixWorld(true);
+    return true;
+  }
+
+  function pointInsideMeshLocal(probeMesh, x, y, z) {
+    var origin = new THREE.Vector3(x, y, z);
+    var dirs = [
+      new THREE.Vector3(1, 0.03, 0.07).normalize(),
+      new THREE.Vector3(-0.2, 1, 0.05).normalize(),
+      new THREE.Vector3(0.05, -0.15, 1).normalize()
+    ];
+    var votes = 0;
+    for (var d = 0; d < dirs.length; d++) {
+      var rc = new THREE.Raycaster(origin, dirs[d], 0, 1e6);
+      var hits = rc.intersectObject(probeMesh, false);
+      if (hits.length % 2 === 1) votes++;
+    }
+    return votes >= 2;
+  }
+
+  function mergeBoxList(geos, keepSource) {
+    if (!geos.length) return null;
+    var merged = null;
+    var batch = [];
+    function flush() {
+      if (!batch.length) return;
+      var part = null;
+      try {
+        if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries)
+          part = THREE.BufferGeometryUtils.mergeBufferGeometries(batch, false);
+      } catch (e) { part = null; }
+      if (!part) {
+        // keepSource 時 clone 第一個
+        part = keepSource ? batch[0].clone() : batch[0];
+      }
+      if (!keepSource) {
+        for (var i = 0; i < batch.length; i++) {
+          if (batch[i] !== part) try { batch[i].dispose(); } catch (e2) {}
+        }
+      }
+      batch = [];
+      if (!merged) merged = part;
+      else {
+        var both = null;
+        try { both = THREE.BufferGeometryUtils.mergeBufferGeometries([merged, part], false); } catch (e3) { both = null; }
+        if (both) {
+          if (!keepSource) {
+            if (merged !== both) try { merged.dispose(); } catch (e4) {}
+            if (part !== both) try { part.dispose(); } catch (e5) {}
+          }
+          merged = both;
+        }
+      }
+    }
+    for (var g = 0; g < geos.length; g++) {
+      batch.push(geos[g]);
+      if (batch.length >= 200) flush();
+    }
+    flush();
+    if (merged) {
+      merged.computeVertexNormals();
+      merged.computeBoundingBox();
+    }
+    return merged;
+  }
+
+
+
+  var FDM_LAYER_H = 0.2; // mm
+
+
+
+  // FDM 式：每層 0.2mm —— 外圍壁 + 內部填充；onProgress(done, total) 回報進度
+  function buildInteriorInfillOnly(solidGeo, fillPct, pattern, onProgress) {
+    fillPct = Math.max(5, Math.min(99, fillPct || 15));
+    pattern = pattern || 'tri';
+
+    var probe = new THREE.Mesh(solidGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    probe.frustumCulled = false;
+    solidGeo.computeBoundingBox();
+    var bb = solidGeo.boundingBox;
+    if (!bb || bb.isEmpty()) return null;
+
+    var size = new THREE.Vector3();
+    bb.getSize(size);
+    var y0 = bb.min.y;
+    var y1 = bb.max.y;
+    var height = y1 - y0;
+    if (height < FDM_LAYER_H * 2) return null;
+
+    // 徑向內縮（保護外殼曲線），唔影響層高起點
+    var wallT = Math.max(0.6, Math.min(1.5, Math.min(size.x, size.z) * 0.1));
+    var layerH = FDM_LAYER_H;
+    // 線寬約 0.4mm（接近 FDM 擠出線寬）
+    var lineW = 0.5; // 實體薄牆厚度（對應噴嘴擠出寬）
+    // 面積密度：單向平行線 coverage ≈ lineW/spacing
+    // 三角形三向網約乘 1.5～2（有重疊），目標 fillPct% 實心面積
+    // spacing ≈ (lineW * k) / (fillPct/100)
+    // 密度 → 線距：% 愈高線距愈細（50% 好密、15% 較疏）
+    var dens = Math.max(0.05, Math.min(0.99, fillPct / 100));
+    // 單向 coverage≈lineW/spacing；三向網約 ×1.2 有效覆蓋
+    var spacing = lineW / dens;
+    spacing = Math.max(lineW * 1.05, Math.min(10.0, spacing));
+
+    var layers = Math.max(1, Math.floor(height / layerH));
+    if (layers > 400) {
+      layerH = height / 400;
+      layers = 400;
+    }
+
+    var geos = [];
+    var pad = wallT * 0.5;
+    var xMin = bb.min.x + pad, xMax = bb.max.x - pad;
+    var zMin = bb.min.z + pad, zMax = bb.max.z - pad;
+
+    function inside(x, y, z) {
+      return pointInsideMeshLocal(probe, x, y, z);
+    }
+
+    function addSeg(y, sx, sz, ex, ez, width) {
+      width = width || lineW;
+      var segLen = Math.hypot(ex - sx, ez - sz);
+      if (segLen < 0.12) return;
+      var mx = (sx + ex) / 2;
+      var mz = (sz + ez) / 2;
+      var ang = Math.atan2(ez - sz, ex - sx);
+      var box = new THREE.BoxGeometry(segLen, layerH, width); // 每層線高 = 層高 0.2mm
+      var mat = new THREE.Matrix4();
+      var q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang);
+      mat.compose(new THREE.Vector3(mx, y, mz), q, new THREE.Vector3(1, 1, 1));
+      box.applyMatrix4(mat);
+      geos.push(box);
+    }
+
+    function addSegmentsAlongLine(y, x0, z0, x1, z1, width) {
+      var len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 0.01) return;
+      var steps = Math.max(2, Math.ceil(len / 0.3));
+      var inRun = false, runS = 0;
+      var i, t, px, pz;
+      for (i = 0; i <= steps; i++) {
+        t = i / steps;
+        px = x0 + (x1 - x0) * t;
+        pz = z0 + (z1 - z0) * t;
+        var ok = inside(px, y, pz);
+        if (ok && !inRun) { inRun = true; runS = t; }
+        if ((!ok || i === steps) && inRun) {
+          var t1 = (ok && i === steps) ? t : t;
+          if (t1 - runS > 0.015) {
+            addSeg(y,
+              x0 + (x1 - x0) * runS, z0 + (z1 - z0) * runS,
+              x0 + (x1 - x0) * t1, z0 + (z1 - z0) * t1, width);
+          }
+          inRun = false;
+        }
+      }
+    }
+
+    function addPerimeterWalls(y) {
+      var cell = Math.max(0.4, Math.min(wallT * 0.9, spacing * 0.45));
+      var nx = Math.max(4, Math.ceil((xMax - xMin) / cell));
+      var nz = Math.max(4, Math.ceil((zMax - zMin) / cell));
+      if (nx * nz > 8000) {
+        cell *= Math.sqrt((nx * nz) / 8000);
+        nx = Math.max(4, Math.ceil((xMax - xMin) / cell));
+        nz = Math.max(4, Math.ceil((zMax - zMin) / cell));
+      }
+      var dx = (xMax - xMin) / nx;
+      var dz = (zMax - zMin) / nz;
+      var grid = new Uint8Array(nx * nz);
+      function gid(i, k) { return k * nx + i; }
+      var i, k;
+      for (k = 0; k < nz; k++) {
+        for (i = 0; i < nx; i++) {
+          if (inside(xMin + (i + 0.5) * dx, y, zMin + (k + 0.5) * dz)) grid[gid(i, k)] = 1;
+        }
+      }
+      function on(i, k) {
+        if (i < 0 || k < 0 || i >= nx || k >= nz) return false;
+        return grid[gid(i, k)] === 1;
+      }
+      for (k = 0; k < nz; k++) {
+        for (i = 0; i < nx; i++) {
+          if (!on(i, k)) continue;
+          var xa = xMin + i * dx, xb = xMin + (i + 1) * dx;
+          var za = zMin + k * dz, zb = zMin + (k + 1) * dz;
+          if (!on(i - 1, k)) addSeg(y, xa, za, xa, zb, wallT);
+          if (!on(i + 1, k)) addSeg(y, xb, za, xb, zb, wallT);
+          if (!on(i, k - 1)) addSeg(y, xa, za, xb, za, wallT);
+          if (!on(i, k + 1)) addSeg(y, xa, zb, xb, zb, wallT);
+        }
+      }
+    }
+
+    function fillOneLayer(li) {
+      // 由底部第 1 層開始：y = y0 + 0.1, 0.3, 0.5...（層高 0.2）
+      var y = y0 + (li + 0.5) * layerH;
+      if (y < y0 || y > y1) return;
+      // 徑向內縮避免穿出外殼；唔再跳過底部／頂部層
+      var ix0 = xMin + wallT, ix1 = xMax - wallT;
+      var iz0 = zMin + wallT, iz1 = zMax - wallT;
+      if (ix1 - ix0 < lineW * 2 || iz1 - iz0 < lineW * 2) {
+        // 極窄截面：仍嘗試用更小內縮
+        ix0 = xMin + lineW; ix1 = xMax - lineW;
+        iz0 = zMin + lineW; iz1 = zMax - lineW;
+      }
+      if (ix1 - ix0 < lineW || iz1 - iz0 < lineW) return;
+      var x, z;
+      if (pattern === 'grid') {
+        // 網狀 Grid：0° + 90° 實體薄牆交叉 → 俯視正方形井字格
+        for (x = ix0; x <= ix1 + 1e-6; x += spacing) {
+          addSegmentsAlongLine(y, x, iz0, x, iz1, lineW);
+        }
+        for (z = iz0; z <= iz1 + 1e-6; z += spacing) {
+          addSegmentsAlongLine(y, ix0, z, ix1, z, lineW);
+        }
+      } else if (pattern === 'hex') {
+        // 蜂巢：正六角 unique edges（無雙倍壁）
+        var hexR = Math.max(lineW * 1.8, spacing * 0.55);
+        var hexW = Math.sqrt(3) * hexR;
+        var hexH = 1.5 * hexR;
+        var edgeSet = {};
+        function edgeKey(ax, az, bx, bz) {
+          var r = function(v) { return Math.round(v * 500) / 500; };
+          var a1 = r(ax), a2 = r(az), b1 = r(bx), b2 = r(bz);
+          if (a1 < b1 || (a1 === b1 && a2 <= b2)) return a1 + ',' + a2 + '|' + b1 + ',' + b2;
+          return b1 + ',' + b2 + '|' + a1 + ',' + a2;
+        }
+        function addHexEdges(hcx, hcz) {
+          var verts = [], hi;
+          for (hi = 0; hi < 6; hi++) {
+            var ha = (Math.PI / 3) * hi - Math.PI / 6; // flat-top
+            verts.push([hcx + hexR * Math.cos(ha), hcz + hexR * Math.sin(ha)]);
+          }
+          for (hi = 0; hi < 6; hi++) {
+            var hj = (hi + 1) % 6;
+            var hk = edgeKey(verts[hi][0], verts[hi][1], verts[hj][0], verts[hj][1]);
+            if (edgeSet[hk]) continue;
+            edgeSet[hk] = 1;
+            addSegmentsAlongLine(y, verts[hi][0], verts[hi][1], verts[hj][0], verts[hj][1], lineW);
+          }
+        }
+        var row = 0;
+        for (z = iz0 - hexH; z <= iz1 + hexH + 1e-6; z += hexH, row++) {
+          var xOff = (row % 2) * (hexW * 0.5);
+          for (x = ix0 - hexW + xOff; x <= ix1 + hexW + 1e-6; x += hexW) {
+            addHexEdges(x, z);
+          }
+        }
+      } else {
+        // 三角形：0°/60°/120° 三組平行薄牆，共用原點與線距
+        // 交點精準重疊 → 等邊三角網（非 tri-hex）
+        var sp = spacing;
+        var dirs = [0, Math.PI / 3, 2 * Math.PI / 3];
+        var tcx = (ix0 + ix1) / 2;
+        var tcz = (iz0 + iz1) / 2;
+        tcx = Math.round(tcx / sp) * sp;
+        tcz = Math.round(tcz / sp) * sp;
+        var rad = Math.hypot(ix1 - ix0, iz1 - iz0) + sp * 2;
+        var maxN = Math.ceil(rad / sp) + 2;
+        var d, n, ang, ca, sa, px, pz;
+        for (d = 0; d < 3; d++) {
+          ang = dirs[d];
+          ca = Math.cos(ang);
+          sa = Math.sin(ang);
+          px = -sa;
+          pz = ca;
+          for (n = -maxN; n <= maxN; n++) {
+            var ox = tcx + px * (n * sp);
+            var oz = tcz + pz * (n * sp);
+            addSegmentsAlongLine(y, ox - ca * rad, oz - sa * rad, ox + ca * rad, oz + sa * rad, lineW);
+          }
+        }
+      }
+    }
+
+    // 同步模式（無 callback）
+    if (typeof onProgress !== 'function') {
+      for (var li = 0; li < layers; li++) {
+        fillOneLayer(li);
+        if (geos.length > 28000) break;
+      }
+      var merged = mergeBoxList(geos);
+      if (merged) {
+        merged.userData = { fdmLayers: layers, fdmLayerH: layerH, fdmPattern: pattern };
+      }
+      return merged;
+    }
+
+    // 非同步：逐批生成，可邊生成邊顯示
+    // onProgress(cur, total)
+    // onBatch(batchGeo) 每批完成嘅實體網格（可即時加去場景）
+    // doneCb(allMergedOrNull)
+    return {
+      layers: layers,
+      layerH: layerH,
+      run: function(doneCb, onBatch) {
+        var li = 0;
+        var batchGeos = [];
+        function step() {
+          var batch = 2; // 每批 2 層，保持介面流暢
+          var end = Math.min(layers, li + batch);
+          batchGeos = [];
+          var startLen = geos.length;
+          for (; li < end; li++) {
+            fillOneLayer(li);
+            if (geos.length > 28000) { li = layers; break; }
+          }
+          // 本批新增嘅 geometry
+          var added = geos.slice(startLen);
+          if (added.length && typeof onBatch === 'function') {
+            var part = mergeBoxList(added, true); // keepSource：唔 dispose 原件
+            if (part) onBatch(part, Math.min(li, layers), layers);
+          }
+          onProgress(Math.min(li, layers), layers);
+          if (li < layers) {
+            setTimeout(step, 0); // 交還瀏覽器處理觸控／繪製
+          } else {
+            var merged = null;
+            try {
+              if (geos.length) merged = mergeBoxList(geos);
+            } catch (e) { merged = null; }
+            if (merged) {
+              merged.userData = { fdmLayers: layers, fdmLayerH: layerH, fdmPattern: pattern };
+            }
+            doneCb(merged);
+          }
+        }
+        step();
+      }
+    };
+  }
+
+  function buildShapePlusInfill(solidGeo, fillPct, pattern) {
+    if (fillPct >= 100) {
+      var full = solidGeo.clone();
+      full.userData = { fdmLayers: Math.max(1, Math.floor((function(){
+        solidGeo.computeBoundingBox();
+        var bb = solidGeo.boundingBox;
+        return bb ? (bb.max.y - bb.min.y) / FDM_LAYER_H : 1;
+      })())), fdmLayerH: FDM_LAYER_H, fdmSolid: true };
+      return full;
+    }
+    var outer = solidGeo.clone();
+    var inf = buildInteriorInfillOnly(solidGeo, fillPct, pattern);
+    if (!inf) return outer;
+    var merged = null;
+    try {
+      if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries)
+        merged = THREE.BufferGeometryUtils.mergeBufferGeometries([outer, inf], false);
+    } catch (e) { merged = null; }
+    if (!merged) {
+      try { inf.dispose(); } catch (e2) {}
+      return outer;
+    }
+    try { outer.dispose(); } catch (e3) {}
+    var layers = (inf.userData && inf.userData.fdmLayers) || 0;
+    try { inf.dispose(); } catch (e4) {}
+    merged.computeVertexNormals();
+    merged.computeBoundingBox();
+    merged.userData = { fdmLayers: layers, fdmLayerH: FDM_LAYER_H };
+    return merged;
+  }
+
+
+  var fillBusy = false;
+
+  function showFillProgress(cur, total, pct, pattern) {
+    var wrap = document.getElementById('fillProgressBarWrap');
+    var bar = document.getElementById('fillProgressBar');
+    var txt = document.getElementById('fillProgressText');
+    var info = document.getElementById('fillLayerInfo');
+    if (wrap) wrap.style.display = 'block';
+    // 進度期間隱藏重複嘅 info 行，只留一行
+    if (info) info.style.display = 'none';
+    var p = total > 0 ? Math.round((cur / total) * 100) : 0;
+    if (bar) bar.style.width = p + '%';
+    var msg = (pct || globalFillDensity) + '% · 第 ' + cur + '/' + total + ' 層';
+    if (pattern) msg += ' · ' + pattern;
+    msg += (cur < total ? '（生成中…）' : '（完成）');
+    if (txt) txt.textContent = msg;
+  }
+
+  function hideFillProgressSoon() {
+    setTimeout(function() {
+      var wrap = document.getElementById('fillProgressBarWrap');
+      // 保留最後狀態，唔即刻隱藏，方便睇結果
+    }, 500);
+  }
+
+  function applyFillDensityToAll(pct, pattern) {
+    if (fillBusy) {
+      toast('填充仍在生成，請稍候…');
+      return 0;
+    }
+    globalFillDensity = pct;
+    if (pattern) globalFillPattern = pattern;
+    pattern = globalFillPattern || 'tri';
+
+    // 即時標示選中 %
+    var row = document.getElementById('fillDensityRow');
+    if (row) {
+      row.querySelectorAll('.fill-den-btn').forEach(function(b) {
+        b.classList.toggle('primary', b.getAttribute('data-fill') === String(pct));
+      });
+    }
+
+    if (pct >= 100) {
+      var n = 0;
+      objects.forEach(function(obj) {
+        var target = obj.isMesh ? obj : null;
+        if (!target) {
+          obj.traverse(function(ch) {
+            if (!target && ch.isMesh && ch.geometry) target = ch;
+          });
+        }
+        if (!target) return;
+        var r = obj.userData && obj.userData.recipe;
+        if (r && r.kind === 'prim' && r.shape === 'text') {
+          var p = r.params || {};
+          p.fill = 100;
+          r.params = p;
+          var geoT = buildExtrudedTextGeometry(p.text || 'A', p.cw || 8, p.ch || 8, p.t || 4, p.slots || 15, 100);
+          if (geoT) {
+            if (obj.geometry) try { obj.geometry.dispose(); } catch (e) {}
+            obj.geometry = geoT;
+            n++;
+          }
+          return;
+        }
+        if (restoreSolidGeometry(target)) {
+          if (target.userData.infillMesh) {
+            try {
+              target.remove(target.userData.infillMesh);
+              if (target.userData.infillMesh.geometry) target.userData.infillMesh.geometry.dispose();
+            } catch (e) {}
+            target.userData.infillMesh = null;
+          }
+          n++;
+        }
+      });
+      showFillProgress(1, 1, 100, 'solid');
+      var info = document.getElementById('fillLayerInfo');
+      if (info) info.textContent = '實心原模 · 100%';
+      if (selectionBox) updateSelectionVisual();
+      updateSceneSizeHud();
+      toast('已還原完全實心（' + n + ' 個物件）');
+      return n;
+    }
+
+    // 非同步填充
+    fillBusy = true;
+    var targets = [];
+    objects.forEach(function(obj) {
+      var target = obj.isMesh && obj.geometry ? obj : null;
+      if (!target) {
+        obj.traverse(function(ch) {
+          if (!target && ch.isMesh && ch.geometry) target = ch;
+        });
+      }
+      if (!target) return;
+      var r = obj.userData && obj.userData.recipe;
+      if (r && r.kind === 'prim' && r.shape === 'text') {
+        targets.push({ obj: obj, target: obj, text: true });
+      } else {
+        ensureSolidBackup(target);
+        if (target.userData._solidGeo) targets.push({ obj: obj, target: target, text: false });
+      }
+    });
+
+    if (!targets.length) {
+      fillBusy = false;
+      toast('沒有可填充的物件');
+      return 0;
+    }
+
+    var ti = 0;
+    var totalDone = 0;
+
+    function nextTarget() {
+      if (ti >= targets.length) {
+        fillBusy = false;
+        if (selectionBox) updateSelectionVisual();
+        updateSceneSizeHud();
+        if (document.getElementById('clipOn') && document.getElementById('clipOn').checked) applyClipAll();
+        var info = document.getElementById('fillLayerInfo');
+        var txt = document.getElementById('fillProgressText');
+        var summary = pct + '% · 共 ' + (txt && txt.textContent ? '' : '') + pattern + ' · 完成';
+        // 讀最後進度文字
+        if (txt && txt.textContent) {
+          summary = txt.textContent.replace('（完成）', '').replace('（生成中…）', '') + '（完成）';
+        }
+        if (info) {
+          info.style.display = 'block';
+          info.textContent = summary;
+        }
+        if (txt) txt.textContent = summary;
+        toast('填充完成：' + totalDone + ' 個物件 · ' + pct + '% · ' + pattern);
+        hideFillProgressSoon();
+        return;
+      }
+      var item = targets[ti++];
+      if (item.text) {
+        var p = (item.obj.userData.recipe && item.obj.userData.recipe.params) || {};
+        p.fill = pct;
+        if (item.obj.userData.recipe) item.obj.userData.recipe.params = p;
+        var geoT = buildExtrudedTextGeometry(p.text || 'A', p.cw || 8, p.ch || 8, p.t || 4, p.slots || 15, pct);
+        if (geoT) {
+          if (item.obj.geometry) try { item.obj.geometry.dispose(); } catch (e) {}
+          item.obj.geometry = geoT;
+          totalDone++;
+        }
+        nextTarget();
+        return;
+      }
+
+      var solid = item.target.userData._solidGeo;
+      var job = buildInteriorInfillOnly(solid, pct, pattern, function(cur, total) {
+        showFillProgress(cur, total, pct, pattern);
+      });
+
+      if (!job || !job.run) {
+        var geoSync = buildInteriorInfillOnly(solid, pct, pattern);
+        restoreSolidGeometry(item.target);
+        forceOuterShellVisible(item.target);
+        if (geoSync) {
+          var mat2 = new THREE.MeshStandardMaterial({
+            color: 0xb8d4ff, transparent: true, opacity: 0.55,
+            depthWrite: false, side: THREE.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2
+          });
+          var infMesh2 = new THREE.Mesh(geoSync, mat2);
+          infMesh2.name = '__infill__';
+          infMesh2.userData.isInfill = true;
+          infMesh2.scale.set(0.92, 0.98, 0.92);
+          item.target.add(infMesh2);
+          item.target.userData.infillMesh = infMesh2;
+        }
+        totalDone++;
+        nextTarget();
+        return;
+      }
+
+      // —— 先顯示外殼（六角頭／螺牙），再逐層加填充 ——
+      restoreSolidGeometry(item.target);
+      clearInfillChild(item.target);
+      var outerMat0 = Array.isArray(item.target.material) ? item.target.material[0] : item.target.material;
+      if (outerMat0) {
+        outerMat0.transparent = true;
+        outerMat0.opacity = 0.35;
+        outerMat0.depthWrite = false;
+        outerMat0.wireframe = false;
+        outerMat0.side = THREE.DoubleSide;
+        outerMat0.needsUpdate = true;
+      }
+      item.target.renderOrder = 0;
+      item.target.visible = true;
+
+      var infMat = new THREE.MeshStandardMaterial({
+        color: 0xffe066,
+        metalness: 0.05,
+        roughness: 0.45,
+        transparent: false,
+        opacity: 1,
+        depthWrite: true,
+        side: THREE.DoubleSide
+      });
+      // 用 Group 逐批加線，令你可以睇住一層層出現
+      var infGroup = new THREE.Group();
+      infGroup.name = '__infill__';
+      infGroup.userData.isInfill = true;
+      infGroup.scale.set(0.94, 0.99, 0.94);
+      item.target.add(infGroup);
+      item.target.userData.infillMesh = infGroup;
+
+      showFillProgress(0, job.layers, pct, pattern);
+
+      job.run(function(infGeo) {
+        // 完成：可選擇合併（而家已有分批 mesh，保留 group 即可）
+        if (infGeo) {
+          // 最終用完整 merge 取代分批（較省 draw call）
+          while (infGroup.children.length) {
+            var ch = infGroup.children[0];
+            infGroup.remove(ch);
+            if (ch.geometry) try { ch.geometry.dispose(); } catch (e) {}
+          }
+          var finalMesh = new THREE.Mesh(infGeo, infMat);
+          finalMesh.userData.isInfill = true;
+          infGroup.add(finalMesh);
+          item.target.userData.fdmLayers = infGeo.userData && infGeo.userData.fdmLayers;
+          item.target.userData.fdmLayerH = infGeo.userData && infGeo.userData.fdmLayerH;
+          item.target.userData.fdmPattern = pattern;
+        }
+        // 保持外殼半透明
+        var om = Array.isArray(item.target.material) ? item.target.material[0] : item.target.material;
+        if (om) {
+          om.transparent = true;
+          om.opacity = 0.35;
+          om.depthWrite = false;
+          om.wireframe = false;
+          om.needsUpdate = true;
+        }
+        item.target.updateMatrixWorld(true);
+        totalDone++;
+        nextTarget();
+      }, function onBatch(partGeo, cur, total) {
+        // 即時加一批線到場景
+        if (!partGeo) return;
+        var mesh = new THREE.Mesh(partGeo, infMat);
+        mesh.userData.isInfill = true;
+        infGroup.add(mesh);
+        item.target.updateMatrixWorld(true);
+      });
+    }
+
+    nextTarget();
+    return targets.length;
   }
 
   (function setupFillDensity() {
     var row = document.getElementById('fillDensityRow');
+    var prow = document.getElementById('fillPatternRow');
+    if (prow) {
+      prow.addEventListener('click', function(e) {
+        var btn = e.target.closest('.fill-pat-btn');
+        if (!btn) return;
+        globalFillPattern = btn.getAttribute('data-pattern') || 'grid';
+        prow.querySelectorAll('.fill-pat-btn').forEach(function(b) {
+          b.classList.toggle('primary', b.getAttribute('data-pattern') === globalFillPattern);
+        });
+        // 若目前唔係 100%，用新圖案重渲
+        if (globalFillDensity < 100) {
+          applyFillDensityToAll(globalFillDensity, globalFillPattern);
+        } else {
+          toast('已選圖案「' + globalFillPattern + '」（請再選密度 <100% 生成填充）');
+        }
+      });
+    }
     if (!row) return;
     row.addEventListener('click', function(e) {
       var btn = e.target.closest('.fill-den-btn');
       if (!btn) return;
       var pct = parseInt(btn.getAttribute('data-fill'), 10);
+      // 即時着色
       row.querySelectorAll('.fill-den-btn').forEach(function(b) {
         b.classList.toggle('primary', b.getAttribute('data-fill') === String(pct));
       });
-      var n = applyFillDensityToAll(pct);
-      toast('填滿度 ' + pct + '%（已更新 ' + n + ' 個文字物件）');
-      if (document.getElementById('clipOn') && document.getElementById('clipOn').checked && selected) {
-        setClipToObjectTop(selected);
-        applyClipAll();
-      }
+      applyFillDensityToAll(pct, globalFillPattern);
     });
   })();
+
 
   (function setupScriptMode() {
     var btnJs = document.getElementById('scriptModeJs');
@@ -1792,43 +2522,96 @@ window.addEventListener('load', function() {
 
   // 位置微調：預設 ±1.0，開啟「微移動」後 ±0.1
   var microNudge = false;
-  var nudgeRow = document.getElementById('nudgeRow');
-  if (nudgeRow) {
-    nudgeRow.addEventListener('click', function(e) {
-      var btn = e.target.closest('.nudge-btn');
-      if (!btn) return;
+  // 位置列上的 ± 按鈕（X/Y/Z 各一列）
+  document.querySelectorAll('.nudge-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
       e.preventDefault();
       var axis = btn.getAttribute('data-axis');
       var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
       nudgeSelected(axis, dir);
     });
-    // 避免長按觸發 iPhone 放大鏡／雙擊縮放
-    nudgeRow.addEventListener('touchstart', function(e) {
-      if (e.target.closest('.nudge-btn')) e.preventDefault();
-    }, { passive: false });
-  }
+    btn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
+  });
 
-  // 旋轉常用角度：套用到目前聚焦軸（預設 Y）
+  // 旋轉：軸單選 + 左右 ± + 正負快速角度
   (function setupRotSnap() {
-    var lastAxis = 'y';
-    ['rotX', 'rotY', 'rotZ'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) el.addEventListener('pointerdown', function() {
-        lastAxis = id === 'rotX' ? 'x' : (id === 'rotY' ? 'y' : 'z');
+    var rotAxis = 'x';
+    var map = { x: ['rotX', 'rotXn'], y: ['rotY', 'rotYn'], z: ['rotZ', 'rotZn'] };
+
+    function setRotAxis(axis) {
+      rotAxis = axis || 'x';
+      document.querySelectorAll('.rot-axis-btn').forEach(function(b) {
+        b.classList.toggle('primary', b.getAttribute('data-axis') === rotAxis);
+      });
+    }
+
+    function getAxisDeg(axis) {
+      var ids = map[axis] || map.x;
+      var s = document.getElementById(ids[0]);
+      return s ? parseFloat(s.value) || 0 : 0;
+    }
+
+    function setAxisDeg(axis, deg) {
+      deg = Math.max(-180, Math.min(180, deg));
+      // 正規化到 -180~180
+      while (deg > 180) deg -= 360;
+      while (deg < -180) deg += 360;
+      deg = Math.round(deg);
+      var ids = map[axis] || map.x;
+      var s = document.getElementById(ids[0]);
+      var n = document.getElementById(ids[1]);
+      if (s) s.value = deg;
+      if (n) n.value = String(deg);
+      applyTransform();
+    }
+
+    document.querySelectorAll('.rot-axis-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        setRotAxis(btn.getAttribute('data-axis') || 'x');
+        toast('旋轉軸：' + rotAxis.toUpperCase());
       });
     });
+
+    // 左右 ±1°（長按可連續——用 click 每次 1°；微調感）
+    document.querySelectorAll('.rot-nudge-btn').forEach(function(btn) {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        if (!selected) { toast('請先選取物件'); return; }
+        var axis = btn.getAttribute('data-axis') || 'x';
+        var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
+        setRotAxis(axis);
+        setAxisDeg(axis, getAxisDeg(axis) + dir * 1);
+      });
+      btn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
+    });
+
+    // 相對加減角度（作用於選定軸）
+    document.querySelectorAll('.rot-delta-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        if (!selected) { toast('請先選取物件'); return; }
+        var delta = parseFloat(btn.getAttribute('data-delta')) || 0;
+        var next = getAxisDeg(rotAxis) + delta;
+        setAxisDeg(rotAxis, next);
+        toast(rotAxis.toUpperCase() + ' ' + (delta >= 0 ? '+' : '') + delta + '° → ' + Math.round(getAxisDeg(rotAxis)) + '°');
+      });
+    });
+
+    // 軸歸零（只清選定軸）
     document.querySelectorAll('.rot-snap-btn').forEach(function(btn) {
       btn.addEventListener('click', function() {
         if (!selected) { toast('請先選取物件'); return; }
-        var deg = parseFloat(btn.getAttribute('data-deg')) || 0;
-        var map = { x: ['rotX', 'rotXn'], y: ['rotY', 'rotYn'], z: ['rotZ', 'rotZn'] };
-        var ids = map[lastAxis] || map.y;
-        var s = document.getElementById(ids[0]);
-        var n = document.getElementById(ids[1]);
-        if (s) s.value = deg;
-        if (n) n.value = String(deg);
-        applyTransform();
-        toast('旋轉 ' + lastAxis.toUpperCase() + ' = ' + deg + '°');
+        var deg = parseFloat(btn.getAttribute('data-deg'));
+        if (isNaN(deg)) deg = 0;
+        setAxisDeg(rotAxis, deg);
+        toast(rotAxis.toUpperCase() + ' = ' + deg + '°');
+      });
+    });
+
+    // 拖動滑桿時同步選軸
+    ['rotX', 'rotY', 'rotZ'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('pointerdown', function() {
+        setRotAxis(id === 'rotX' ? 'x' : (id === 'rotY' ? 'y' : 'z'));
       });
     });
   })();
@@ -4396,17 +5179,68 @@ window.addEventListener('load', function() {
     
     if (on) {
       var axisEl = document.getElementById('clipAxis');
-      var axis = axisEl ? axisEl.value : 'z';
-      clipPlane.normal.set(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0);
-      clipPlane.constant = getVal('clipPos');
+      var axis = axisEl ? axisEl.value : 'y';
+      var pos = getVal('clipPos');
+      // 法線指向負方向：剖掉「高於」平面的部分 → 由上向下剖析
+      // distance = -axisCoord + pos；當 axisCoord > pos 時 distance < 0 → 被裁
+      if (axis === 'x') clipPlane.normal.set(-1, 0, 0);
+      else if (axis === 'y') clipPlane.normal.set(0, -1, 0);
+      else clipPlane.normal.set(0, 0, -1);
+      clipPlane.constant = pos;
     }
     
     obj.traverse(function(o) {
       if (o.isMesh && o.material) {
         var ms = Array.isArray(o.material) ? o.material : [o.material];
-        ms.forEach(function(m) { m.clippingPlanes = planes; m.needsUpdate = true; });
+        ms.forEach(function(m) {
+          m.clippingPlanes = planes;
+          m.clipShadows = true;
+          m.needsUpdate = true;
+        });
       }
     });
+  }
+
+  // 剖面範圍：取場景中全部物件在該軸的最遠／最近點
+  function getSceneClipBounds() {
+    var box = new THREE.Box3();
+    var has = false;
+    objects.forEach(function(obj) {
+      if (!obj) return;
+      obj.updateMatrixWorld(true);
+      var b = new THREE.Box3().setFromObject(obj);
+      if (!b || b.isEmpty()) return;
+      if (!has) { box.copy(b); has = true; }
+      else box.union(b);
+    });
+    if (!has) return null;
+    return box;
+  }
+
+  function setClipToObjectTop(obj) {
+    // 兼容舊呼叫：改用全場景最遠點，不單計選取物件
+    var box = getSceneClipBounds();
+    if (!box) {
+      if (obj) {
+        obj.updateMatrixWorld(true);
+        box = new THREE.Box3().setFromObject(obj);
+      }
+    }
+    if (!box || box.isEmpty()) return;
+    var axisEl = document.getElementById('clipAxis');
+    var axis = axisEl ? axisEl.value : 'y';
+    var top = axis === 'x' ? box.max.x : (axis === 'y' ? box.max.y : box.max.z);
+    var bot = axis === 'x' ? box.min.x : (axis === 'y' ? box.min.y : box.min.z);
+    top = Math.round(top * 10) / 10;
+    bot = Math.round(bot * 10) / 10;
+    var s = document.getElementById('clipPos');
+    var n = document.getElementById('clipPosn');
+    if (s) {
+      s.min = String(Math.floor(bot - 2));
+      s.max = String(Math.ceil(top + 2));
+      s.value = String(top);
+    }
+    if (n) n.value = top.toFixed(1);
   }
 
   function applyClipAll() { objects.forEach(applyClipToObject); }
@@ -5692,17 +6526,38 @@ window.addEventListener('load', function() {
 
   function exportSTL() {
     try {
+      // 100% 實心模式：匯出前確保全部用原模實心幾何
+      var restored = [];
+      if (globalFillDensity >= 100) {
+        objects.forEach(function(obj) {
+          var target = obj.isMesh ? obj : null;
+          if (!target) {
+            obj.traverse(function(ch) {
+              if (!target && ch.isMesh && ch.geometry) target = ch;
+            });
+          }
+          if (!target || !target.userData._solidGeo) return;
+          restored.push({ mesh: target, geo: target.geometry });
+          target.geometry = target.userData._solidGeo;
+        });
+      }
       var result = buildSTLBuffer();
+      // 還原顯示用幾何
+      restored.forEach(function(item) {
+        item.mesh.geometry = item.geo;
+      });
       if (!result) { toast('沒有可匯出的模型'); return; }
       var blob = new Blob([result.buffer], { type: 'model/stl' });
       var url  = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'model_edited.stl';
+      a.download = globalFillDensity >= 100 ? 'model_solid.stl' : 'model_edited.stl';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
       closeExportModal();
-      toast('已下載 STL（' + formatBytes(estimateStlBytes()) + '）');
+      toast(globalFillDensity >= 100
+        ? ('已下載實心 STL（' + formatBytes(result.buffer.byteLength) + '）')
+        : ('已下載 STL（' + formatBytes(result.buffer.byteLength) + '）'));
     } catch (err) { console.error(err); toast('匯出失敗'); }
   }
 
