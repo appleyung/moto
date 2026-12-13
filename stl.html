@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器</title>
+<title>STL 瀏覽器 · 穩定建模版</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -1966,7 +1966,7 @@ window.addEventListener('load', function() {
     function addSegmentsAlongLine(y, x0, z0, x1, z1, width) {
       var len = Math.hypot(x1 - x0, z1 - z0);
       if (len < 0.01) return;
-      var steps = Math.max(2, Math.ceil(len / 0.3));
+      var steps = Math.max(2, Math.ceil(len / 0.55)); // 較疏取樣，加快生成
       var inRun = false, runS = 0;
       var i, t, px, pz;
       for (i = 0; i <= steps; i++) {
@@ -2118,34 +2118,42 @@ window.addEventListener('load', function() {
       return merged;
     }
 
-    // 非同步：逐批生成，可邊生成邊顯示
-    // onProgress(cur, total)
-    // onBatch(batchGeo) 每批完成嘅實體網格（可即時加去場景）
-    // doneCb(allMergedOrNull)
+    // 非同步：每步 1 層 + idle 讓出主線程，瀏覽區可繼續轉視角
     return {
       layers: layers,
       layerH: layerH,
       run: function(doneCb, onBatch) {
         var li = 0;
-        var batchGeos = [];
+        var lastVis = 0;
+        var VIS_EVERY = 10;
+        function scheduleNext(fn) {
+          if (typeof requestIdleCallback === 'function') {
+            requestIdleCallback(function() { fn(); }, { timeout: 48 });
+          } else {
+            setTimeout(fn, 16);
+          }
+        }
         function step() {
-          var batch = 2; // 每批 2 層，保持介面流暢
-          var end = Math.min(layers, li + batch);
-          batchGeos = [];
-          var startLen = geos.length;
-          for (; li < end; li++) {
-            fillOneLayer(li);
-            if (geos.length > 28000) { li = layers; break; }
+          if (window.__userOrbiting) {
+            scheduleNext(step);
+            return;
           }
-          // 本批新增嘅 geometry
-          var added = geos.slice(startLen);
-          if (added.length && typeof onBatch === 'function') {
-            var part = mergeBoxList(added, true); // keepSource：唔 dispose 原件
-            if (part) onBatch(part, Math.min(li, layers), layers);
-          }
-          onProgress(Math.min(li, layers), layers);
           if (li < layers) {
-            setTimeout(step, 0); // 交還瀏覽器處理觸控／繪製
+            fillOneLayer(li);
+            li++;
+            if (geos.length > 28000) li = layers;
+          }
+          var cur = Math.min(li, layers);
+          onProgress(cur, layers);
+          // 畫面更新節流：減少 merge 造成卡頓
+          if (typeof onBatch === 'function' && cur - lastVis >= VIS_EVERY && cur < layers) {
+            var slice = geos.slice(Math.max(0, geos.length - 80));
+            var part = mergeBoxList(slice, true);
+            if (part) onBatch(part, cur, layers);
+            lastVis = cur;
+          }
+          if (li < layers) {
+            scheduleNext(step);
           } else {
             var merged = null;
             try {
@@ -2157,7 +2165,7 @@ window.addEventListener('load', function() {
             doneCb(merged);
           }
         }
-        step();
+        scheduleNext(step);
       }
     };
   }
@@ -2987,6 +2995,12 @@ var btnMicro = document.getElementById('btnMicroNudge');
       controls.minDistance   = 0;
       controls.maxDistance   = Infinity;
       controls.target.set(0, 0, 0);
+      // 填充生成時若用家喺度轉視角，就讓出 CPU
+      window.__userOrbiting = false;
+      controls.addEventListener('start', function() { window.__userOrbiting = true; });
+      controls.addEventListener('end', function() {
+        window.__userOrbiting = false;
+      });
 
       scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.05));
       var key = new THREE.DirectionalLight(0xffffff, 1.6);
