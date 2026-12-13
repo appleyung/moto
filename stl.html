@@ -600,19 +600,24 @@
     margin-top: 6px;
   }
   .nudge-btn {
-    min-height: 30px;
-    padding: 0 2px;
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 6px;
     border: 1px solid #38414f;
-    border-radius: 7px;
+    border-radius: 8px;
     background: #2a323d;
     color: #c8d6e8;
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 700;
     font-family: inherit;
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    flex: 0 0 40px;
   }
   .nudge-btn:hover { background: #354052; }
-  .nudge-btn:active { transform: scale(0.95); background: #3c4a5e; }
+  .nudge-btn:active { transform: scale(0.96); background: #3c4a5e; }
   .nudge-tools {
     display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap;
   }
@@ -849,25 +854,25 @@
       <section class="group">
         <div class="col-title">位置（0.1 吸附，±250）</div>
         <div class="row-sm" id="nudgeRow">
-          <button type="button" class="nudge-btn" data-axis="x" data-dir="-1" style="flex:0 0 36px;">X−</button>
+          <button type="button" class="nudge-btn" data-axis="x" data-dir="-1" style="flex:0 0 40px;">X−</button>
           <label class="k">X</label>
           <input type="range" id="posX" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="posXn" class="num-input" value="0" step="0.1" min="-250" max="250">
-          <button type="button" class="nudge-btn" data-axis="x" data-dir="1" style="flex:0 0 36px;">X+</button>
+          <button type="button" class="nudge-btn" data-axis="x" data-dir="1" style="flex:0 0 40px;">X+</button>
         </div>
         <div class="row-sm">
-          <button type="button" class="nudge-btn" data-axis="y" data-dir="-1" style="flex:0 0 36px;">Y−</button>
+          <button type="button" class="nudge-btn" data-axis="y" data-dir="-1" style="flex:0 0 40px;">Y−</button>
           <label class="k">Y</label>
           <input type="range" id="posY" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="posYn" class="num-input" value="0" step="0.1" min="-250" max="250">
-          <button type="button" class="nudge-btn" data-axis="y" data-dir="1" style="flex:0 0 36px;">Y+</button>
+          <button type="button" class="nudge-btn" data-axis="y" data-dir="1" style="flex:0 0 40px;">Y+</button>
         </div>
         <div class="row-sm">
-          <button type="button" class="nudge-btn" data-axis="z" data-dir="-1" style="flex:0 0 36px;">Z−</button>
+          <button type="button" class="nudge-btn" data-axis="z" data-dir="-1" style="flex:0 0 40px;">Z−</button>
           <label class="k">Z</label>
           <input type="range" id="posZ" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="posZn" class="num-input" value="0" step="0.1" min="-250" max="250">
-          <button type="button" class="nudge-btn" data-axis="z" data-dir="1" style="flex:0 0 36px;">Z+</button>
+          <button type="button" class="nudge-btn" data-axis="z" data-dir="1" style="flex:0 0 40px;">Z+</button>
         </div>
         <div class="nudge-tools">
           <button type="button" id="btnMicroNudge" aria-pressed="false">微移動 ±0.1</button>
@@ -884,7 +889,7 @@
           <button type="button" class="btn align-btn" id="alignCenterY">高度置中</button>
         </div>
         <div class="row-sm" style="margin-top:8px;">
-          <label class="long" style="flex:0 0 36px;">目標</label>
+          <label class="long" style="flex:0 0 40px;">目標</label>
           <select id="alignTargetSelect" aria-label="對齊目標物件"></select>
         </div>
         <div class="align-btns" style="margin-top:6px;">
@@ -899,25 +904,25 @@
       <section class="group">
         <div class="col-title">旋轉（度）</div>
         <div class="row-sm">
-          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="x" data-dir="-1" style="flex:0 0 36px;">X−</button>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="x" data-dir="-1" style="flex:0 0 40px;">X−</button>
           <button type="button" class="btn align-btn rot-axis-btn primary" data-axis="x" style="flex:0 0 36px;min-height:32px;padding:0;">X</button>
           <input type="range" id="rotX" min="-180" max="180" step="1" value="0">
           <input type="number" id="rotXn" class="num-input" value="0" step="1">
-          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="x" data-dir="1" style="flex:0 0 36px;">X+</button>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="x" data-dir="1" style="flex:0 0 40px;">X+</button>
         </div>
         <div class="row-sm">
-          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="y" data-dir="-1" style="flex:0 0 36px;">Y−</button>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="y" data-dir="-1" style="flex:0 0 40px;">Y−</button>
           <button type="button" class="btn align-btn rot-axis-btn" data-axis="y" style="flex:0 0 36px;min-height:32px;padding:0;">Y</button>
           <input type="range" id="rotY" min="-180" max="180" step="1" value="0">
           <input type="number" id="rotYn" class="num-input" value="0" step="1">
-          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="y" data-dir="1" style="flex:0 0 36px;">Y+</button>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="y" data-dir="1" style="flex:0 0 40px;">Y+</button>
         </div>
         <div class="row-sm">
-          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="z" data-dir="-1" style="flex:0 0 36px;">Z−</button>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="z" data-dir="-1" style="flex:0 0 40px;">Z−</button>
           <button type="button" class="btn align-btn rot-axis-btn" data-axis="z" style="flex:0 0 36px;min-height:32px;padding:0;">Z</button>
           <input type="range" id="rotZ" min="-180" max="180" step="1" value="0">
           <input type="number" id="rotZn" class="num-input" value="0" step="1">
-          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="z" data-dir="1" style="flex:0 0 36px;">Z+</button>
+          <button type="button" class="nudge-btn rot-nudge-btn" data-axis="z" data-dir="1" style="flex:0 0 40px;">Z+</button>
         </div>
         <div style="font-size:11px;color:var(--muted);margin:6px 0 4px;">選定軸後，快速加減角度：</div>
         <div class="align-btns">
@@ -942,9 +947,11 @@
       <section class="group">
         <div class="group-title">縮放</div>
         <div class="row-sm">
-          <label class="long" for="scaleSld" style="flex:0 0 32px;">倍率</label>
+          <button type="button" class="nudge-btn scale-nudge-btn" data-dir="-1" title="-0.1">−</button>
+          <label class="long" for="scaleSld" style="flex:0 0 28px;">倍率</label>
           <input type="range" id="scaleSld" min="-100" max="100" step="1" value="0">
           <input type="number" id="scaleNum" class="num-input" value="1.00" step="0.1">
+          <button type="button" class="nudge-btn scale-nudge-btn" data-dir="1" title="+0.1">+</button>
         </div>
       </section>
 
@@ -2521,16 +2528,36 @@ window.addEventListener('load', function() {
   });
 
   // 位置微調：預設 ±1.0，開啟「微移動」後 ±0.1
+  // 用 pointerup：避免 iOS 上 touchstart.preventDefault 令 click 失效
   var microNudge = false;
-  // 位置列上的 ± 按鈕（X/Y/Z 各一列）
-  document.querySelectorAll('.nudge-btn').forEach(function(btn) {
-    btn.addEventListener('click', function(e) {
+  function bindTap(el, fn) {
+    if (!el) return;
+    var armed = false;
+    var last = 0;
+    el.addEventListener('pointerdown', function(e) {
+      armed = true;
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    el.addEventListener('pointerup', function(e) {
+      if (!armed) return;
+      armed = false;
       e.preventDefault();
+      e.stopPropagation();
+      var now = Date.now();
+      if (now - last < 280) return; // 防 double fire
+      last = now;
+      fn(e);
+    });
+    el.addEventListener('pointercancel', function() { armed = false; });
+  }
+
+  // 只綁位置列（唔包括旋轉／縮放）
+  document.querySelectorAll('.nudge-btn[data-axis]:not(.rot-nudge-btn):not(.scale-nudge-btn)').forEach(function(btn) {
+    bindTap(btn, function() {
       var axis = btn.getAttribute('data-axis');
       var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
       nudgeSelected(axis, dir);
     });
-    btn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
   });
 
   // 旋轉：軸單選 + 左右 ± + 正負快速角度
@@ -2572,17 +2599,15 @@ window.addEventListener('load', function() {
       });
     });
 
-    // 左右 ±1°（長按可連續——用 click 每次 1°；微調感）
+    // 左右 ±1°——pointerup 可靠觸發
     document.querySelectorAll('.rot-nudge-btn').forEach(function(btn) {
-      btn.addEventListener('click', function(e) {
-        e.preventDefault();
+      bindTap(btn, function() {
         if (!selected) { toast('請先選取物件'); return; }
         var axis = btn.getAttribute('data-axis') || 'x';
         var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
         setRotAxis(axis);
         setAxisDeg(axis, getAxisDeg(axis) + dir * 1);
       });
-      btn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
     });
 
     // 相對加減角度（作用於選定軸）
@@ -2615,7 +2640,31 @@ window.addEventListener('load', function() {
       });
     });
   })();
-  var btnMicro = document.getElementById('btnMicroNudge');
+  
+  // 縮放 ±0.1（與滑桿同一套 log 映射 + applyTransform）
+  document.querySelectorAll('.scale-nudge-btn').forEach(function(btn) {
+    bindTap(btn, function() {
+      if (!selected) { toast('請先選取物件'); return; }
+      var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
+      var num = document.getElementById('scaleNum');
+      var sld = document.getElementById('scaleSld');
+      var cur = num ? parseFloat(num.value) : 1;
+      if (isNaN(cur) || cur <= 0) cur = 1;
+      var next = Math.round((cur + dir * 0.1) * 100) / 100;
+      next = Math.max(0.1, Math.min(10, next));
+      if (num) num.value = next.toFixed(2);
+      if (sld) {
+        var v = Math.log10(next) * 100;
+        if (v < -100) v = -100;
+        if (v > 100) v = 100;
+        sld.value = String(v);
+      }
+      applyTransform();
+      toast('縮放 ' + next.toFixed(2) + '×');
+    });
+  });
+
+var btnMicro = document.getElementById('btnMicroNudge');
   if (btnMicro) {
     btnMicro.addEventListener('click', function() {
       microNudge = !microNudge;
