@@ -692,15 +692,18 @@
   }
 
   .align-btns {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
+    flex-wrap: nowrap;
     gap: 6px;
+    width: 100%;
   }
   .align-btns .align-btn {
+    flex: 1 1 0;
     min-height: 36px;
-    padding: 0 4px;
-    font-size: 12px;
     min-width: 0;
+    padding: 0 4px;
+    font-size: 11.5px;
+    white-space: nowrap;
   }
 </style>
 </head>
@@ -836,59 +839,41 @@
 
     <div class="panel-body">
 
-      <!-- 變換 (左右分欄) -->
+      <!-- 物件列表 -->
       <section class="group">
-        <div class="row-cols">
-          <!-- 左：位置 -->
-          <div class="col">
-            <div class="col-title">位置（0.1 吸附）</div>
-            <div class="row-sm">
-              <label class="k">X</label>
-              <input type="range" id="posX" min="-500" max="500" step="0.1" value="0">
-              <input type="number" id="posXn" class="num-input" value="0" step="0.1">
-            </div>
-            <div class="row-sm">
-              <label class="k">Y</label>
-              <input type="range" id="posY" min="-500" max="500" step="0.1" value="0">
-              <input type="number" id="posYn" class="num-input" value="0" step="0.1">
-            </div>
-            <div class="row-sm">
-              <label class="k">Z</label>
-              <input type="range" id="posZ" min="-500" max="500" step="0.1" value="0">
-              <input type="number" id="posZn" class="num-input" value="0" step="0.1">
-            </div>
-            <div class="nudge-row" id="nudgeRow">
-              <button type="button" class="nudge-btn" data-axis="x" data-dir="-1">X−</button>
-              <button type="button" class="nudge-btn" data-axis="x" data-dir="1">X+</button>
-              <button type="button" class="nudge-btn" data-axis="y" data-dir="-1">Y−</button>
-              <button type="button" class="nudge-btn" data-axis="y" data-dir="1">Y+</button>
-              <button type="button" class="nudge-btn" data-axis="z" data-dir="-1">Z−</button>
-              <button type="button" class="nudge-btn" data-axis="z" data-dir="1">Z+</button>
-            </div>
-            <div class="nudge-tools">
-              <button type="button" id="btnMicroNudge" aria-pressed="false">微移動 ±0.1</button>
-              <span style="font-size:11px;color:var(--muted);" id="nudgeStepHint">目前步進 ±1.0</span>
-            </div>
-          </div>
-          <!-- 右：旋轉 -->
-          <div class="col">
-            <div class="col-title">旋轉（度）</div>
-            <div class="row-sm">
-              <label class="k">X</label>
-              <input type="range" id="rotX" min="-180" max="180" step="1" value="0">
-              <input type="number" id="rotXn" class="num-input" value="0" step="1">
-            </div>
-            <div class="row-sm">
-              <label class="k">Y</label>
-              <input type="range" id="rotY" min="-180" max="180" step="1" value="0">
-              <input type="number" id="rotYn" class="num-input" value="0" step="1">
-            </div>
-            <div class="row-sm">
-              <label class="k">Z</label>
-              <input type="range" id="rotZ" min="-180" max="180" step="1" value="0">
-              <input type="number" id="rotZn" class="num-input" value="0" step="1">
-            </div>
-          </div>
+        <div class="group-title">物件列表 (點擊選取)</div>
+        <div id="objectList" class="object-list"></div>
+      </section>
+
+      <!-- 位置 -->
+      <section class="group">
+        <div class="col-title">位置（0.1 吸附，±250）</div>
+        <div class="row-sm">
+          <label class="k">X</label>
+          <input type="range" id="posX" min="-250" max="250" step="0.1" value="0">
+          <input type="number" id="posXn" class="num-input" value="0" step="0.1" min="-250" max="250">
+        </div>
+        <div class="row-sm">
+          <label class="k">Y</label>
+          <input type="range" id="posY" min="-250" max="250" step="0.1" value="0">
+          <input type="number" id="posYn" class="num-input" value="0" step="0.1" min="-250" max="250">
+        </div>
+        <div class="row-sm">
+          <label class="k">Z</label>
+          <input type="range" id="posZ" min="-250" max="250" step="0.1" value="0">
+          <input type="number" id="posZn" class="num-input" value="0" step="0.1" min="-250" max="250">
+        </div>
+        <div class="nudge-row" id="nudgeRow">
+          <button type="button" class="nudge-btn" data-axis="x" data-dir="-1">X−</button>
+          <button type="button" class="nudge-btn" data-axis="y" data-dir="-1">Y−</button>
+          <button type="button" class="nudge-btn" data-axis="z" data-dir="-1">Z−</button>
+          <button type="button" class="nudge-btn" data-axis="x" data-dir="1">X+</button>
+          <button type="button" class="nudge-btn" data-axis="y" data-dir="1">Y+</button>
+          <button type="button" class="nudge-btn" data-axis="z" data-dir="1">Z+</button>
+        </div>
+        <div class="nudge-tools">
+          <button type="button" id="btnMicroNudge" aria-pressed="false">微移動 ±0.1</button>
+          <span style="font-size:11px;color:var(--muted);" id="nudgeStepHint">目前步進 ±1.0</span>
         </div>
       </section>
 
@@ -909,6 +894,32 @@
           <button type="button" class="btn align-btn" id="alignToObjX" data-axes="x">對齊 X</button>
           <button type="button" class="btn align-btn" id="alignToObjY" data-axes="y">對齊 Y</button>
           <button type="button" class="btn align-btn" id="alignToObjZ" data-axes="z">對齊 Z</button>
+        </div>
+      </section>
+
+      <!-- 旋轉 -->
+      <section class="group">
+        <div class="col-title">旋轉（度，吸附 0/30/45/90）</div>
+        <div class="row-sm">
+          <label class="k">X</label>
+          <input type="range" id="rotX" min="-180" max="180" step="1" value="0">
+          <input type="number" id="rotXn" class="num-input" value="0" step="1">
+        </div>
+        <div class="row-sm">
+          <label class="k">Y</label>
+          <input type="range" id="rotY" min="-180" max="180" step="1" value="0">
+          <input type="number" id="rotYn" class="num-input" value="0" step="1">
+        </div>
+        <div class="row-sm">
+          <label class="k">Z</label>
+          <input type="range" id="rotZ" min="-180" max="180" step="1" value="0">
+          <input type="number" id="rotZn" class="num-input" value="0" step="1">
+        </div>
+        <div class="align-btns" style="margin-top:6px;">
+          <button type="button" class="btn align-btn rot-snap-btn" data-deg="0">0°</button>
+          <button type="button" class="btn align-btn rot-snap-btn" data-deg="30">30°</button>
+          <button type="button" class="btn align-btn rot-snap-btn" data-deg="45">45°</button>
+          <button type="button" class="btn align-btn rot-snap-btn" data-deg="90">90°</button>
         </div>
       </section>
 
@@ -961,12 +972,6 @@
           <input type="range" id="clipPos" min="-100" max="100" step="0.1" value="0">
           <input type="number" id="clipPosn" class="num-input" value="0" step="0.1">
         </div>
-      </section>
-
-      <!-- 物件列表 -->
-      <section class="group">
-        <div class="group-title">物件列表 (點擊選取)</div>
-        <div id="objectList" class="object-list"></div>
       </section>
 
       <!-- 拉伸 -->
@@ -1049,9 +1054,12 @@
       <button type="button" class="js-modal-close" id="jsModalClose" aria-label="關閉">✕</button>
     </div>
     <div class="js-modal-body">
-      <div class="js-hint">
-        在下方貼上會產生 binary STL 的 JavaScript。<br>
-        請定義 <code>function generateSTL() { ... return arrayBuffer; }</code>，然後按「執行並載入」。
+      <div class="align-btns" style="margin-bottom:8px;" id="scriptModeRow">
+        <button type="button" class="btn align-btn primary" id="scriptModeJs" data-mode="js">JS</button>
+        <button type="button" class="btn align-btn" id="scriptModeScad" data-mode="scad">OpenSCAD</button>
+      </div>
+      <div class="js-hint" id="scriptHint">
+        JS：定義 <code>function generateSTL() { ... return arrayBuffer; }</code> 後執行並載入。
       </div>
       <textarea id="jsCode" spellcheck="false" autocomplete="off"></textarea>
       <div class="js-status" id="jsStatus"></div>
@@ -1090,21 +1098,23 @@
     </div>
     <div class="dim-body">
       <div class="dim-hint" id="exportHint">選擇匯出方式</div>
-      <button type="button" class="btn export-option" id="exportStlBtn" style="width:100%;min-height:44px;margin-top:8px;">
+      <div id="exportSizeInfo" style="margin:8px 0;padding:10px 12px;border-radius:10px;background:#1a2230;color:#ffe066;font-size:13px;font-weight:600;">
+        STL 預估大小：—
+      </div>
+      <button type="button" class="btn export-option" id="exportStlBtn" style="width:100%;min-height:44px;margin-top:4px;">
         ⬇️ 下載 STL 檔案
+      </button>
+      <button type="button" class="btn export-option" id="exportOpenScadBtn" style="width:100%;min-height:44px;margin-top:8px;">
+        📋 複製 OpenSCAD 指令
       </button>
       <button type="button" class="btn export-option" id="exportJsRecipeBtn" style="width:100%;min-height:44px;margin-top:8px;">
         📋 複製 JS（參數化・短碼）
-      </button>
-      <button type="button" class="btn export-option" id="exportJsB64Btn" style="width:100%;min-height:44px;margin-top:8px;">
-        📋 複製 JS（base64・精簡）
       </button>
       <button type="button" class="btn export-option" id="exportJsReadableBtn" style="width:100%;min-height:44px;margin-top:8px;">
         📋 複製 JS（易讀・三角形座標）
       </button>
       <div class="dim-hint" style="margin-top:10px;">
-        參數化短碼：同軸圓柱挖孔會匯出易讀參數（可改數字）。<br>
-        base64：任意網格備份；易讀版：三角形座標列表。
+        STL：實體檔案下載（顯示預估大小）。OpenSCAD：參數化指令。JS 短碼：可改數字再載入。
       </div>
     </div>
     <div class="dim-foot">
@@ -1342,6 +1352,8 @@ window.addEventListener('load', function() {
 
   var CSG = window.CSG;
   var clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+  var globalFillDensity = 100;
+  var scriptLoadMode = 'js';
   var raycaster = new THREE.Raycaster();
   var pointer2D = new THREE.Vector2();
   var DEG = Math.PI / 180;
@@ -1660,6 +1672,75 @@ window.addEventListener('load', function() {
       toggleMenu(e);
     }, { passive: false });
 
+
+  // 填滿度：一次套用到所有可參數重建的文字物件
+  function applyFillDensityToAll(pct) {
+    globalFillDensity = pct;
+    var n = 0;
+    objects.forEach(function(obj) {
+      var r = obj.userData && obj.userData.recipe;
+      if (!r || r.kind !== 'prim' || r.shape !== 'text') return;
+      var p = r.params || {};
+      p.fill = pct;
+      r.params = p;
+      var pos = obj.position.clone();
+      var quat = obj.quaternion.clone();
+      var scl = obj.scale.clone();
+      var geo = buildExtrudedTextGeometry(p.text || 'A', p.cw || 8, p.ch || 8, p.t || 4, p.slots || 15, pct);
+      if (!geo) return;
+      if (obj.geometry) obj.geometry.dispose();
+      obj.geometry = geo;
+      obj.position.copy(pos);
+      obj.quaternion.copy(quat);
+      obj.scale.copy(scl);
+      obj.updateMatrixWorld(true);
+      n++;
+    });
+    if (selectionBox) updateSelectionVisual();
+    updateSceneSizeHud();
+    return n;
+  }
+
+  (function setupFillDensity() {
+    var row = document.getElementById('fillDensityRow');
+    if (!row) return;
+    row.addEventListener('click', function(e) {
+      var btn = e.target.closest('.fill-den-btn');
+      if (!btn) return;
+      var pct = parseInt(btn.getAttribute('data-fill'), 10);
+      row.querySelectorAll('.fill-den-btn').forEach(function(b) {
+        b.classList.toggle('primary', b.getAttribute('data-fill') === String(pct));
+      });
+      var n = applyFillDensityToAll(pct);
+      toast('填滿度 ' + pct + '%（已更新 ' + n + ' 個文字物件）');
+      if (document.getElementById('clipOn') && document.getElementById('clipOn').checked && selected) {
+        setClipToObjectTop(selected);
+        applyClipAll();
+      }
+    });
+  })();
+
+  (function setupScriptMode() {
+    var btnJs = document.getElementById('scriptModeJs');
+    var btnScad = document.getElementById('scriptModeScad');
+    var hint = document.getElementById('scriptHint');
+    var title = document.getElementById('jsModalTitle');
+    function setMode(mode) {
+      scriptLoadMode = mode;
+      if (btnJs) btnJs.classList.toggle('primary', mode === 'js');
+      if (btnScad) btnScad.classList.toggle('primary', mode === 'scad');
+      if (hint) {
+        hint.innerHTML = mode === 'scad'
+          ? 'OpenSCAD：可貼 <code>linear_extrude(height=4) text("Hi", size=8);</code>、<code>cube([10,10,10])</code>、<code>sphere(r=5)</code>、<code>cylinder(h=10,r1=3,r2=3)</code>。'
+          : 'JS：定義 <code>function generateSTL() { ... return arrayBuffer; }</code> 後執行並載入。';
+      }
+      if (title) title.textContent = mode === 'scad' ? 'OpenSCAD 載入' : 'JS STL 生成器';
+    }
+    if (btnJs) btnJs.addEventListener('click', function() { setMode('js'); });
+    if (btnScad) btnScad.addEventListener('click', function() { setMode('scad'); });
+  })();
+
+
     var items = menu.querySelectorAll('[data-shape]');
     for (var i = 0; i < items.length; i++) {
       (function(item) {
@@ -1701,8 +1782,9 @@ window.addEventListener('load', function() {
   document.getElementById('exportClose').addEventListener('click', closeExportModal);
   document.getElementById('exportCancel').addEventListener('click', closeExportModal);
   document.getElementById('exportStlBtn').addEventListener('click', exportSTL);
+  var exportScadBtn = document.getElementById('exportOpenScadBtn');
+  if (exportScadBtn) exportScadBtn.addEventListener('click', exportOpenScad);
   document.getElementById('exportJsRecipeBtn').addEventListener('click', function() { exportAsJS('recipe'); });
-  document.getElementById('exportJsB64Btn').addEventListener('click', function() { exportAsJS('base64'); });
   document.getElementById('exportJsReadableBtn').addEventListener('click', function() { exportAsJS('readable'); });
   document.getElementById('exportModal').addEventListener('click', function(e) {
     if (e.target === document.getElementById('exportModal')) closeExportModal();
@@ -1881,6 +1963,21 @@ window.addEventListener('load', function() {
       return;
     }
 
+    // OpenSCAD 模式
+    if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'scad') {
+      setJsStatus('正在解析 OpenSCAD…');
+      try {
+        var n = loadOpenScad(code);
+        setJsStatus('已載入 ' + n + ' 個物件', 'ok');
+        closeJsModal();
+        toast('已從 OpenSCAD 載入');
+        updateSceneSizeHud();
+      } catch (errScad) {
+        setJsStatus('OpenSCAD：' + (errScad.message || errScad), 'err');
+      }
+      return;
+    }
+
     setJsStatus('正在執行…');
     var btn = document.getElementById('jsRun');
     if (btn) btn.disabled = true;
@@ -1911,6 +2008,7 @@ window.addEventListener('load', function() {
               setJsStatus('已載入生成的模型', 'ok');
               closeJsModal();
               toast('已從 JS 腳本載入模型');
+              updateSceneSizeHud();
             } catch (e2) {
               setJsStatus('載入失敗：' + (e2.message || e2), 'err');
             } finally {
@@ -1935,6 +2033,7 @@ window.addEventListener('load', function() {
         setJsStatus('已載入生成的模型', 'ok');
         closeJsModal();
         toast('已從 JS 腳本載入模型');
+        updateSceneSizeHud();
       } catch (err) {
         console.error(err);
         setJsStatus('執行失敗：' + (err && err.message ? err.message : String(err)), 'err');
@@ -3177,7 +3276,7 @@ window.addEventListener('load', function() {
       case 'plane':
         return new THREE.PlaneGeometry(p.w || 1, p.h || 1, 1, 1);
       case 'text':
-        return buildExtrudedTextGeometry(p.text || 'A', p.cw || p.size || 8, p.ch || p.size || 8, p.t || 4, p.slots || 15);
+        return buildExtrudedTextGeometry(p.text || 'A', p.cw || p.size || 8, p.ch || p.size || 8, p.t || 4, p.slots || 15, p.fill || 100);
       default:
         return new THREE.BoxGeometry(1, 1, 1);
     }
@@ -3780,6 +3879,7 @@ window.addEventListener('load', function() {
       rebuildMeasureSnaps();
       showMeasureSnapMarkers();
     }
+    if (typeof updateSceneSizeHud === 'function') updateSceneSizeHud();
   }
 
   var selectionEmissiveBackup = [];
@@ -4063,30 +4163,50 @@ window.addEventListener('load', function() {
     return vec;
   }
 
+  function clampPos(v) {
+    v = snap01(v);
+    if (v > 250) v = 250;
+    if (v < -250) v = -250;
+    return v;
+  }
+
+  function softSnapAngle(deg) {
+    var snaps = [0, 30, 45, 60, 90, 120, 135, 150, 180, -30, -45, -60, -90, -120, -135, -150, -180];
+    for (var i = 0; i < snaps.length; i++) {
+      if (Math.abs(deg - snaps[i]) <= 2.5) return snaps[i];
+    }
+    return Math.round(deg);
+  }
+
   function applyTransform() {
     if (!selected || syncing) return;
     
-    var px = snap01(getVal('posX'));
-    var py = snap01(getVal('posY'));
-    var pz = snap01(getVal('posZ'));
-    var rx = getVal('rotX'), ry = getVal('rotY'), rz = getVal('rotZ');
+    var px = clampPos(getVal('posX'));
+    var py = clampPos(getVal('posY'));
+    var pz = clampPos(getVal('posZ'));
+    var rx = softSnapAngle(getVal('rotX'));
+    var ry = softSnapAngle(getVal('rotY'));
+    var rz = softSnapAngle(getVal('rotZ'));
     var sc = getVal('scaleNum');
     if (sc <= 0) sc = 0.01;
 
-    // 回寫吸附後的值到面板
     syncing = true;
-    var setPair = function(sldId, numId, val) {
+    var setPair = function(sldId, numId, val, isRot) {
       var s = document.getElementById(sldId);
       var n = document.getElementById(numId);
       if (s) s.value = val;
-      if (n) n.value = val.toFixed(1);
+      if (n) n.value = isRot ? String(Math.round(val)) : val.toFixed(1);
     };
-    setPair('posX', 'posXn', px);
-    setPair('posY', 'posYn', py);
-    setPair('posZ', 'posZn', pz);
+    setPair('posX', 'posXn', px, false);
+    setPair('posY', 'posYn', py, false);
+    setPair('posZ', 'posZn', pz, false);
+    setPair('rotX', 'rotXn', rx, true);
+    setPair('rotY', 'rotYn', ry, true);
+    setPair('rotZ', 'rotZn', rz, true);
     syncing = false;
 
     selected.position.set(px, py, pz);
+    selected.rotation.order = 'YXZ';
     selected.rotation.set(rx * DEG, ry * DEG, rz * DEG);
     selected.scale.setScalar(sc);
     selected.updateMatrixWorld(true);
@@ -5363,11 +5483,51 @@ window.addEventListener('load', function() {
     return { buffer: buf, count: count };
   }
 
+  function formatBytes(n) {
+    if (!(n >= 0)) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function countSceneTriangles() {
+    var total = 0;
+    objects.forEach(function(root) {
+      root.traverse(function(child) {
+        if (!child.isMesh || !child.geometry) return;
+        var geo = child.geometry;
+        var pos = geo.attributes.position;
+        if (!pos) return;
+        if (geo.index) total += Math.floor(geo.index.count / 3);
+        else total += Math.floor(pos.count / 3);
+      });
+    });
+    return total;
+  }
+
+  function estimateStlBytes() {
+    return 84 + countSceneTriangles() * 50;
+  }
+
+  function updateSceneSizeHud() {
+    var el = document.getElementById('sceneSizeHud');
+    var n = objects.length;
+    var bytes = estimateStlBytes();
+    var tris = countSceneTriangles();
+    var txt = n ? ('STL ≈ ' + formatBytes(bytes) + ' · ' + tris.toLocaleString() + ' 三角') : 'STL —';
+    if (el) el.textContent = txt;
+    var ex = document.getElementById('exportSizeInfo');
+    if (ex) ex.textContent = n ? ('STL 預估大小：' + formatBytes(bytes) + '（' + tris.toLocaleString() + ' 三角形）') : 'STL 預估大小：—';
+  }
+
   function openExportModal() {
     if (!objects.length) { toast('沒有可匯出的物件'); return; }
     var modal = document.getElementById('exportModal');
     var hint = document.getElementById('exportHint');
-    if (hint) hint.textContent = '目前場景共 ' + objects.length + ' 個物件，選擇匯出方式：';
+    updateSceneSizeHud();
+    if (hint) {
+      hint.textContent = '目前場景共 ' + objects.length + ' 個物件 · STL ≈ ' + formatBytes(estimateStlBytes());
+    }
     if (modal) {
       modal.classList.add('open');
       modal.setAttribute('aria-hidden', 'false');
@@ -5382,6 +5542,154 @@ window.addEventListener('load', function() {
     }
   }
 
+
+  function recipeToOpenScad(r, name) {
+    name = name || 'obj';
+    if (!r) return '// empty\n';
+    var lines = [];
+    function xf(t) {
+      t = t || { p: [0, 0, 0], r: [0, 0, 0], s: 1 };
+      var p = t.p || [0, 0, 0], rot = t.r || [0, 0, 0], s = t.s || 1;
+      return { p: p, r: rot, s: s };
+    }
+    function wrap(body, t) {
+      t = xf(t);
+      var s = '';
+      s += 'translate([' + t.p[0] + ',' + t.p[1] + ',' + t.p[2] + '])\n';
+      if (t.r[0] || t.r[1] || t.r[2]) {
+        s += 'rotate([' + t.r[0] + ',' + t.r[1] + ',' + t.r[2] + '])\n';
+      }
+      if (t.s && t.s !== 1) s += 'scale(' + t.s + ')\n';
+      return s + body;
+    }
+    if (r.kind === 'prim') {
+      var p = r.params || {};
+      if (r.shape === 'box') {
+        return wrap('cube([' + (p.w||10) + ',' + (p.h||10) + ',' + (p.d||10) + '], center=true);\n', r.transform);
+      }
+      if (r.shape === 'sphere') {
+        return wrap('sphere(r=' + ((p.d||10)/2) + ', $fn=48);\n', r.transform);
+      }
+      if (r.shape === 'cylinder') {
+        var r1 = (p.topD != null ? p.topD : p.d || 10) / 2;
+        var r2 = (p.botD != null ? p.botD : p.d || 10) / 2;
+        return wrap('cylinder(h=' + (p.h||10) + ', r1=' + r2 + ', r2=' + r1 + ', center=false, $fn=48);\n', r.transform);
+      }
+      if (r.shape === 'text') {
+        var ts = p.ch || p.cw || 8;
+        var th = p.t || 4;
+        var body = 'linear_extrude(height=' + th + ')\n  text("' + String(p.text||'').replace(/"/g, '\\"') + '", size=' + ts + ', font="Liberation Sans", halign="center", valign="center", $fn=32);\n';
+        return wrap(body, r.transform);
+      }
+      if (r.shape === 'screw') {
+        var d = p.d || 6, L = p.L || 20;
+        return wrap('// screw approx M' + d + '\ncylinder(h=' + L + ', r=' + (d/2) + ', $fn=24);\n', r.transform);
+      }
+      if (r.shape === 'torus') {
+        return wrap('rotate_extrude($fn=48) translate([' + (p.R||10) + ',0,0]) circle(r=' + (p.r||2) + ', $fn=24);\n', r.transform);
+      }
+      if (r.shape === 'plane') {
+        return wrap('cube([' + (p.w||20) + ',' + (p.t||1) + ',' + (p.h||20) + '], center=true);\n', r.transform);
+      }
+    }
+    if (r.kind === 'csg' && r.op) {
+      var op = r.op === 'union' ? 'union' : (r.op === 'subtract' || r.op === 'difference' ? 'difference' : 'intersection');
+      var a = recipeToOpenScad(r.a, name + '_a');
+      var b = recipeToOpenScad(r.b, name + '_b');
+      return op + '() {\n' + a + b + '}\n';
+    }
+    if (r.kind === 'mesh') {
+      return '// mesh 物件請用 STL 匯出（無法完整轉 OpenSCAD）\n';
+    }
+    return '// unknown recipe\n';
+  }
+
+  function buildOpenScadCode() {
+    var parts = ['// Generated by stl.html', '$fn = 48;', ''];
+    objects.forEach(function(obj, i) {
+      var r = obj.userData && obj.userData.recipe;
+      parts.push('// Object ' + (i + 1) + ': ' + (obj.name || obj.userData.name || ('obj' + i)));
+      if (r) parts.push(recipeToOpenScad(r, 'obj' + i));
+      else parts.push('// 無參數歷程，請用 STL\n');
+      parts.push('');
+    });
+    return parts.join('\n');
+  }
+
+  function exportOpenScad() {
+    try {
+      var code = buildOpenScadCode();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(function() {
+          toast('已複製 OpenSCAD 指令');
+          closeExportModal();
+        }).catch(function() {
+          window.prompt('複製 OpenSCAD：', code);
+        });
+      } else {
+        window.prompt('複製 OpenSCAD：', code);
+      }
+    } catch (e) {
+      console.error(e);
+      toast('OpenSCAD 匯出失敗');
+    }
+  }
+
+  // 簡易 OpenSCAD 解析並載入（支援 text / cube / sphere / cylinder / translate）
+  function loadOpenScad(code) {
+    code = String(code || '');
+    var added = 0;
+    // linear_extrude(height=H) text("STR", size=S)
+    var reText = /linear_extrude\s*\(\s*height\s*=\s*([0-9.]+)\s*\)\s*text\s*\(\s*"([^"]*)"\s*(?:,\s*size\s*=\s*([0-9.]+))?/gi;
+    var m;
+    while ((m = reText.exec(code))) {
+      var th = parseFloat(m[1]) || 4;
+      var str = m[2] || 'A';
+      var sz = parseFloat(m[3]) || 8;
+      var geo = buildExtrudedTextGeometry(str, sz, sz, th, Math.max(15, str.length), globalFillDensity);
+      if (geo) {
+        var mesh = new THREE.Mesh(geo, makeMaterial(0x63b8ff));
+        setRecipe(mesh, { kind: 'prim', shape: 'text', params: { text: str, cw: sz, ch: sz, t: th, slots: Math.max(15, str.length), fill: globalFillDensity }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+        placeObjectAtOriginBottom(mesh);
+        addObject(mesh, 'SCAD文字 ' + str.slice(0, 8));
+        added++;
+      }
+    }
+    var reCube = /cube\s*\(\s*\[\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\]/gi;
+    while ((m = reCube.exec(code))) {
+      var w = parseFloat(m[1]), h = parseFloat(m[2]), d = parseFloat(m[3]);
+      var g = new THREE.BoxGeometry(w, h, d);
+      var mesh2 = new THREE.Mesh(g, makeMaterial(0x63b8ff));
+      setRecipe(mesh2, { kind: 'prim', shape: 'box', params: { w: w, h: h, d: d }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+      placeObjectAtOriginBottom(mesh2);
+      addObject(mesh2, 'SCAD立方體');
+      added++;
+    }
+    var reSph = /sphere\s*\(\s*r\s*=\s*([0-9.]+)/gi;
+    while ((m = reSph.exec(code))) {
+      var rd = parseFloat(m[1]);
+      var g3 = new THREE.SphereGeometry(rd, 32, 24);
+      var mesh3 = new THREE.Mesh(g3, makeMaterial(0x63b8ff));
+      setRecipe(mesh3, { kind: 'prim', shape: 'sphere', params: { d: rd * 2 }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+      placeObjectAtOriginBottom(mesh3);
+      addObject(mesh3, 'SCAD球體');
+      added++;
+    }
+    var reCyl = /cylinder\s*\(\s*h\s*=\s*([0-9.]+)\s*,\s*r1\s*=\s*([0-9.]+)\s*,\s*r2\s*=\s*([0-9.]+)/gi;
+    while ((m = reCyl.exec(code))) {
+      var hh = parseFloat(m[1]), r1 = parseFloat(m[2]), r2 = parseFloat(m[3]);
+      var g4 = new THREE.CylinderGeometry(r2, r1, hh, 32);
+      var mesh4 = new THREE.Mesh(g4, makeMaterial(0x63b8ff));
+      setRecipe(mesh4, { kind: 'prim', shape: 'cylinder', params: { h: hh, topD: r2 * 2, botD: r1 * 2 }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+      placeObjectAtOriginBottom(mesh4);
+      addObject(mesh4, 'SCAD圓柱');
+      added++;
+    }
+    if (!added) throw new Error('未能解析 OpenSCAD（支援 text/cube/sphere/cylinder 簡易寫法）');
+    updateSceneSizeHud();
+    return added;
+  }
+
   function exportSTL() {
     try {
       var result = buildSTLBuffer();
@@ -5394,7 +5702,7 @@ window.addEventListener('load', function() {
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
       closeExportModal();
-      toast('已下載 STL');
+      toast('已下載 STL（' + formatBytes(estimateStlBytes()) + '）');
     } catch (err) { console.error(err); toast('匯出失敗'); }
   }
 
@@ -5907,26 +6215,27 @@ window.addEventListener('load', function() {
 
   // 以系統字型繪製文字 → 擠出為實體（支援中文；預設厚度 1mm）
   // 英數符號銘牌：可大小寫＋符號；預設每格 3×3 mm、厚度 1.5 mm（Y）
-  function buildExtrudedTextGeometry(text, charW, charH, thicknessMm, slots) {
+  function buildExtrudedTextGeometry(text, charW, charH, thicknessMm, slots, fillPct) {
     slots = (slots > 0) ? Math.min(32, Math.round(slots)) : 15;
     charW = (charW > 0) ? charW : 8;
     charH = (charH > 0) ? charH : 8;
     thicknessMm = (thicknessMm > 0) ? thicknessMm : 4;
+    fillPct = (fillPct === undefined || fillPct === null) ? 100 : fillPct;
+    fillPct = Math.max(5, Math.min(100, Math.round(fillPct)));
 
     var raw = String(text || '').replace(/[^\x20-\x7E]/g, '');
     raw = raw.slice(0, slots);
     if (!raw.length) return null;
     var nChars = raw.length;
-    var gap = 1.0; // 字距 1mm
-    // 實際佔位：字寬 + 字距（最後一字無尾距）
+    var gap = 0.5; // 固定字距 0.5mm
     var pitch = charW + gap;
+    var glyphScale = 0.88; // 每字格子使用率一致
 
     var canvas = document.createElement('canvas');
     var ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    // 較低解析度 + 較大步進 → 大幅減少三角面（避免 STL 膨脹到數十 MB）
-    var cellPx = 40;
+    var cellPx = 64;
     var cw = Math.max(8, cellPx * nChars);
     var ch = cellPx;
     canvas.width = cw;
@@ -5937,31 +6246,77 @@ window.addEventListener('load', function() {
     ctx.strokeStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var fontFamily = '"Segoe UI","Helvetica Neue","Arial","Monaco","Consolas",monospace';
+    var fontFamily = 'Arial,"Helvetica Neue",Helvetica,sans-serif';
 
+    // 以「線條輪廓」為主，圓邊清楚、中間少填
     function drawSpecialGlyph(ch, cx, cy, box) {
       ctx.save();
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      if (ch === 'O') {
-        ctx.lineWidth = Math.max(2, box * 0.12);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#ffffff';
+      var lw = Math.max(2.0, box * 0.085);
+
+      if (ch === 'O' || ch === 'o') {
+        ctx.lineWidth = lw * (ch === 'o' ? 0.9 : 1);
+        var rr = box * (ch === 'o' ? 0.20 : 0.26);
+        var oy = ch === 'o' ? box * 0.04 : 0;
         ctx.beginPath();
-        ctx.arc(cx, cy, box * 0.34, 0, Math.PI * 2);
-        ctx.stroke();
-      } else if (ch === 'o') {
-        ctx.lineWidth = Math.max(2, box * 0.10);
-        ctx.beginPath();
-        ctx.arc(cx, cy + box * 0.06, box * 0.24, 0, Math.PI * 2);
+        ctx.arc(cx, cy + oy, rr, 0, Math.PI * 2);
         ctx.stroke();
       } else if (ch === '0') {
-        ctx.lineWidth = Math.max(2, box * 0.11);
+        ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, box * 0.26, box * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, box * 0.20, box * 0.26, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.lineWidth = Math.max(2.5, box * 0.12);
+        ctx.lineWidth = Math.max(1.6, box * 0.065);
         ctx.beginPath();
-        ctx.moveTo(cx + box * 0.18, cy - box * 0.28);
-        ctx.lineTo(cx - box * 0.18, cy + box * 0.28);
+        ctx.moveTo(cx + box * 0.11, cy - box * 0.20);
+        ctx.lineTo(cx - box * 0.11, cy + box * 0.20);
+        ctx.stroke();
+      } else if (ch === 'e') {
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.ellipse(cx - box * 0.01, cy + box * 0.02, box * 0.21, box * 0.23, 0, 0.55, Math.PI * 2 - 0.4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - box * 0.18, cy + box * 0.02);
+        ctx.lineTo(cx + box * 0.08, cy + box * 0.02);
+        ctx.stroke();
+      } else if (ch === 'E') {
+        ctx.lineWidth = lw;
+        var L = cx - box * 0.22, T = cy - box * 0.28, H = box * 0.56, W = box * 0.40;
+        ctx.beginPath();
+        ctx.moveTo(L + W, T);
+        ctx.lineTo(L, T);
+        ctx.lineTo(L, T + H);
+        ctx.lineTo(L + W, T + H);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(L, cy);
+        ctx.lineTo(L + W * 0.8, cy);
+        ctx.stroke();
+      } else if (ch === '!') {
+        var stemW = Math.max(2.2, box * 0.11);
+        ctx.fillRect(cx - stemW / 2, cy - box * 0.32, stemW, box * 0.36);
+        var dotR = Math.max(2.0, box * 0.075);
+        ctx.beginPath();
+        ctx.arc(cx, cy + box * 0.28, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch === 'a') {
+        ctx.lineWidth = Math.max(1.8, box * 0.08);
+        ctx.beginPath();
+        ctx.arc(cx - box * 0.02, cy + box * 0.05, box * 0.20, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx + box * 0.16, cy - box * 0.06);
+        ctx.lineTo(cx + box * 0.16, cy + box * 0.26);
+        ctx.stroke();
+      } else if (ch === 'c' || ch === 'C') {
+        ctx.lineWidth = lw;
+        var r = box * (ch === 'c' ? 0.22 : 0.28);
+        ctx.beginPath();
+        ctx.arc(cx, cy + (ch === 'c' ? box * 0.03 : 0), r, 0.4, Math.PI * 2 - 0.4);
         ctx.stroke();
       } else {
         ctx.restore();
@@ -5978,37 +6333,51 @@ window.addEventListener('load', function() {
       var cy = ch / 2;
       if (drawSpecialGlyph(chs, cx, cy, cellPx)) continue;
       var isLower = (chs >= 'a' && chs <= 'z');
-      var fontPx = Math.floor(cellPx * (isLower ? 0.62 : 0.72));
-      ctx.font = '600 ' + fontPx + 'px ' + fontFamily;
-      ctx.lineWidth = Math.max(1.5, cellPx * 0.05);
-      ctx.strokeText(chs, cx, cy);
+      var fontPx = Math.floor(cellPx * (isLower ? 0.52 : 0.60));
+      // 細字重 + 不 stroke，減少中間被填滿
+      ctx.font = '500 ' + fontPx + 'px ' + fontFamily;
       ctx.fillText(chs, cx, cy);
     }
 
     var data = ctx.getImageData(0, 0, cw, ch).data;
-    var step = 2; // 2px 採樣
-    // 用 pitch 映射 X：每字 cell → charW，字間額外 gap
+    function alphaAt(x, y) {
+      if (x < 0 || y < 0 || x >= cw || y >= ch) return 0;
+      return data[(y * cw + x) * 4 + 3];
+    }
+    function isOn(x, y) { return alphaAt(x, y) > 120; }
+    function isBoundary(x, y) {
+      if (!isOn(x, y)) return false;
+      return !isOn(x - 1, y) || !isOn(x + 1, y) || !isOn(x, y - 1) || !isOn(x, y + 1);
+    }
+    // 簡單 hash 決定內部保留
+    function keepInterior(x, y) {
+      if (fillPct >= 100) return true;
+      var h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+      return (h % 100) < fillPct;
+    }
+
+    var step = 2;
     var geos = [];
     for (var y = 0; y < ch; y += step) {
       for (var x = 0; x < cw; x += step) {
-        var pidx = (y * cw + x) * 4;
-        if (data[pidx + 3] > 120) {
-          var charIndex = Math.min(nChars - 1, Math.floor(x / cellPx));
-          var localX = (x % cellPx) / cellPx; // 0..1 within cell
-          var worldX = charIndex * pitch + localX * charW - (nChars * pitch - gap) / 2 + charW / 2;
-          // simpler center layout:
-          worldX = charIndex * pitch + (x / cellPx - charIndex) * charW;
-          // center whole string
-          var totalW = nChars * charW + (nChars - 1) * gap;
-          var x0 = -totalW / 2;
-          worldX = x0 + charIndex * pitch + ((x % cellPx) / cellPx) * charW;
-          var worldZ = (y / ch) * charH - charH / 2;
-          var cellX = (step / cellPx) * charW * 1.15;
-          var cellZ = (step / ch) * charH * 1.15;
-          var box = new THREE.BoxGeometry(cellX, thicknessMm, cellZ);
-          box.translate(worldX + cellX / 2, thicknessMm / 2, worldZ + cellZ / 2);
-          geos.push(box);
-        }
+        if (!isOn(x, y)) continue;
+        var boundary = isBoundary(x, y);
+        // 輪廓永遠保留；內部按填滿度抽樣
+        if (!boundary && !keepInterior(x, y)) continue;
+
+        var charIndex = Math.min(nChars - 1, Math.floor(x / cellPx));
+        var localU = (x % cellPx) / cellPx;
+        var totalW = nChars * charW + (nChars - 1) * gap;
+        var x0 = -totalW / 2;
+        var glyphW = charW * glyphScale;
+        var glyphPad = (charW - glyphW) / 2;
+        var worldX = x0 + charIndex * pitch + glyphPad + localU * glyphW;
+        var worldZ = (y / ch) * charH - charH / 2;
+        var cellX = (step / cellPx) * glyphW * 1.04;
+        var cellZ = (step / ch) * charH * 1.04;
+        var box = new THREE.BoxGeometry(cellX, thicknessMm, cellZ);
+        box.translate(worldX + cellX / 2, thicknessMm / 2, worldZ + cellZ / 2);
+        geos.push(box);
       }
     }
     if (!geos.length) return null;
@@ -6025,16 +6394,16 @@ window.addEventListener('load', function() {
       } catch (e) { part = null; }
       if (!part) part = batch[0];
       for (var bi = 0; bi < batch.length; bi++) {
-        if (part !== batch[bi]) batch[bi].dispose();
+        if (part !== batch[bi]) try { batch[bi].dispose(); } catch (e2) {}
       }
       batch = [];
       if (!merged) merged = part;
       else {
         var both = null;
-        try { both = THREE.BufferGeometryUtils.mergeBufferGeometries([merged, part], false); } catch (e2) { both = null; }
+        try { both = THREE.BufferGeometryUtils.mergeBufferGeometries([merged, part], false); } catch (e3) { both = null; }
         if (both) {
-          if (merged !== both) merged.dispose();
-          if (part !== both) part.dispose();
+          if (merged !== both) try { merged.dispose(); } catch (e4) {}
+          if (part !== both) try { part.dispose(); } catch (e5) {}
           merged = both;
         }
       }
