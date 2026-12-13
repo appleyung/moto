@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 穩定建模版</title>
+<title>STL 瀏覽器</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -1454,8 +1454,8 @@ window.addEventListener('load', function() {
     sessionStorage.setItem('toolbarOpened', '1');
   });
 
-  // 頂部工具列：滑鼠按住拖曳橫向捲動（類似手機撥動）
-  // 工具列剛被拖動捲動時為 true，用來阻擋誤觸按鈕
+  // 頂部工具列橫向拖曳捲動
+  // 重要：點在按鈕上唔啟動拖動，避免電腦版輕點被當拖動而撳唔到掣
   var toolbarJustDragged = false;
 
   (function setupToolbarDragScroll() {
@@ -1465,6 +1465,13 @@ window.addEventListener('load', function() {
     var moved = false;
     var startX = 0;
     var startScroll = 0;
+    var activeId = null;
+    // 電腦滑鼠需要更大閾值，避免輕點微移就當拖動
+    var DRAG_THRESHOLD = 12;
+
+    function isInteractive(t) {
+      return !!(t && t.closest && t.closest('button, a, input, select, label, .btn, [role="button"]'));
+    }
 
     function markDragged() {
       moved = true;
@@ -1474,27 +1481,42 @@ window.addEventListener('load', function() {
 
     bar.addEventListener('pointerdown', function(e) {
       if (e.button !== undefined && e.button !== 0) return;
+      // 點掣／連結：完全唔攔截，交俾按鈕自己處理 click
+      if (isInteractive(e.target)) {
+        down = false;
+        moved = false;
+        toolbarJustDragged = false;
+        return;
+      }
       down = true;
       moved = false;
       toolbarJustDragged = false;
       startX = e.clientX;
       startScroll = bar.scrollLeft;
-      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+      activeId = e.pointerId;
+      // 唔即刻 capture，等確認係拖動先
     });
 
     bar.addEventListener('pointermove', function(e) {
       if (!down) return;
       var dx = e.clientX - startX;
-      if (!moved && Math.abs(dx) > 6) markDragged();
+      if (!moved && Math.abs(dx) > DRAG_THRESHOLD) {
+        markDragged();
+        try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+      }
       if (moved) {
         bar.scrollLeft = startScroll - dx;
         e.preventDefault();
       }
     });
 
-    // 觸控：原生橫向捲動也要標記，避免鬆手誤開選單
     bar.addEventListener('touchstart', function(e) {
       if (!e.touches || !e.touches.length) return;
+      if (isInteractive(e.target)) {
+        moved = false;
+        toolbarJustDragged = false;
+        return;
+      }
       startX = e.touches[0].clientX;
       startScroll = bar.scrollLeft;
       moved = false;
@@ -1503,22 +1525,26 @@ window.addEventListener('load', function() {
 
     bar.addEventListener('touchmove', function(e) {
       if (!e.touches || !e.touches.length) return;
+      if (isInteractive(e.target)) return;
       var dx = e.touches[0].clientX - startX;
       var ds = Math.abs(bar.scrollLeft - startScroll);
-      if (Math.abs(dx) > 6 || ds > 2) {
-        markDragged();
-      }
+      if (Math.abs(dx) > DRAG_THRESHOLD || ds > 4) markDragged();
     }, { passive: true });
 
     function endDrag(e) {
       if (!down && !moved) return;
       down = false;
       bar.classList.remove('dragging-scroll');
-      try { if (e && e.pointerId !== undefined) bar.releasePointerCapture(e.pointerId); } catch (err) {}
-      // 短暫保持 flag，擋住隨後的 click / touchend
-      if (moved || toolbarJustDragged) {
+      try {
+        if (e && e.pointerId !== undefined) bar.releasePointerCapture(e.pointerId);
+      } catch (err) {}
+      activeId = null;
+      if (moved) {
         toolbarJustDragged = true;
-        setTimeout(function() { toolbarJustDragged = false; moved = false; }, 280);
+        setTimeout(function() { toolbarJustDragged = false; moved = false; }, 200);
+      } else {
+        toolbarJustDragged = false;
+        moved = false;
       }
     }
     bar.addEventListener('pointerup', endDrag);
@@ -1529,8 +1555,9 @@ window.addEventListener('load', function() {
       bar.classList.remove('dragging-scroll');
     });
 
-    // 捕獲階段阻擋 click
+    // 只有真正拖過先阻擋 click；點掣永遠放行
     bar.addEventListener('click', function(e) {
+      if (isInteractive(e.target)) return;
       if (moved || toolbarJustDragged) {
         e.preventDefault();
         e.stopPropagation();
@@ -1705,30 +1732,27 @@ window.addEventListener('load', function() {
     }
 
     function toggleMenu(e) {
-      // 工具列剛拖動過：不開選單
       if (typeof toolbarJustDragged !== 'undefined' && toolbarJustDragged) {
         if (e) { e.preventDefault(); e.stopPropagation(); }
         return;
       }
-      if (e) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
+      if (e) e.stopPropagation();
       if (menu.hidden) openMenu();
       else closeMenu();
     }
 
-    btn.addEventListener('click', toggleMenu);
-    // iOS：若剛捲動工具列則不開
-    btn.addEventListener('touchend', function(e) {
-      if (typeof toolbarJustDragged !== 'undefined' && toolbarJustDragged) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      e.preventDefault();
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
       toggleMenu(e);
-    }, { passive: false });
+    });
+    // 觸控：用 pointerup，避免同 click 重複
+    btn.addEventListener('pointerup', function(e) {
+      if (e.pointerType === 'mouse') return; // 滑鼠交俾 click
+      if (typeof toolbarJustDragged !== 'undefined' && toolbarJustDragged) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMenu(e);
+    });
 
 
 
