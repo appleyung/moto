@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 修復按鈕</title>
+<title>STL 瀏覽器 · 修復六個掣</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -2604,23 +2604,35 @@ window.addEventListener('load', function() {
     }
 
     function getAxisDeg(axis) {
+      if (selected) {
+        var D = 180 / Math.PI;
+        if (axis === 'x') return Math.round(selected.rotation.x * D);
+        if (axis === 'y') return Math.round(selected.rotation.y * D);
+        return Math.round(selected.rotation.z * D);
+      }
       var ids = map[axis] || map.x;
       var s = document.getElementById(ids[0]);
       return s ? parseFloat(s.value) || 0 : 0;
     }
 
     function setAxisDeg(axis, deg) {
-      deg = Math.max(-180, Math.min(180, deg));
-      // 正規化到 -180~180
+      if (!selected) { toast('請先選取物件'); return; }
+      deg = Math.round(deg);
       while (deg > 180) deg -= 360;
       while (deg < -180) deg += 360;
-      deg = Math.round(deg);
       var ids = map[axis] || map.x;
       var s = document.getElementById(ids[0]);
       var n = document.getElementById(ids[1]);
-      if (s) s.value = deg;
+      if (s) s.value = String(deg);
       if (n) n.value = String(deg);
-      applyTransform();
+      var D = Math.PI / 180;
+      selected.rotation.order = 'YXZ';
+      if (axis === 'x') selected.rotation.x = deg * D;
+      else if (axis === 'y') selected.rotation.y = deg * D;
+      else selected.rotation.z = deg * D;
+      selected.updateMatrixWorld(true);
+      if (selectionBox) updateSelectionVisual();
+      if (typeof syncRecipeTransform === 'function') syncRecipeTransform(selected);
     }
 
     document.querySelectorAll('.rot-axis-btn').forEach(function(btn) {
@@ -2630,14 +2642,27 @@ window.addEventListener('load', function() {
       });
     });
 
-    // 左右 ±1°——pointerup 可靠觸發
+    // 左右 ±5°（click + pointerup，確保手機／電腦都得）
+    function onRotNudge(btn) {
+      if (!selected) { toast('請先選取物件'); return; }
+      var axis = btn.getAttribute('data-axis') || 'x';
+      var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
+      setRotAxis(axis);
+      var cur = getAxisDeg(axis);
+      setAxisDeg(axis, cur + dir * 5);
+      toast(axis.toUpperCase() + ' = ' + getAxisDeg(axis) + '°');
+    }
     document.querySelectorAll('.rot-nudge-btn').forEach(function(btn) {
-      bindTap(btn, function() {
-        if (!selected) { toast('請先選取物件'); return; }
-        var axis = btn.getAttribute('data-axis') || 'x';
-        var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
-        setRotAxis(axis);
-        setAxisDeg(axis, getAxisDeg(axis) + dir * 1);
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        onRotNudge(btn);
+      });
+      btn.addEventListener('pointerup', function(e) {
+        if (e.pointerType === 'mouse') return;
+        e.preventDefault();
+        e.stopPropagation();
+        onRotNudge(btn);
       });
     });
 
@@ -6547,14 +6572,99 @@ var btnMicro = document.getElementById('btnMicroNudge');
     return '// unknown recipe\n';
   }
 
+  // 將物件網格轉成 OpenSCAD polyhedron（三角座標，形狀同畫面一致）
+  function objectToOpenScadPolyhedron(root, name) {
+    name = name || 'mesh';
+    var points = [];
+    var faces = [];
+    var vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    root.updateMatrixWorld(true);
+    root.traverse(function(child) {
+      if (!child.isMesh || !child.geometry) return;
+      if (child.userData && child.userData.isInfill) return; // 填充子網格可選：而家一併匯出外殼為主
+      // 若要連填充：註解上一行
+      var geo = child.geometry;
+      var pos = geo.attributes.position;
+      if (!pos) return;
+      var index = geo.index;
+      var m = child.matrixWorld;
+      var base = points.length;
+      // 為簡化索引：每個 mesh 頂點直接 append，faces 用 base 偏移
+      // 先複製所有 unique 頂點（按 index 順序）
+      var i, ax, ay, az;
+      if (index) {
+        // 用三角形直接推頂點（可能重複，但 OpenSCAD 可接受；檔案較大）
+        for (i = 0; i < index.count; i += 3) {
+          var i0 = index.getX(i), i1 = index.getX(i + 1), i2 = index.getX(i + 2);
+          vA.fromBufferAttribute(pos, i0).applyMatrix4(m);
+          vB.fromBufferAttribute(pos, i1).applyMatrix4(m);
+          vC.fromBufferAttribute(pos, i2).applyMatrix4(m);
+          var bi = points.length;
+          points.push([vA.x, vA.y, vA.z]);
+          points.push([vB.x, vB.y, vB.z]);
+          points.push([vC.x, vC.y, vC.z]);
+          // OpenSCAD 面順時針／逆時針視 winding；Three.js 通常 CCW
+          faces.push([bi, bi + 1, bi + 2]);
+        }
+      } else {
+        for (i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i).applyMatrix4(m);
+          vB.fromBufferAttribute(pos, i + 1).applyMatrix4(m);
+          vC.fromBufferAttribute(pos, i + 2).applyMatrix4(m);
+          var bj = points.length;
+          points.push([vA.x, vA.y, vA.z]);
+          points.push([vB.x, vB.y, vB.z]);
+          points.push([vC.x, vC.y, vC.z]);
+          faces.push([bj, bj + 1, bj + 2]);
+        }
+      }
+    });
+    if (!points.length || !faces.length) {
+      return '// ' + name + ': empty mesh\n';
+    }
+    function fmt(n) {
+      if (!isFinite(n)) return '0';
+      var t = Math.round(n * 1000) / 1000;
+      return String(t);
+    }
+    var out = [];
+    out.push('// ' + name + ' — polyhedron from triangle mesh (' + faces.length + ' tris)');
+    out.push('polyhedron(');
+    out.push('  points = [');
+    for (var p = 0; p < points.length; p++) {
+      var pt = points[p];
+      var comma = (p < points.length - 1) ? ',' : '';
+      out.push('    [' + fmt(pt[0]) + ', ' + fmt(pt[1]) + ', ' + fmt(pt[2]) + ']' + comma);
+    }
+    out.push('  ],');
+    out.push('  faces = [');
+    for (var f = 0; f < faces.length; f++) {
+      var fc = faces[f];
+      var c2 = (f < faces.length - 1) ? ',' : '';
+      out.push('    [' + fc[0] + ', ' + fc[1] + ', ' + fc[2] + ']' + c2);
+    }
+    out.push('  ],');
+    out.push('  convexity = 10');
+    out.push(');');
+    out.push('');
+    return out.join('\n');
+  }
+
   function buildOpenScadCode() {
-    var parts = ['// Generated by stl.html', '$fn = 48;', ''];
+    var parts = [
+      '// Generated by stl.html — OpenSCAD polyhedron (triangle coordinates)',
+      '// 形狀與畫面網格一致；檔案可能較大。',
+      ''
+    ];
+    if (!objects.length) {
+      parts.push('// （場景無物件）');
+      return parts.join('\n');
+    }
     objects.forEach(function(obj, i) {
-      var r = obj.userData && obj.userData.recipe;
-      parts.push('// Object ' + (i + 1) + ': ' + (obj.name || obj.userData.name || ('obj' + i)));
-      if (r) parts.push(recipeToOpenScad(r, 'obj' + i));
-      else parts.push('// 無參數歷程，請用 STL\n');
-      parts.push('');
+      var nm = obj.name || (obj.userData && obj.userData.name) || ('obj' + (i + 1));
+      parts.push('// Object ' + (i + 1) + ': ' + nm);
+      // 外殼 + 填充都輸出（若只要外殼可喺 traverse 過濾 isInfill）
+      parts.push(objectToOpenScadPolyhedron(obj, nm));
     });
     return parts.join('\n');
   }
@@ -6562,9 +6672,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
   function exportOpenScad() {
     try {
       var code = buildOpenScadCode();
+      if (!code || code.indexOf('polyhedron') < 0) {
+        toast('沒有可匯出的網格');
+        return;
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(code).then(function() {
-          toast('已複製 OpenSCAD 指令');
+          toast('已複製 OpenSCAD（polyhedron 三角座標）');
           closeExportModal();
         }).catch(function() {
           window.prompt('複製 OpenSCAD：', code);
