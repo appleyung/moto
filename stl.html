@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 限制主線程</title>
+<title>STL 瀏覽器 · 修復按鈕</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -710,6 +710,20 @@
     font-size: 11.5px;
     white-space: nowrap;
   }
+
+  /* 隱藏 number 上下箭嘴 */
+  .no-spin::-webkit-outer-spin-button,
+  .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .no-spin { -moz-appearance: textfield; appearance: textfield; }
+  #btnMicroScale {
+    flex: 0 0 auto; min-height: 32px; padding: 0 10px;
+    border: 1px solid #38414f; border-radius: 8px;
+    background: var(--btn); color: #c3d0e0; font-size: 12px; font-weight: 600;
+    cursor: pointer;
+  }
+  #btnMicroScale.active {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
 </style>
 </head>
 <body>
@@ -880,6 +894,7 @@
         </div>
       </section>
 
+      <!-- 旋轉：同移動一樣左右 ±，軸可單選，角度有正負 -->
       <!-- 一鍵對齊 -->
       <section class="group">
         <div class="group-title">一鍵對齊</div>
@@ -900,7 +915,6 @@
         </div>
       </section>
 
-      <!-- 旋轉：同移動一樣左右 ±，軸可單選，角度有正負 -->
       <section class="group">
         <div class="col-title">旋轉（度）</div>
         <div class="row-sm">
@@ -924,34 +938,36 @@
           <input type="number" id="rotZn" class="num-input" value="0" step="1">
           <button type="button" class="nudge-btn rot-nudge-btn" data-axis="z" data-dir="1" style="flex:0 0 40px;">Z+</button>
         </div>
-        <div style="font-size:11px;color:var(--muted);margin:6px 0 4px;">選定軸後，快速加減角度：</div>
-        <div class="align-btns">
-          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-90">−90°</button>
-          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-45">−45°</button>
-          <button type="button" class="btn align-btn rot-delta-btn" data-delta="-30">−30°</button>
+        <div style="font-size:11px;color:var(--muted);margin:6px 0 4px;">選定軸後快速角度：</div>
+        <div class="align-btns" style="flex-wrap:nowrap;">
           <button type="button" class="btn align-btn rot-delta-btn" data-delta="-15">−15°</button>
-        </div>
-        <div class="align-btns" style="margin-top:4px;">
-          <button type="button" class="btn align-btn rot-delta-btn" data-delta="15">+15°</button>
-          <button type="button" class="btn align-btn rot-delta-btn" data-delta="30">+30°</button>
-          <button type="button" class="btn align-btn rot-delta-btn" data-delta="45">+45°</button>
-          <button type="button" class="btn align-btn rot-delta-btn" data-delta="90">+90°</button>
-        </div>
-        <div class="align-btns" style="margin-top:4px;">
           <button type="button" class="btn align-btn rot-delta-btn" data-delta="-5">−5°</button>
+          <button type="button" class="btn align-btn rot-snap-btn" data-deg="0">歸零</button>
           <button type="button" class="btn align-btn rot-delta-btn" data-delta="5">+5°</button>
-          <button type="button" class="btn align-btn rot-snap-btn" data-deg="0">軸歸零</button>
+          <button type="button" class="btn align-btn rot-delta-btn" data-delta="15">+15°</button>
         </div>
       </section>
 
       <section class="group">
-        <div class="group-title">縮放</div>
+        <div class="group-title">縮放／拉伸</div>
         <div class="row-sm">
-          <button type="button" class="nudge-btn scale-nudge-btn" data-dir="-1" title="-0.1">−</button>
+          <button type="button" class="nudge-btn scale-nudge-btn" data-dir="-1" data-step="0.1" title="-0.1">−</button>
           <label class="long" for="scaleSld" style="flex:0 0 28px;">倍率</label>
           <input type="range" id="scaleSld" min="-100" max="100" step="1" value="0">
-          <input type="number" id="scaleNum" class="num-input" value="1.00" step="0.1">
-          <button type="button" class="nudge-btn scale-nudge-btn" data-dir="1" title="+0.1">+</button>
+          <input type="number" id="scaleNum" class="num-input no-spin" value="1.00" step="0.1">
+          <button type="button" class="nudge-btn scale-nudge-btn" data-dir="1" data-step="0.1" title="+0.1">+</button>
+        </div>
+        <div class="nudge-tools" style="margin-top:6px;">
+          <button type="button" id="btnMicroScale" aria-pressed="false">微縮放 ±0.01</button>
+          <span style="font-size:11px;color:var(--muted);" id="scaleStepHint">目前 ±0.1</span>
+        </div>
+        <button type="button" class="btn" id="btnExtrudeToggle" style="width:100%;min-height:36px;margin-top:8px;">拉伸模式</button>
+        <div id="extrudeHint" style="font-size:11px;color:var(--muted);margin-top:4px;">沿面延伸圖案（非縮放）。螺絲對準螺桿會加長／縮短螺紋。</div>
+        <div id="extrudeReadout" style="display:none;margin-top:6px;font-size:12px;"></div>
+        <div class="row-sm" id="extrudeManualRow" style="display:none;margin-top:6px;">
+          <input type="number" id="extrudeDistInput" class="num-input no-spin" value="0" step="0.1" style="flex:1;">
+          <span style="font-size:12px;color:var(--muted);">mm</span>
+          <button type="button" class="btn align-btn" id="btnExtrudeApply">套用</button>
         </div>
       </section>
 
@@ -1022,23 +1038,6 @@
           <button type="button" class="btn align-btn fill-den-btn primary" data-fill="100">100%</button>
         </div>
         <div style="font-size:11px;color:var(--muted);margin-top:4px;">實體薄牆填充（非 Line）。三角=等邊三角網；格線=井字格；蜂巢=六角無雙壁。外殼半透明、填充實色。含75%。100%=實心。</div>
-      </section>
-
-      <!-- 拉伸 -->
-      <section class="group">
-        <div class="group-title">拉伸</div>
-        <button type="button" class="btn" id="btnExtrudeToggle" style="width:100%;min-height:42px;">拉伸模式</button>
-        <div id="extrudeHint" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45;">
-          按住 0.2 秒後沿 XYZ 軸面拖動延伸；螺絲對準螺桿方向時會加長／縮短並重建螺紋。可改黃色數值。
-        </div>
-        <div class="row-sm" style="margin-top:8px;align-items:center;">
-          <span id="extrudeAxisLabel" style="flex:0 0 auto;font-size:13px;font-weight:600;color:#ffe066;min-width:3.5em;">—</span>
-          <input type="number" id="extrudeDistInput" step="0.1" value="0"
-            style="flex:1;height:34px;padding:0 10px;border:1px solid #38414f;border-radius:8px;background:#0f1318;color:#ffe066;font-size:14px;font-weight:600;">
-          <span style="font-size:12px;color:var(--muted);">mm</span>
-          <button type="button" class="btn" id="btnExtrudeApplyNum" style="flex:0 0 auto;min-height:34px;padding:0 12px;">套用</button>
-        </div>
-        <div id="extrudeDistReadout" style="display:none;"></div>
       </section>
 
       <!-- 布林運算 (合併 / 相減) -->
@@ -3041,6 +3040,30 @@ var btnMicro = document.getElementById('btnMicroNudge');
       sceneAxes.visible = gridVisible;
       sceneAxes.raycast = function() {};
       scene.add(sceneAxes);
+      (function addAxisLabels() {
+        function makeLabel(text, color, pos) {
+          var cv = document.createElement('canvas');
+          cv.width = 64; cv.height = 64;
+          var ctx = cv.getContext('2d');
+          ctx.clearRect(0, 0, 64, 64);
+          ctx.font = 'bold 42px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = color;
+          ctx.fillText(text, 32, 34);
+          var tex = new THREE.CanvasTexture(cv);
+          var mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
+          var sp = new THREE.Sprite(mat);
+          sp.position.copy(pos);
+          sp.scale.set(18, 18, 1);
+          sp.userData.isAxisLabel = true;
+          sp.raycast = function() {};
+          sceneAxes.add(sp);
+        }
+        makeLabel('X', '#ff5555', new THREE.Vector3(310, 0, 0));
+        makeLabel('Y', '#55ff55', new THREE.Vector3(0, 310, 0));
+        makeLabel('Z', '#5599ff', new THREE.Vector3(0, 0, 310));
+      })();
 
       // 同步網格按鈕狀態（預設開啟）
       var btnGrid = document.getElementById('btnGrid');
@@ -3296,14 +3319,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
               }
             }
           }
-          if (nearCorner) {
-            extrudeAxis = 'scale';
-            toast('角點縮放（整體）');
-          } else {
+          // 拉伸唔做整體縮放（縮放請用倍率）；一律揀主軸延伸
+          {
             var ax = Math.abs(move3.x), ay = Math.abs(move3.y), az = Math.abs(move3.z);
             if (ax >= ay && ax >= az) extrudeAxis = 'x';
             else if (ay >= ax && ay >= az) extrudeAxis = 'y';
             else extrudeAxis = 'z';
+            toast('拉伸軸：' + extrudeAxis.toUpperCase());
             if (extrudeScrewState && extrudeScrewState.shaftDir) {
               var shaft = extrudeScrewState.shaftDir;
               var axisVec = new THREE.Vector3(
@@ -5667,7 +5689,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
   function extrudeAxisLabelText(axis) {
     if (!axis) return '—';
     if (axis === 'shaft') return '螺桿';
-    if (axis === 'scale') return '縮放';
+    if (axis === 'scale') return '延伸'; // 已停用整體縮放
     if (axis === 'x' || axis === 'X') return 'X 面';
     if (axis === 'y' || axis === 'Y') return 'Y 面';
     if (axis === 'z' || axis === 'Z') return 'Z 面';
