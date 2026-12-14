@@ -1104,7 +1104,7 @@
     <div class="js-modal-body">
       <div class="align-btns" style="margin-bottom:8px;" id="scriptModeRow">
         <button type="button" class="btn align-btn primary" id="scriptModeJs" data-mode="js">JS</button>
-        <button type="button" class="btn align-btn" id="scriptModeApp" data-mode="app">本程式</button>
+        <button type="button" class="btn align-btn" id="scriptModeApp" data-mode="app">無損碼</button>
         <button type="button" class="btn align-btn" id="scriptModeScad" data-mode="scad">OpenSCAD</button>
       </div>
       <div class="js-hint" id="scriptHint">
@@ -1157,13 +1157,13 @@
         📋 複製 OpenSCAD 指令
       </button>
       <button type="button" class="btn export-option" id="exportJsRecipeBtn" style="width:100%;min-height:44px;margin-top:8px;">
-        📋 複製無損專用碼
+        📋 複製無損專用碼+Base64
       </button>
       <button type="button" class="btn export-option" id="exportJsReadableBtn" style="width:100%;min-height:44px;margin-top:8px;">
-        📋 複製 Base64 指令
+        📋 複製 JS（三角形座標）
       </button>
       <div class="dim-hint" style="margin-top:10px;">
-        STL：實體下載。OpenSCAD：參數指令。無損專用碼：可改參數再載入。Base64：完整三角網格指令。
+        STL：實體下載。OpenSCAD：參數指令。無損+Base64：可改參數或完整網格。三角形座標：易讀 JS。
       </div>
     </div>
     <div class="dim-foot">
@@ -2596,15 +2596,15 @@ var btnEdit = document.getElementById('btnEdit');
         if (mode === 'scad') {
           hint.innerHTML = 'OpenSCAD：可貼 cube / sphere / cylinder / text 等簡易語法。';
         } else if (mode === 'app') {
-          hint.innerHTML = '本程式：用短術語描述物件同布林，例如<br><code>物件 六角螺絲 d=6 pitch=1 thread=12 shank=8 headAF=10</code><br><code>相減 1 2</code>；可匯出後再載入還原。';
+          hint.innerHTML = '無損碼：用短術語描述物件同布林，例如<br><code>物件 六角螺絲 d=6 pitch=1 thread=12 shank=8 headAF=10</code><br><code>相減 1 2</code>；可匯出後再載入還原。';
         } else {
           hint.innerHTML = 'JS：定義 <code>function generateSTL() { ... return arrayBuffer; }</code> 後執行並載入。';
         }
       }
       if (title) {
-        title.textContent = mode === 'scad' ? 'OpenSCAD 載入' : (mode === 'app' ? '本程式專用碼' : 'JS STL 生成器');
+        title.textContent = mode === 'scad' ? 'OpenSCAD 載入' : (mode === 'app' ? '無損碼載入' : 'JS STL 生成器');
       }
-      // 本程式模式：自動填入目前場景短碼
+      // 無損碼模式：自動填入目前場景短碼
       if (mode === 'app' && typeof buildAppSceneCode === 'function') {
         try {
           var ta = document.getElementById('jsCode');
@@ -2632,7 +2632,7 @@ var btnEdit = document.getElementById('btnEdit');
   var exportScadBtn = document.getElementById('exportOpenScadBtn');
   if (exportScadBtn) exportScadBtn.addEventListener('click', exportOpenScad);
   document.getElementById('exportJsRecipeBtn').addEventListener('click', function() { exportAsJS('recipe'); });
-  document.getElementById('exportJsReadableBtn').addEventListener('click', function() { exportAsJS('base64'); });
+  document.getElementById('exportJsReadableBtn').addEventListener('click', function() { exportAsJS('readable'); });
   document.getElementById('exportModal').addEventListener('click', function(e) {
     if (e.target === document.getElementById('exportModal')) closeExportModal();
   });
@@ -2906,78 +2906,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
   var jsCodeEl = document.getElementById('jsCode');
   var jsStatusEl = document.getElementById('jsStatus');
 
-  var JS_EXAMPLE = [
-    '// 中空圓錐台範例：底部外徑 34mm、頂部外徑 60mm、內孔 30.1mm、高 40mm',
-    'function generateSTL() {',
-    '  const BOTTOM_OUTER_R = 17.0;',
-    '  const TOP_OUTER_R = 30.0;',
-    '  const INNER_R = 15.05;',
-    '  const HEIGHT = 40.0;',
-    '  const SEGMENTS = 256; // 可改成 1024 更平滑',
-    '',
-    '  function calculateNormal(v1, v2, v3) {',
-    '    const ux = v2[0] - v1[0], uy = v2[1] - v1[1], uz = v2[2] - v1[2];',
-    '    const vx = v3[0] - v1[0], vy = v3[1] - v1[1], vz = v3[2] - v1[2];',
-    '    let nx = uy * vz - uz * vy;',
-    '    let ny = uz * vx - ux * vz;',
-    '    let nz = ux * vy - uy * vx;',
-    '    const len = Math.sqrt(nx * nx + ny * ny + nz * nz);',
-    '    if (len === 0) return [0, 0, 0];',
-    '    return [nx / len, ny / len, nz / len];',
-    '  }',
-    '',
-    '  const triangles = [];',
-    '  const angles = [];',
-    '  for (let i = 0; i < SEGMENTS; i++) angles.push(2 * Math.PI * i / SEGMENTS);',
-    '',
-    '  const bottomOuter = [], topOuter = [], bottomInner = [], topInner = [];',
-    '  for (let i = 0; i < SEGMENTS; i++) {',
-    '    const a = angles[i], cos = Math.cos(a), sin = Math.sin(a);',
-    '    bottomOuter.push([BOTTOM_OUTER_R * cos, BOTTOM_OUTER_R * sin, 0]);',
-    '    topOuter.push([TOP_OUTER_R * cos, TOP_OUTER_R * sin, HEIGHT]);',
-    '    bottomInner.push([INNER_R * cos, INNER_R * sin, 0]);',
-    '    topInner.push([INNER_R * cos, INNER_R * sin, HEIGHT]);',
-    '  }',
-    '',
-    '  for (let i = 0; i < SEGMENTS; i++) {',
-    '    const j = (i + 1) % SEGMENTS;',
-    '    // 外側面',
-    '    triangles.push([bottomOuter[i], bottomOuter[j], topOuter[j]]);',
-    '    triangles.push([bottomOuter[i], topOuter[j], topOuter[i]]);',
-    '    // 內側面（反向）',
-    '    triangles.push([bottomInner[i], topInner[i], topInner[j]]);',
-    '    triangles.push([bottomInner[i], topInner[j], bottomInner[j]]);',
-    '    // 底部環',
-    '    triangles.push([bottomOuter[i], bottomInner[i], bottomInner[j]]);',
-    '    triangles.push([bottomOuter[i], bottomInner[j], bottomOuter[j]]);',
-    '    // 頂部環',
-    '    triangles.push([topOuter[i], topOuter[j], topInner[j]]);',
-    '    triangles.push([topOuter[i], topInner[j], topInner[i]]);',
-    '  }',
-    '',
-    '  const triangleCount = triangles.length;',
-    '  const buffer = new ArrayBuffer(80 + 4 + triangleCount * 50);',
-    '  const view = new DataView(buffer);',
-    '  const header = new TextEncoder().encode("JS generated hollow frustum");',
-    '  new Uint8Array(buffer, 0, 80).set(header.slice(0, 80));',
-    '  view.setUint32(80, triangleCount, true);',
-    '',
-    '  let offset = 84;',
-    '  for (const tri of triangles) {',
-    '    const n = calculateNormal(tri[0], tri[1], tri[2]);',
-    '    view.setFloat32(offset, n[0], true); offset += 4;',
-    '    view.setFloat32(offset, n[1], true); offset += 4;',
-    '    view.setFloat32(offset, n[2], true); offset += 4;',
-    '    for (const v of tri) {',
-    '      view.setFloat32(offset, v[0], true); offset += 4;',
-    '      view.setFloat32(offset, v[1], true); offset += 4;',
-    '      view.setFloat32(offset, v[2], true); offset += 4;',
-    '    }',
-    '    view.setUint16(offset, 0, true); offset += 2;',
-    '  }',
-    '  return buffer;',
-    '}'
-  ].join('\n');
+  var JS_EXAMPLE = "// \u4e2d\u7a7a\u5713\u9310\u53f0\uff1a\u5e95\u90e8\u5916\u5f91 33.8mm\u3001\u9802\u90e8\u5916\u5f91 60mm\u3001\u5167\u5b54 30.2mm\u3001\u9ad8 40mm\nfunction generateSTL() {\n  const BOTTOM_OUTER_R = 16.9;   // \u5e95\u90e8\u5916\u534a\u5f91 (33.8 / 2)\n  const TOP_OUTER_R = 30.0;      // \u9802\u90e8\u5916\u534a\u5f91 (60 / 2)\n  const INNER_R = 15.1;          // \u5167\u5b54\u534a\u5f91 (30.2 / 2)\n  const HEIGHT = 40.0;           // \u9ad8\u5ea6\n  const SEGMENTS = 1024;         // \u5713\u5468\u5206\u6bb5\u6578\n\n  const triangles = [];\n\n  function calculateNormal(v1, v2, v3) {\n    const ux = v2[0] - v1[0], uy = v2[1] - v1[1], uz = v2[2] - v1[2];\n    const vx = v3[0] - v1[0], vy = v3[1] - v1[1], vz = v3[2] - v1[2];\n    const nx = uy * vz - uz * vy;\n    const ny = uz * vx - ux * vz;\n    const nz = ux * vy - uy * vx;\n    const len = Math.hypot(nx, ny, nz) || 1;\n    return [nx / len, ny / len, nz / len];\n  }\n\n  const cos = [], sin = [];\n  for (let i = 0; i < SEGMENTS; i++) {\n    const a = 2 * Math.PI * i / SEGMENTS;\n    cos[i] = Math.cos(a);\n    sin[i] = Math.sin(a);\n  }\n\n  for (let i = 0; i < SEGMENTS; i++) {\n    const j = (i + 1) % SEGMENTS;\n\n    const bo1 = [BOTTOM_OUTER_R * cos[i], BOTTOM_OUTER_R * sin[i], 0];\n    const bo2 = [BOTTOM_OUTER_R * cos[j], BOTTOM_OUTER_R * sin[j], 0];\n    const to1 = [TOP_OUTER_R * cos[i], TOP_OUTER_R * sin[i], HEIGHT];\n    const to2 = [TOP_OUTER_R * cos[j], TOP_OUTER_R * sin[j], HEIGHT];\n    const bi1 = [INNER_R * cos[i], INNER_R * sin[i], 0];\n    const bi2 = [INNER_R * cos[j], INNER_R * sin[j], 0];\n    const ti1 = [INNER_R * cos[i], INNER_R * sin[i], HEIGHT];\n    const ti2 = [INNER_R * cos[j], INNER_R * sin[j], HEIGHT];\n\n    // \u5916\u5074\u9762\n    triangles.push([bo1, bo2, to2], [bo1, to2, to1]);\n    // \u5167\u5074\u9762\n    triangles.push([bi1, ti1, ti2], [bi1, ti2, bi2]);\n    // \u5e95\u90e8\u74b0\n    triangles.push([bo1, bi1, bi2], [bo1, bi2, bo2]);\n    // \u9802\u90e8\u74b0\n    triangles.push([to1, to2, ti2], [to1, ti2, ti1]);\n  }\n\n  const triangleCount = triangles.length;\n  const buffer = new ArrayBuffer(84 + triangleCount * 50);\n  const view = new DataView(buffer);\n\n  new Uint8Array(buffer).set(new TextEncoder().encode(\"JS generated hollow frustum\"));\n  view.setUint32(80, triangleCount, true);\n\n  let offset = 84;\n  for (const [v1, v2, v3] of triangles) {\n    const n = calculateNormal(v1, v2, v3);\n    [n[0], n[1], n[2], ...v1, ...v2, ...v3].forEach(val => {\n      view.setFloat32(offset, val, true);\n      offset += 4;\n    });\n    view.setUint16(offset, 0, true);\n    offset += 2;\n  }\n\n  return buffer;\n}";
+
 
   function setJsStatus(msg, type) {
     if (!jsStatusEl) return;
@@ -3014,12 +2944,12 @@ var btnMicro = document.getElementById('btnMicroNudge');
 
     // 本程式專用碼
     if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'app') {
-      setJsStatus('正在解析本程式碼…');
+      setJsStatus('正在解析無損碼…');
       try {
         var nApp = loadAppSceneCode(code);
         setJsStatus('已載入 ' + nApp + ' 個物件', 'ok');
         closeJsModal();
-        toast('本程式碼已載入');
+        toast('無損碼已載入');
       } catch (errA) {
         console.error(errA);
         setJsStatus('解析失敗：' + (errA && errA.message ? errA.message : String(errA)), 'err');
@@ -3119,16 +3049,45 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'app') {
       jsCodeEl.value = [
         '# STLAPP 1.0',
-        '# 半牙螺絲範例（可改數字後執行並載入）',
-        '物件 1 六角螺絲 d=6 pitch=1 thread=12 shank=8 headAF=10 L=20 fullThread=0 color=#FFD100',
-        '# 全牙：thread=20 shank=0 fullThread=1',
-        '# 布林：相減 1 2 -> 3'
+        '# 可改參數後「執行並載入」還原；布林用 相加/相減/相交',
+        '物件 1 圓柱 db=33.8 dt=60 h=40 color=#63b8ff pos=0,10,0',
+        '物件 2 圓柱 db=30.2 dt=30.2 h=40 color=#ff6b6b pos=0,10,0',
+        '相減 1 2 -> 3',
+        '顏色 3 #63b8ff'
       ].join('\n');
-      setJsStatus('已載入本程式範例（半牙螺絲）');
+      setJsStatus('已載入無損碼範例');
       return;
     }
     if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'scad') {
-      jsCodeEl.value = 'cylinder(h=20, r=5, \$fn=48);';
+      jsCodeEl.value = [
+        '// 中空圓錐台：底部外徑 33.8mm、頂部外徑 60mm、內孔 30.2mm、高 40mm',
+        '// OpenSCAD 版本',
+        '',
+        '$fn = 1024;  // 圓周分段數',
+        '',
+        'BOTTOM_OUTER_R = 16.9;   // 底部外半徑 (33.8 / 2)',
+        'TOP_OUTER_R = 30.0;      // 頂部外半徑 (60 / 2)',
+        'INNER_R = 15.1;          // 內孔半徑 (30.2 / 2)',
+        'HEIGHT = 40.0;           // 高度',
+        '',
+        'module outer_frustum() {',
+        '    cylinder(h = HEIGHT, r1 = BOTTOM_OUTER_R, r2 = TOP_OUTER_R, center = false);',
+        '}',
+        '',
+        'module inner_hole() {',
+        '    translate([0, 0, -1])',
+        '        cylinder(h = HEIGHT + 2, r = INNER_R, center = false);',
+        '}',
+        '',
+        'module hollow_frustum() {',
+        '    difference() {',
+        '        outer_frustum();',
+        '        inner_hole();',
+        '    }',
+        '}',
+        '',
+        'hollow_frustum();'
+      ].join('\n');
       setJsStatus('已載入 OpenSCAD 範例');
       return;
     }
@@ -5487,9 +5446,11 @@ var btnMicro = document.getElementById('btnMicroNudge');
     syncing = false;
 
     selected.position.set(px, py, pz);
-    selected.rotation.order = 'YXZ';
+    selected.rotation.order = 'XYZ';
+    selected.matrixAutoUpdate = true;
     selected.rotation.set(rx * DEG, ry * DEG, rz * DEG);
     selected.scale.setScalar(sc);
+    selected.updateMatrix();
     selected.updateMatrixWorld(true);
     if (selectionBox) updateSelectionVisual();
     syncRecipeTransform(selected);
@@ -7691,8 +7652,11 @@ var btnMicro = document.getElementById('btnMicroNudge');
     var lines = ['# STLAPP 1.0', '# 可改參數後「執行並載入」還原；布林用 相加/相減/相交'];
     var recipes = collectSceneRecipes();
     if (!recipes.length) {
-      lines.push('# （目前無物件）');
-      lines.push('物件 1 六角螺絲 d=6 pitch=1 L=20 thread=20 shank=0 headAF=10 fullThread=1 color=#FFD100');
+      lines.push('# 可改參數後「執行並載入」還原；布林用 相加/相減/相交');
+      lines.push('物件 1 圓柱 db=33.8 dt=60 h=40 color=#63b8ff pos=0,10,0');
+      lines.push('物件 2 圓柱 db=30.2 dt=30.2 h=40 color=#ff6b6b pos=0,10,0');
+      lines.push('相減 1 2 -> 3');
+      lines.push('顏色 3 #63b8ff');
       return lines.join('\n');
     }
     var counter = { n: 1 };
@@ -7859,6 +7823,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
         addObject(mesh, shapeLabel(shape, kv));
         map[id] = mesh;
         built++;
+      } else if (head === '顏色') {
+        var cid = parts[1];
+        var col = parts[2] || '#63b8ff';
+        if (map[cid] && map[cid].material && map[cid].material.color) {
+          try { map[cid].material.color.set(col); } catch (eC) {}
+          if (map[cid].userData && map[cid].userData.recipe) map[cid].userData.recipe.color = col;
+        }
       } else if (head === '相加' || head === '相減' || head === '相交') {
         var aId = parts[1];
         var bId = parts[2];
@@ -7898,20 +7869,25 @@ var btnMicro = document.getElementById('btnMicroNudge');
     try {
       if (mode === 'recipe' || mode === 'app') {
         var codeApp = buildAppSceneCode();
-        copyTextToClipboard(codeApp, '已複製本程式專用碼');
+        var resultB = buildSTLBuffer();
+        var codeB = resultB ? buildBase64JsCode(resultB.buffer, resultB.count) : '';
+        var combined = codeApp + '\n\n/* ===== Base64 備份（可選） ===== */\n' + (codeB || '// （無網格）\n');
+        copyTextToClipboard(combined, '已複製無損專用碼+Base64');
         return;
       }
-      if (mode === 'readable' || mode === 'base64') {
+      if (mode === 'readable') {
+        var tris = collectWorldTriangles();
+        if (!tris.length) { toast('沒有可匯出的模型'); return; }
+        var codeR = buildReadableJsCode(tris);
+        copyTextToClipboard(codeR, '已複製 JS 三角形座標（' + tris.length + '）');
+        return;
+      }
+      if (mode === 'base64') {
         var result = buildSTLBuffer();
         if (!result) { toast('沒有可匯出的模型'); return; }
-        var codeB = buildBase64JsCode(result.buffer, result.count);
-        copyTextToClipboard(codeB, '已複製 Base64 指令');
+        copyTextToClipboard(buildBase64JsCode(result.buffer, result.count), '已複製 Base64 指令');
         return;
       }
-      var result2 = buildSTLBuffer();
-      if (!result2) { toast('沒有可匯出的模型'); return; }
-      var codeB2 = buildBase64JsCode(result2.buffer, result2.count);
-      copyTextToClipboard(codeB2, '已複製 Base64 指令');
     } catch (err) { console.error(err); toast('匯出 JS 失敗'); }
   }
 
