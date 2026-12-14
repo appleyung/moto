@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 修復六個掣</title>
+<title>STL 瀏覽器 · 上一步功能鍵</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -300,17 +300,24 @@
   @media (max-width:760px){
     #panel{
       top:auto; left:0; right:0; bottom:0; width:auto;
-      max-height: 42vh; /* 進一步壓縮高度，減少遮擋 */
+      height: 42vh; /* 可用拖曳改高度 */
+      max-height: 92vh;
+      min-height: 32vh;
       border-left:none; border-top:1px solid var(--line);
       border-radius:16px 16px 0 0; transform:translateY(103%);
       box-shadow:0 -8px 30px rgba(0,0,0,.5);
     }
     #panel.open{ transform:translateY(0); }
-    .panel-head{ padding:12px 14px; position:relative; }
+    .panel-head{
+      padding:16px 14px 12px; position:relative;
+      cursor: ns-resize;
+      touch-action: none;
+      user-select: none;
+    }
     .panel-head::before{
-      content:""; position:absolute; left:50%; top:5px;
-      width:42px; height:4px; border-radius:2px;
-      background:#3d4757; transform:translateX(-50%);
+      content:""; position:absolute; left:50%; top:6px;
+      width:48px; height:5px; border-radius:3px;
+      background:#5a6575; transform:translateX(-50%);
     }
   }
 
@@ -1060,7 +1067,8 @@
     </div>
 
     <div class="panel-foot">
-      <button id="btnReset" class="btn" type="button">重置變換</button>
+      <button type="button" class="btn" id="btnUndo" disabled title="還原上一步">上一步</button>
+        <button id="btnReset" class="btn" type="button">重置變換</button>
       <button id="btnExport" class="btn primary" type="button">匯出…</button>
     </div>
   </aside>
@@ -1565,7 +1573,44 @@ window.addEventListener('load', function() {
     }, true);
   })();
 
-  var btnEdit = document.getElementById('btnEdit');
+  
+  // 手機底部面板：拖頂部橫條改變高度
+  (function setupPanelResize() {
+    var panel = document.getElementById('panel');
+    var head = panel && panel.querySelector('.panel-head');
+    if (!panel || !head) return;
+    var dragging = false, startY = 0, startH = 0;
+    function onDown(e) {
+      if (window.innerWidth > 760) return;
+      // 點關閉掣唔拖
+      if (e.target && e.target.closest && e.target.closest('.panel-close')) return;
+      dragging = true;
+      startY = (e.touches ? e.touches[0].clientY : e.clientY);
+      startH = panel.getBoundingClientRect().height;
+      e.preventDefault();
+    }
+    function onMove(e) {
+      if (!dragging) return;
+      var y = (e.touches ? e.touches[0].clientY : e.clientY);
+      var dy = startY - y; // 向上拖 = 加高
+      var nh = startH + dy;
+      var minH = window.innerHeight * 0.32;
+      var maxH = window.innerHeight * 0.92;
+      if (nh < minH) nh = minH;
+      if (nh > maxH) nh = maxH;
+      panel.style.height = nh + 'px';
+      panel.style.maxHeight = maxH + 'px';
+    }
+    function onUp() { dragging = false; }
+    head.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    head.addEventListener('touchstart', onDown, { passive: false });
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onUp);
+  })();
+
+var btnEdit = document.getElementById('btnEdit');
   function setPanelOpen(open) {
     if (open) { panel.classList.add('open'); } else { panel.classList.remove('open'); }
     panel.setAttribute('aria-hidden', String(!open));
@@ -2642,8 +2687,12 @@ window.addEventListener('load', function() {
       });
     });
 
-    // 左右 ±5°（click + pointerup，確保手機／電腦都得）
+    // 左右 ±5°——只綁一次 pointerup，避免 ±5 變 ±10
+    var _rotNudgeLock = 0;
     function onRotNudge(btn) {
+      var now = Date.now();
+      if (now - _rotNudgeLock < 350) return;
+      _rotNudgeLock = now;
       if (!selected) { toast('請先選取物件'); return; }
       var axis = btn.getAttribute('data-axis') || 'x';
       var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
@@ -2653,13 +2702,8 @@ window.addEventListener('load', function() {
       toast(axis.toUpperCase() + ' = ' + getAxisDeg(axis) + '°');
     }
     document.querySelectorAll('.rot-nudge-btn').forEach(function(btn) {
-      btn.addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        onRotNudge(btn);
-      });
+      btn.style.touchAction = 'manipulation';
       btn.addEventListener('pointerup', function(e) {
-        if (e.pointerType === 'mouse') return;
         e.preventDefault();
         e.stopPropagation();
         onRotNudge(btn);
@@ -3344,25 +3388,52 @@ var btnMicro = document.getElementById('btnMicroNudge');
               }
             }
           }
-          // 拉伸唔做整體縮放（縮放請用倍率）；一律揀主軸延伸
+          // 拉伸：按拖動主方向揀軸；螺絲再按點擊高度區分「六角頭 / 螺牙」
           {
             var ax = Math.abs(move3.x), ay = Math.abs(move3.y), az = Math.abs(move3.z);
             if (ax >= ay && ax >= az) extrudeAxis = 'x';
             else if (ay >= ax && ay >= az) extrudeAxis = 'y';
             else extrudeAxis = 'z';
-            toast('拉伸軸：' + extrudeAxis.toUpperCase());
-            if (extrudeScrewState && extrudeScrewState.shaftDir) {
+
+            if (extrudeScrewState && extrudeScrewState.shaftDir && selected) {
+              selected.updateMatrixWorld(true);
+              var bbS = new THREE.Box3().setFromObject(selected);
+              // 用拖曳起點做 raycast，判斷點在頂部（頭）定底部（牙）
+              var rectS = renderer.domElement.getBoundingClientRect();
+              var ndcX = ((extrudeDragStart.x - rectS.left) / rectS.width) * 2 - 1;
+              var ndcY = -((extrudeDragStart.y - rectS.top) / rectS.height) * 2 + 1;
+              var ray = new THREE.Raycaster();
+              ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+              var hits = ray.intersectObject(selected, true);
+              var tNorm = 0.5; // 0=底 1=頂
+              if (hits && hits.length && !bbS.isEmpty()) {
+                var hp = hits[0].point;
+                var shaftN = extrudeScrewState.shaftDir.clone().normalize();
+                // 沿螺桿方向嘅高度比例
+                var minA = bbS.min.dot(shaftN);
+                var maxA = bbS.max.dot(shaftN);
+                var hA = hp.dot(shaftN);
+                tNorm = (maxA - minA) > 1e-6 ? (hA - minA) / (maxA - minA) : 0.5;
+              }
               var shaft = extrudeScrewState.shaftDir;
               var axisVec = new THREE.Vector3(
                 extrudeAxis === 'x' ? 1 : 0,
                 extrudeAxis === 'y' ? 1 : 0,
                 extrudeAxis === 'z' ? 1 : 0
               );
-              if (Math.abs(shaft.dot(axisVec)) > 0.75) {
-                extrudeAxis = 'shaft';
-                toast('沿螺桿面延伸（自動螺紋）');
+              var alongShaft = Math.abs(shaft.dot(axisVec)) > 0.55;
+              if (alongShaft) {
+                // 頂部區域 → 加高六角頭；底部 → 加長螺牙
+                if (tNorm > 0.62) {
+                  extrudeAxis = 'head';
+                  toast('拉伸六角頭（加高）');
+                } else {
+                  extrudeAxis = 'shaft';
+                  toast('拉伸螺牙（加長／縮短）');
+                }
               } else {
-                toast('沿 ' + extrudeAxis.toUpperCase() + ' 軸面延伸');
+                // 側面：只沿該軸「面向外」延伸，唔做整體比例縮放
+                toast('沿 ' + extrudeAxis.toUpperCase() + ' 側面延伸（非縮放）');
               }
             } else {
               toast('沿 ' + extrudeAxis.toUpperCase() + ' 軸面延伸');
@@ -3372,10 +3443,11 @@ var btnMicro = document.getElementById('btnMicroNudge');
         if (!extrudeAxis) return;
         var dist;
         if (extrudeAxis === 'scale') {
-          // 螢幕拖動距離 → 倍率變化
-          dist = (Math.hypot(edx, edy) * worldPerPx) * (edy < 0 || edx > 0 ? 1 : -1);
-        } else if (extrudeAxis === 'shaft' && extrudeScrewState) {
+          // 已停用整體縮放
+          dist = 0;
+        } else if ((extrudeAxis === 'shaft' || extrudeAxis === 'head') && extrudeScrewState) {
           dist = move3.dot(extrudeScrewState.shaftDir);
+          // 頭部向上為正；若拖向下而喺頭部模式，仍沿軸
         } else {
           dist = move3[extrudeAxis] || 0;
         }
@@ -5095,6 +5167,79 @@ var btnMicro = document.getElementById('btnMicroNudge');
     return Math.round(deg);
   }
 
+
+  // -------- 上一步（簡單還原）--------
+  var undoStack = [];
+  var UNDO_MAX = 15;
+  function cloneGeo(g) {
+    if (!g) return null;
+    try { return g.clone(); } catch (e) { return null; }
+  }
+  function pushUndo(label) {
+    try {
+      var snap = { label: label || '操作', items: [] };
+      objects.forEach(function(obj) {
+        var entry = {
+          uuid: obj.uuid,
+          name: obj.name,
+          position: obj.position.clone(),
+          rotation: obj.rotation.clone(),
+          scale: obj.scale.clone(),
+          geo: null,
+          recipe: null
+        };
+        if (obj.geometry) entry.geo = cloneGeo(obj.geometry);
+        if (obj.userData && obj.userData.recipe) {
+          try { entry.recipe = JSON.parse(JSON.stringify(obj.userData.recipe)); } catch (e2) {}
+        }
+        // 子 mesh（填充）
+        entry.childrenGeo = [];
+        obj.traverse(function(ch) {
+          if (ch !== obj && ch.isMesh && ch.geometry) {
+            entry.childrenGeo.push({ name: ch.name, geo: cloneGeo(ch.geometry), isInfill: !!(ch.userData && ch.userData.isInfill) });
+          }
+        });
+        snap.items.push(entry);
+      });
+      // 亦記錄物件數量（CSG 可能刪物件）
+      snap.objectCount = objects.length;
+      undoStack.push(snap);
+      if (undoStack.length > UNDO_MAX) undoStack.shift();
+      var bu = document.getElementById('btnUndo');
+      if (bu) bu.disabled = false;
+    } catch (err) { console.warn('pushUndo', err); }
+  }
+  function performUndo() {
+    if (!undoStack.length) { toast('沒有可還原的步驟'); return; }
+    var snap = undoStack.pop();
+    // 簡化：還原每個仍存在物件的 transform + geometry
+    snap.items.forEach(function(entry) {
+      var obj = null;
+      for (var i = 0; i < objects.length; i++) {
+        if (objects[i].uuid === entry.uuid) { obj = objects[i]; break; }
+      }
+      if (!obj) return;
+      obj.position.copy(entry.position);
+      obj.rotation.copy(entry.rotation);
+      obj.scale.copy(entry.scale);
+      if (entry.geo && obj.geometry) {
+        try { obj.geometry.dispose(); } catch (e) {}
+        obj.geometry = entry.geo;
+        obj.geometry.computeVertexNormals();
+      }
+      if (entry.recipe) obj.userData.recipe = entry.recipe;
+      obj.updateMatrixWorld(true);
+    });
+    if (selectionBox) updateSelectionVisual();
+    if (selected) syncPanelToObject(selected);
+    updateSceneSizeHud();
+    toast('已還原：' + (snap.label || '上一步'));
+    var bu = document.getElementById('btnUndo');
+    if (bu) bu.disabled = !undoStack.length;
+  }
+  window.pushUndo = pushUndo;
+  window.performUndo = performUndo;
+
   function applyTransform() {
     if (!selected || syncing) return;
     
@@ -5790,6 +5935,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
       tipWorld: tipPt,
       shaftDir: shaftDir,
       baseL: p.L || 20,
+      baseHeadH: p.headH || Math.max(2, (p.d || 6) * 0.7),
       color: (obj.material && obj.material.color) ? ('#' + obj.material.color.getHexString()) : '#FFD100'
     };
   }
@@ -5819,6 +5965,22 @@ var btnMicro = document.getElementById('btnMicroNudge');
     var geo = buildScrewGeoFromParams(p);
     if (!geo) return null;
     return { geo: geo, params: p, length: newL };
+  }
+
+  // 加高／減矮六角頭（唔改螺牙長度）
+  function tryScrewHeadPreview(dist) {
+    if (!extrudeScrewState) return null;
+    var p = {};
+    var src = extrudeScrewState.params;
+    for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) p[k] = src[k];
+    var baseH = extrudeScrewState.baseHeadH || p.headH || Math.max(2, (p.d || 6) * 0.7);
+    var newH = Math.round((baseH + dist) * 10) / 10;
+    if (newH < 0.5) newH = 0.5;
+    if (newH > 200) newH = 200;
+    p.headH = newH;
+    var geo = buildScrewGeoFromParams(p);
+    if (!geo) return null;
+    return { geo: geo, params: p, length: newH };
   }
 
   // 邊緣拉闊：改直徑（非整體縮放倍率）
@@ -5934,6 +6096,29 @@ var btnMicro = document.getElementById('btnMicroNudge');
         return;
       }
     }
+    if (extrudeAxis === 'head' && extrudeScrewState) {
+      var hp = tryScrewHeadPreview(dist);
+      if (hp && hp.geo) {
+        applyScrewGeoWithOrientation(selected, hp.geo);
+        selected.userData._extrudeScrewParams = hp.params;
+        if (selectionBox) updateSelectionVisual();
+        showExtrudeAxisHelper(selected, 'y', dist);
+        updateExtrudeReadout('head', dist);
+        return;
+      }
+    }
+    // 側面 X/Z：用徑向改直徑，唔做整體比例縮放
+    if ((extrudeAxis === 'x' || extrudeAxis === 'z') && extrudeScrewState) {
+      var rp = tryScrewRadialPreview(dist);
+      if (rp && rp.geo) {
+        applyScrewGeoWithOrientation(selected, rp.geo);
+        selected.userData._extrudeScrewParams = rp.params;
+        if (selectionBox) updateSelectionVisual();
+        showExtrudeAxisHelper(selected, extrudeAxis, dist);
+        updateExtrudeReadout(extrudeAxis, dist);
+        return;
+      }
+    }
     if (extrudeAxis === 'scale' && extrudeBaseGeo) {
       selected.userData._extrudeScrewParams = null;
       // dist 映射到均勻縮放：基準 1 + dist/size
@@ -5981,6 +6166,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
 
   function commitExtrudeGeometry(result, dist) {
     if (!selected || !result) return;
+    if (typeof pushUndo === 'function') pushUndo('拉伸');
     // result 可能已在 preview 中套用；再同步一次
     if (selected.geometry !== result) {
       if (selected.geometry) selected.geometry.dispose();
@@ -6088,7 +6274,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     hideDragAxisHud();
     var hint = document.getElementById('extrudeHint');
     if (hint) {
-      hint.innerHTML = '點擊開啟後，按住模型約 0.2 秒再拖動。螺絲只沿螺桿加減長度；放大請用縮放倍率。';
+      hint.innerHTML = '按住約 0.2 秒再拖。頂部→加高六角頭；底部→加長螺牙；側面→改直徑（非整體縮放）。';
     }
     var btn = document.getElementById('btnExtrudeToggle');
     if (btn) {
@@ -6147,6 +6333,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
   })();
 
   function performCSG(operation) {
+    if (typeof pushUndo === 'function') pushUndo('布林運算');
+
     if (!selected) { toast('請先選取目標物件'); return; }
     var toolIdEl = document.getElementById('csgToolSelect');
     var toolId = toolIdEl ? toolIdEl.value : null;
