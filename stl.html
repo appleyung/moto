@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 半牙英規</title>
+<title>STL 瀏覽器 · 穩定建模版</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -3380,14 +3380,9 @@ var btnMicro = document.getElementById('btnMicroNudge');
         // 點在物件／選取框上：立即禁止軌道旋轉（避免點選時畫面跟著轉）
         blockOrbitGesture = false;
         var hitObj = hitSelectableObject(e.clientX, e.clientY);
-        if (hitObj && controls) {
-          blockOrbitGesture = true;
-          controls.enabled = false;
-          // 中止 OrbitControls 可能已開始的旋轉狀態
-          try {
-            if (typeof controls.saveState === 'function') { /* no-op */ }
-            controls.enableRotate = false;
-          } catch (err) {}
+        // 點到物件都唔鎖相機：單指可旋轉視角；長按啟動移動／拉伸時先先停軌道
+        if (hitObj) {
+          blockOrbitGesture = false;
         }
 
         // 拉伸模式：按住物件 0.2 秒後才開始沿軸拉伸
@@ -3411,7 +3406,11 @@ var btnMicro = document.getElementById('btnMicroNudge');
               if (pointers.size !== 1) return;
               extrudeArmed = true;
               isExtrudeDragging = true;
-              controls.enabled = false;
+              blockOrbitGesture = true;
+              if (controls) {
+                controls.enabled = false;
+                controls.enableRotate = false;
+              }
               if (!extrudeBaseGeo) extrudeBaseGeo = extractMergedGeometry(selected);
               extrudeDragStart = { x: pointers.values().next().value.x, y: pointers.values().next().value.y };
               // 重新取目前 pointer 位置
@@ -3451,7 +3450,11 @@ var btnMicro = document.getElementById('btnMicroNudge');
               if (longPressTarget === selected && pointers.size === 1) {
                 dragArmed = true;
                 isDraggingModel = true;
-                controls.enabled = false;
+                blockOrbitGesture = true;
+                if (controls) {
+                  controls.enabled = false;
+                  controls.enableRotate = false;
+                }
                 dragStartPos = selected.position.clone();
                 toast('拖移已啟動：沿單一軸（X/Y/Z）移動');
               }
