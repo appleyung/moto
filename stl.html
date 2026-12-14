@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 穩定建模版</title>
+<title>STL 瀏覽器 · 半牙英規</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -8182,9 +8182,9 @@ var btnMicro = document.getElementById('btnMicroNudge');
         '<label for="dim_headAF">六角對邊</label>' +
         '<input type="number" id="dim_headAF" min="0.1" step="0.1" value="' + defaultSpec.headAF + '">' +
       '</div>' +
-      '<div class="dim-row" id="row_shankLen" style="display:none;">' +
+      '<div class="dim-row" id="row_shankLen">' +
         '<label for="dim_shankLen">螺杆</label>' +
-        '<input type="number" id="dim_shankLen" min="0" step="0.1" value="8">' +
+        '<input type="number" id="dim_shankLen" min="0" step="0.1" value="0" disabled style="opacity:0.55;">' +
       '</div>' +
       '<div class="dim-row" id="row_flags">' +
         '<label>選項</label>' +
@@ -8309,18 +8309,20 @@ var btnMicro = document.getElementById('btnMicroNudge');
         var pEl = document.getElementById('dim_pitch');
         labP.textContent = unit === 'imperial' ? ('螺距 P=' + (pEl ? pEl.value : '') + ' mm') : '螺距 P';
       }
+      var shInput = document.getElementById('dim_shankLen');
       if (isNut) {
         if (rowSh) rowSh.style.display = 'none';
         if (rowTh) rowTh.style.display = 'none';
-      } else if (isHalf) {
+      } else {
+        // 螺杆永遠顯示在左；全牙鎖定、半牙先可改
         if (rowSh) rowSh.style.display = '';
         if (rowTh) rowTh.style.display = '';
-        if (labTh) labTh.textContent = '螺紋';
-      } else {
-        // 全牙：只有螺紋（=桿長），無螺杆
-        if (rowSh) rowSh.style.display = 'none';
-        if (rowTh) rowTh.style.display = '';
-        if (labTh) labTh.textContent = '螺紋（全長）';
+        if (labTh) labTh.textContent = isHalf ? '螺紋' : '螺紋（全長）';
+        if (shInput) {
+          shInput.disabled = !isHalf;
+          shInput.style.opacity = isHalf ? '1' : '0.55';
+          if (!isHalf) shInput.value = '0';
+        }
       }
       var btnH = document.getElementById('btnHalfThread');
       if (btnH) btnH.classList.toggle('active', isHalf);
@@ -8359,10 +8361,18 @@ var btnMicro = document.getElementById('btnMicroNudge');
         if (nowHalf) {
           var th = Math.round(Math.min(L, Math.max(2 * dV, L * 0.5)) * 10) / 10;
           if (thEl) thEl.value = String(th);
-          if (shEl) shEl.value = String(Math.round((L - th) * 10) / 10);
+          if (shEl) {
+            shEl.value = String(Math.round((L - th) * 10) / 10);
+            shEl.disabled = false;
+            shEl.style.opacity = '1';
+          }
         } else {
           if (thEl) thEl.value = String(L);
-          if (shEl) shEl.value = '0';
+          if (shEl) {
+            shEl.value = '0';
+            shEl.disabled = true;
+            shEl.style.opacity = '0.55';
+          }
         }
         refreshScrewFormVisibility();
       });
