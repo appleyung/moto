@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 英制螺絲</title>
+<title>STL 瀏覽器 · 穩定建模版</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -1157,13 +1157,13 @@
         📋 複製 OpenSCAD 指令
       </button>
       <button type="button" class="btn export-option" id="exportJsRecipeBtn" style="width:100%;min-height:44px;margin-top:8px;">
-        📋 複製 JS（參數化・短碼）
+        📋 複製無損專用碼
       </button>
       <button type="button" class="btn export-option" id="exportJsReadableBtn" style="width:100%;min-height:44px;margin-top:8px;">
-        📋 複製 JS（易讀・三角形座標）
+        📋 複製 Base64 指令
       </button>
       <div class="dim-hint" style="margin-top:10px;">
-        STL：實體檔案下載（顯示預估大小）。OpenSCAD：參數化指令。JS 短碼：可改數字再載入。
+        STL：實體下載。OpenSCAD：參數指令。無損專用碼：可改參數再載入。Base64：完整三角網格指令。
       </div>
     </div>
     <div class="dim-foot">
@@ -2632,7 +2632,7 @@ var btnEdit = document.getElementById('btnEdit');
   var exportScadBtn = document.getElementById('exportOpenScadBtn');
   if (exportScadBtn) exportScadBtn.addEventListener('click', exportOpenScad);
   document.getElementById('exportJsRecipeBtn').addEventListener('click', function() { exportAsJS('recipe'); });
-  document.getElementById('exportJsReadableBtn').addEventListener('click', function() { exportAsJS('readable'); });
+  document.getElementById('exportJsReadableBtn').addEventListener('click', function() { exportAsJS('base64'); });
   document.getElementById('exportModal').addEventListener('click', function(e) {
     if (e.target === document.getElementById('exportModal')) closeExportModal();
   });
@@ -7898,17 +7898,17 @@ var btnMicro = document.getElementById('btnMicroNudge');
         copyTextToClipboard(codeApp, '已複製本程式專用碼');
         return;
       }
-      if (mode === 'readable') {
-        var tris = collectWorldTriangles();
-        if (!tris.length) { toast('沒有可匯出的模型'); return; }
-        var codeR = buildReadableJsCode(tris);
-        copyTextToClipboard(codeR, '已複製易讀 JS（' + tris.length + ' 三角形）');
+      if (mode === 'readable' || mode === 'base64') {
+        var result = buildSTLBuffer();
+        if (!result) { toast('沒有可匯出的模型'); return; }
+        var codeB = buildBase64JsCode(result.buffer, result.count);
+        copyTextToClipboard(codeB, '已複製 Base64 指令');
         return;
       }
-      var result = buildSTLBuffer();
-      if (!result) { toast('沒有可匯出的模型'); return; }
-      var codeB = buildBase64JsCode(result.buffer, result.count);
-      copyTextToClipboard(codeB, '已複製 base64 JS');
+      var result2 = buildSTLBuffer();
+      if (!result2) { toast('沒有可匯出的模型'); return; }
+      var codeB2 = buildBase64JsCode(result2.buffer, result2.count);
+      copyTextToClipboard(codeB2, '已複製 Base64 指令');
     } catch (err) { console.error(err); toast('匯出 JS 失敗'); }
   }
 
@@ -8398,6 +8398,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
     // 顏色
     if (typeof appendColorAndHint === 'function') {
       appendColorAndHint(container, '全牙只有螺紋長；半牙＝螺紋+螺杆。英規用分／寸滑桿，數值內部用 mm。');
+    }
+
+    // 必須打開尺寸面板（之前漏咗所以「無反應」）
+    var modal = document.getElementById('dimModal');
+    if (modal) {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
     }
 
     setTimeout(function() {
