@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 字母修復</title>
+<title>STL 瀏覽器 · 按鈕修復版</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -964,11 +964,11 @@
           <input type="number" id="scaleNum" class="num-input no-spin" value="1.00" step="0.1">
           <button type="button" class="nudge-btn scale-nudge-btn" data-dir="1" data-step="0.1" title="+0.1">+</button>
         </div>
-        <div class="nudge-tools" style="margin-top:6px;">
+        <div class="nudge-tools" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <button type="button" id="btnMicroScale" aria-pressed="false">微縮放 ±0.01</button>
+          <button type="button" class="btn" id="btnExtrudeToggle" style="min-height:32px;padding:0 12px;">拉伸模式</button>
           <span style="font-size:11px;color:var(--muted);" id="scaleStepHint">目前 ±0.1</span>
         </div>
-        <button type="button" class="btn" id="btnExtrudeToggle" style="width:100%;min-height:36px;margin-top:8px;">拉伸模式</button>
         <div id="extrudeHint" style="font-size:11px;color:var(--muted);margin-top:4px;">頂→六角頭；底→螺牙；側→沿該面延伸（非縮放倍率）。</div>
         <div id="extrudeReadout" style="display:none;margin-top:6px;font-size:11px;line-height:1.6;color:#c8d6e8;"></div>
         <div class="row-sm" id="extrudeManualRow" style="display:none;margin-top:6px;">
@@ -1786,20 +1786,64 @@ var btnEdit = document.getElementById('btnEdit');
       else closeMenu();
     }
 
-    btn.addEventListener('click', function(e) {
-      e.stopPropagation();
+    // 只綁一次 toggle，避免 click+pointerup 令選單卡住
+    var _menuToggleLock = 0;
+    function safeToggle(e) {
+      var now = Date.now();
+      if (now - _menuToggleLock < 320) return;
+      _menuToggleLock = now;
       toggleMenu(e);
-    });
-    // 觸控：用 pointerup，避免同 click 重複
-    btn.addEventListener('pointerup', function(e) {
-      if (e.pointerType === 'mouse') return; // 滑鼠交俾 click
-      if (typeof toolbarJustDragged !== 'undefined' && toolbarJustDragged) return;
+    }
+    btn.addEventListener('click', function(e) {
       e.preventDefault();
       e.stopPropagation();
-      toggleMenu(e);
+      if (typeof toolbarJustDragged !== 'undefined' && toolbarJustDragged) return;
+      safeToggle(e);
     });
 
+    window.closeModelMenu = closeMenu;
+    window.openModelMenu = openMenu;
 
+    // 點擊外部／touch 外部即關
+    document.addEventListener('pointerdown', function(e) {
+      if (menu.hidden) return;
+      if (btn.contains(e.target) || menu.contains(e.target)) return;
+      closeMenu();
+    }, true);
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') closeMenu();
+    });
+
+    window.addEventListener('resize', function() {
+      if (!menu.hidden) positionMenu();
+    });
+
+    // 選單項目
+    var items = menu.querySelectorAll('[data-shape], #btnDraw');
+    for (var i = 0; i < items.length; i++) {
+      (function(item) {
+        function pick(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+          if (item.id === 'btnDraw') {
+            if (typeof enterDrawMode === 'function') enterDrawMode();
+            return;
+          }
+          var t = item.getAttribute('data-shape');
+          if (t && typeof createPrimitive === 'function') {
+            setTimeout(function() { createPrimitive(t); }, 30);
+          }
+        }
+        item.addEventListener('click', pick);
+        item.addEventListener('pointerup', function(e) {
+          if (e.pointerType === 'mouse') return;
+          pick(e);
+        });
+      })(items[i]);
+    }
+  })();
 
   var globalFillPattern = 'tri';
 
@@ -2563,39 +2607,7 @@ var btnEdit = document.getElementById('btnEdit');
   })();
 
 
-    var items = menu.querySelectorAll('[data-shape]');
-    for (var i = 0; i < items.length; i++) {
-      (function(item) {
-        item.addEventListener('click', function(e) {
-          e.preventDefault();
-          e.stopPropagation();
-          closeMenu();
-          var t = item.getAttribute('data-shape');
-          if (typeof createPrimitive === 'function') createPrimitive(t);
-        });
-      })(items[i]);
-    }
 
-    var drawBtn = document.getElementById('btnDraw');
-    if (drawBtn) {
-      drawBtn.addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        closeMenu();
-        if (typeof enterDrawMode === 'function') enterDrawMode();
-      });
-    }
-
-    document.addEventListener('click', function(e) {
-      if (menu.hidden) return;
-      if (btn.contains(e.target) || menu.contains(e.target)) return;
-      closeMenu();
-    });
-
-    window.addEventListener('resize', function() {
-      if (!menu.hidden) positionMenu();
-    });
-  })();
   document.getElementById('btnCSGUnion').addEventListener('click', function() { performCSG('union'); });
   document.getElementById('btnCSGSubtract').addEventListener('click', function() { performCSG('subtract'); });
   document.getElementById('btnReset').addEventListener('click', resetTransform);
@@ -6309,9 +6321,15 @@ var btnMicro = document.getElementById('btnMicroNudge');
     extrudeBaseGeo = extractMergedGeometry(selected);
     if (!extrudeBaseGeo) { toast('無法讀取幾何'); extrudeMode = false; return; }
     showExtrudeAxisHelper(selected, 'x', 0);
+    // 預設顯示 XYZ 累積同輸入列
+    var ro = document.getElementById('extrudeReadout');
+    var row = document.getElementById('extrudeManualRow');
+    if (ro) ro.style.display = 'block';
+    if (row) row.style.display = 'flex';
+    updateExtrudeReadout('x', 0);
     toast(extrudeScrewState
-      ? '拉伸：沿軸面延伸；對準螺桿會改長度+螺紋'
-      : '拉伸：沿 X／Y／Z 軸面延伸，可輸入數值');
+      ? '拉伸：頂=六角頭／底=螺牙／側=沿邊緣延伸'
+      : '拉伸：沿 X／Y／Z 邊緣擠出（保留開口，唔填實）');
     var hint = document.getElementById('extrudeHint');
     if (hint) {
       hint.innerHTML = '沿 <strong>X／Y／Z 軸面</strong>延伸。角點拖動可整體縮放。螺絲對準螺桿會改長度+螺紋。';
@@ -7599,14 +7617,14 @@ var btnMicro = document.getElementById('btnMicroNudge');
       var xhR = xhH / 2;
 
       if (ch === 'O') {
-        ctx.lineWidth = lw;
+        ctx.lineWidth = Math.max(2.2, lw * 0.85);
         ctx.beginPath();
-        ctx.ellipse(cx, cy, capW * 0.48, capH * 0.48, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, capW * 0.46, capH * 0.46, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else if (ch === 'o') {
-        ctx.lineWidth = lw * 0.95;
+        ctx.lineWidth = Math.max(2.0, lw * 0.8);
         ctx.beginPath();
-        ctx.arc(cx, (xhTop + xhBot) / 2, xhR * 0.92, 0, Math.PI * 2);
+        ctx.arc(cx, (xhTop + xhBot) / 2, xhR * 0.90, 0, Math.PI * 2);
         ctx.stroke();
       } else if (ch === '0') {
         ctx.lineWidth = lw;
@@ -7619,23 +7637,24 @@ var btnMicro = document.getElementById('btnMicroNudge');
         ctx.lineTo(cx - capW * 0.22, cy + capH * 0.28);
         ctx.stroke();
       } else if (ch === 'e') {
-        // e：上半圓 + 下單邊弧（右側開口）+ 中橫
-        // Canvas 角度：0右 PI/2下 PI左 3PI/2上，順時針遞增
-        var er = xhR * 0.92;
+        // e：右側大開口；上弧 + 下弧唔相連；中橫
+        // 角度：0右 PI/2下 PI左 3PI/2上
+        var er = xhR * 0.90;
         var ey = (xhTop + xhBot) / 2;
-        ctx.lineWidth = lw * 0.95;
-        // 上半圓：左 → 頂 → 右（逆時針）
+        var elw = Math.max(2.2, lw * 0.85);
+        ctx.lineWidth = elw;
+        // 上弧：左上 → 頂 → 右上（留右開口，唔連到下）
         ctx.beginPath();
-        ctx.arc(cx, ey, er, Math.PI, 0, true);
+        ctx.arc(cx, ey, er, Math.PI * 0.92, Math.PI * 1.92, false);
         ctx.stroke();
-        // 下單邊：左 → 底（順時針，唔封右）
+        // 下弧：左下 → 底 → 略向右（唔封口）
         ctx.beginPath();
-        ctx.arc(cx, ey, er, Math.PI, Math.PI * 0.55, false);
+        ctx.arc(cx, ey, er, Math.PI * 1.08, Math.PI * 0.35, false);
         ctx.stroke();
-        // 中橫線
+        // 中橫（唔頂到右外框）
         ctx.beginPath();
-        ctx.moveTo(cx - er * 0.95, ey);
-        ctx.lineTo(cx + er * 0.62, ey);
+        ctx.moveTo(cx - er * 0.90, ey);
+        ctx.lineTo(cx + er * 0.45, ey);
         ctx.stroke();
       } else if (ch === 'E') {
         ctx.lineWidth = lw;
@@ -7676,42 +7695,39 @@ var btnMicro = document.getElementById('btnMicroNudge');
         ctx.lineTo(stemX, xhBot);
         ctx.stroke();
       } else if (ch === 'g') {
-        // g：上圓碗 + 右側幹 + 下方開口鉤（單層 g）
-        var gr = xhR * 0.82;
-        var gy = (xhTop + xhBot) / 2 - box * 0.02;
-        var gx = cx - box * 0.02;
-        var stemXg = gx + gr * 0.95;
-        ctx.lineWidth = lw * 0.95;
-        // 上碗
+        // g：上圓（細線留字心）+ 右幹 + 下開口鉤
+        var gr = xhR * 0.78;
+        var gy = (xhTop + xhBot) / 2 - box * 0.03;
+        var gx = cx - box * 0.04;
+        var stemXg = gx + gr * 0.98;
+        ctx.lineWidth = Math.max(2.0, lw * 0.8);
         ctx.beginPath();
         ctx.arc(gx, gy, gr, 0, Math.PI * 2);
         ctx.stroke();
-        // 右幹向下延伸
         ctx.beginPath();
-        ctx.moveTo(stemXg, gy - gr * 0.2);
-        ctx.lineTo(stemXg, xhBot + box * 0.12);
+        ctx.moveTo(stemXg, gy - gr * 0.15);
+        ctx.lineTo(stemXg, xhBot + box * 0.14);
         ctx.stroke();
-        // 下鉤：由幹底向左下再上彎（單邊開口）
-        var hookR = gr * 0.85;
-        var hookCy = xhBot + box * 0.12;
+        // 下鉤開口向右
+        var hookR = gr * 0.80;
+        var hookCy = xhBot + box * 0.10;
         ctx.beginPath();
-        ctx.arc(gx + gr * 0.1, hookCy, hookR, 0.05 * Math.PI, 1.05 * Math.PI, false);
+        ctx.arc(gx + gr * 0.05, hookCy, hookR, Math.PI * 0.1, Math.PI * 1.05, false);
         ctx.stroke();
       } else if (ch === 'G') {
-        // G：大 C + 中間橫刺
+        // G：大 C（右側開口）+ 中橫刺
         ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, capW * 0.48, capH * 0.48, 0, 0.35, Math.PI * 2 - 0.35);
+        // 開口喺右：唔封 右上→右下
+        ctx.ellipse(cx, cy, capW * 0.46, capH * 0.46, 0, Math.PI * 0.28, Math.PI * 1.72, false);
         ctx.stroke();
-        // 橫刺（由中心到右）
         ctx.beginPath();
-        ctx.moveTo(cx + capW * 0.05, cy);
-        ctx.lineTo(cx + capW * 0.48, cy);
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + capW * 0.42, cy);
         ctx.stroke();
-        // 右側短豎
         ctx.beginPath();
-        ctx.moveTo(cx + capW * 0.48, cy);
-        ctx.lineTo(cx + capW * 0.48, cy + capH * 0.18);
+        ctx.moveTo(cx + capW * 0.42, cy);
+        ctx.lineTo(cx + capW * 0.42, cy + capH * 0.16);
         ctx.stroke();
       } else if (ch === 'c') {
         // c：右側開口的圓弧（上下都圓）
@@ -7793,14 +7809,15 @@ var btnMicro = document.getElementById('btnMicroNudge');
       return (h % 100) < fillPct;
     }
 
-    var step = 2;
+    // 文字只保留外框輪廓（開口／字心唔填實）；STL 牆厚本身實心
+    var step = 1;
     var geos = [];
     for (var y = 0; y < ch; y += step) {
       for (var x = 0; x < cw; x += step) {
         if (!isOn(x, y)) continue;
         var boundary = isBoundary(x, y);
-        // 輪廓永遠保留；內部按填滿度抽樣
-        if (!boundary && !keepInterior(x, y)) continue;
+        // 只保留輪廓，確保 e/o/g 等開口存在
+        if (!boundary) continue;
 
         var charIndex = Math.min(nChars - 1, Math.floor(x / cellPx));
         var localU = (x % cellPx) / cellPx;
@@ -8285,6 +8302,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
     syncRecipeTransform(mesh);
     closeDimModal();
     setPanelOpen(false);
+    // 確保建模選單收起
+    try {
+      var mm = document.getElementById('modelMenu');
+      var mb = document.getElementById('btnModel');
+      if (mm) mm.hidden = true;
+      if (mb) mb.setAttribute('aria-expanded', 'false');
+    } catch (eClose) {}
     fitView();
     toast('已新增 ' + mesh.userData.name);
   }
