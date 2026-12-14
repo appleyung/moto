@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 半牙螺絲</title>
+<title>STL 瀏覽器 · 英制螺絲</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -956,11 +956,11 @@
         </div>
         <div class="nudge-tools" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <button type="button" id="btnMicroScale" aria-pressed="false">微縮放 ±0.01</button>
-          <button type="button" class="btn" id="btnExtrudeToggle" style="min-height:32px;padding:0 12px;">拉伸模式</button>
           <span style="font-size:11px;color:var(--muted);" id="scaleStepHint">目前 ±0.1</span>
+          <button type="button" class="btn" id="btnExtrudeToggle" style="min-height:32px;padding:0 12px;">拉伸模式</button>
         </div>
-        <div id="extrudeHint" style="font-size:11px;color:var(--muted);margin-top:4px;">頂→六角頭；底→螺牙；側→沿該面延伸（非縮放倍率）。</div>
-        <div id="extrudeReadout" style="display:none;margin-top:6px;font-size:11px;line-height:1.55;color:#c8d6e8;"></div>
+        <div id="extrudeHint" style="font-size:11px;color:var(--muted);margin-top:4px;">八欄可直接改（±0.1）；「拉伸模式」只用於在 3D 上拖動延伸。</div>
+        <div id="extrudeReadout" style="display:block;margin-top:6px;font-size:11px;line-height:1.55;color:#c8d6e8;"></div>
         <div class="row-sm" id="extrudeManualRow" style="display:none;margin-top:6px;">
           <span id="extrudeAxisLabel" style="flex:0 0 36px;font-size:12px;color:#93c5fd;">—</span>
           <input type="number" id="extrudeDistInput" class="num-input no-spin" value="0" step="0.1" style="flex:1;">
@@ -1104,6 +1104,7 @@
     <div class="js-modal-body">
       <div class="align-btns" style="margin-bottom:8px;" id="scriptModeRow">
         <button type="button" class="btn align-btn primary" id="scriptModeJs" data-mode="js">JS</button>
+        <button type="button" class="btn align-btn" id="scriptModeApp" data-mode="app">本程式</button>
         <button type="button" class="btn align-btn" id="scriptModeScad" data-mode="scad">OpenSCAD</button>
       </div>
       <div class="js-hint" id="scriptHint">
@@ -2582,21 +2583,39 @@ var btnEdit = document.getElementById('btnEdit');
 
   (function setupScriptMode() {
     var btnJs = document.getElementById('scriptModeJs');
+    var btnApp = document.getElementById('scriptModeApp');
     var btnScad = document.getElementById('scriptModeScad');
     var hint = document.getElementById('scriptHint');
     var title = document.getElementById('jsModalTitle');
     function setMode(mode) {
       scriptLoadMode = mode;
       if (btnJs) btnJs.classList.toggle('primary', mode === 'js');
+      if (btnApp) btnApp.classList.toggle('primary', mode === 'app');
       if (btnScad) btnScad.classList.toggle('primary', mode === 'scad');
       if (hint) {
-        hint.innerHTML = mode === 'scad'
-          ? 'OpenSCAD：可貼 <code>linear_extrude(height=4) text("Hi", size=8);</code>、<code>cube([10,10,10])</code>、<code>sphere(r=5)</code>、<code>cylinder(h=10,r1=3,r2=3)</code>。'
-          : 'JS：定義 <code>function generateSTL() { ... return arrayBuffer; }</code> 後執行並載入。';
+        if (mode === 'scad') {
+          hint.innerHTML = 'OpenSCAD：可貼 cube / sphere / cylinder / text 等簡易語法。';
+        } else if (mode === 'app') {
+          hint.innerHTML = '本程式：用短術語描述物件同布林，例如<br><code>物件 六角螺絲 d=6 pitch=1 thread=12 shank=8 headAF=10</code><br><code>相減 1 2</code>；可匯出後再載入還原。';
+        } else {
+          hint.innerHTML = 'JS：定義 <code>function generateSTL() { ... return arrayBuffer; }</code> 後執行並載入。';
+        }
       }
-      if (title) title.textContent = mode === 'scad' ? 'OpenSCAD 載入' : 'JS STL 生成器';
+      if (title) {
+        title.textContent = mode === 'scad' ? 'OpenSCAD 載入' : (mode === 'app' ? '本程式專用碼' : 'JS STL 生成器');
+      }
+      // 本程式模式：自動填入目前場景短碼
+      if (mode === 'app' && typeof buildAppSceneCode === 'function') {
+        try {
+          var ta = document.getElementById('jsCode');
+          if (ta && (!ta.value || !ta.value.trim() || ta.value.indexOf('# STLAPP') === 0 || ta.value.indexOf('物件 ') >= 0)) {
+            ta.value = buildAppSceneCode();
+          }
+        } catch (e) {}
+      }
     }
     if (btnJs) btnJs.addEventListener('click', function() { setMode('js'); });
+    if (btnApp) btnApp.addEventListener('click', function() { setMode('app'); });
     if (btnScad) btnScad.addEventListener('click', function() { setMode('scad'); });
   })();
 
@@ -2993,6 +3012,21 @@ var btnMicro = document.getElementById('btnMicroNudge');
       return;
     }
 
+    // 本程式專用碼
+    if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'app') {
+      setJsStatus('正在解析本程式碼…');
+      try {
+        var nApp = loadAppSceneCode(code);
+        setJsStatus('已載入 ' + nApp + ' 個物件', 'ok');
+        closeJsModal();
+        toast('本程式碼已載入');
+      } catch (errA) {
+        console.error(errA);
+        setJsStatus('解析失敗：' + (errA && errA.message ? errA.message : String(errA)), 'err');
+      }
+      return;
+    }
+
     // OpenSCAD 模式
     if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'scad') {
       setJsStatus('正在解析 OpenSCAD…');
@@ -3081,7 +3115,24 @@ var btnMicro = document.getElementById('btnMicroNudge');
     setJsStatus('');
   });
   document.getElementById('jsLoadExample').addEventListener('click', function() {
-    if (jsCodeEl) jsCodeEl.value = JS_EXAMPLE;
+    if (!jsCodeEl) return;
+    if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'app') {
+      jsCodeEl.value = [
+        '# STLAPP 1.0',
+        '# 半牙螺絲範例（可改數字後執行並載入）',
+        '物件 1 六角螺絲 d=6 pitch=1 thread=12 shank=8 headAF=10 L=20 fullThread=0 color=#FFD100',
+        '# 全牙：thread=20 shank=0 fullThread=1',
+        '# 布林：相減 1 2 -> 3'
+      ].join('\n');
+      setJsStatus('已載入本程式範例（半牙螺絲）');
+      return;
+    }
+    if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'scad') {
+      jsCodeEl.value = 'cylinder(h=20, r=5, \$fn=48);';
+      setJsStatus('已載入 OpenSCAD 範例');
+      return;
+    }
+    jsCodeEl.value = JS_EXAMPLE;
     setJsStatus('已載入範例（中空圓錐台）');
   });
   // 點背景關閉
@@ -5032,14 +5083,19 @@ var btnMicro = document.getElementById('btnMicroNudge');
   function selectObject(obj) {
     if (selected === obj && obj !== null) return;
     selected = obj;
-    if (typeof extrudeMode !== 'undefined' && extrudeMode && obj) {
+    // 選取後即顯示八欄（唔使先開拉伸模式）
+    if (obj) {
       extrudeScrewState = isScrewObject(obj) ? captureScrewExtrudeState(obj) : null;
       extrudeBaseGeo = extractMergedGeometry(obj);
+      extrudeFaceDeltas = { xp: 0, xm: 0, yp: 0, ym: 0, zp: 0, zm: 0, shaft: 0, head: 0, thread: 0, shank: 0 };
       if (extrudeScrewState && extrudeScrewState.params) {
         extrudeFaceDeltas.thread = extrudeScrewState.baseThreadLen != null ? extrudeScrewState.baseThreadLen : (extrudeScrewState.params.threadLen || extrudeScrewState.params.L || 0);
         extrudeFaceDeltas.shank = extrudeScrewState.baseShankLen != null ? extrudeScrewState.baseShankLen : (extrudeScrewState.params.shankLen || 0);
       }
       setTimeout(function() { updateExtrudeReadout(null, 0); }, 0);
+    } else {
+      var ro0 = document.getElementById('extrudeReadout');
+      if (ro0) ro0.innerHTML = '';
     }
 
     clearSelectionHighlight();
@@ -5347,14 +5403,38 @@ var btnMicro = document.getElementById('btnMicroNudge');
       syncing = true;
       try { syncPanelToObject(selected); } catch (e3) {}
       syncing = false;
+      // 還原後刷新八欄基準
+      if (isScrewObject(selected)) {
+        extrudeScrewState = captureScrewExtrudeState(selected);
+        if (extrudeScrewState) {
+          extrudeFaceDeltas.thread = extrudeScrewState.baseThreadLen;
+          extrudeFaceDeltas.shank = extrudeScrewState.baseShankLen;
+          extrudeFaceDeltas._threadTouched = false;
+          extrudeFaceDeltas._shankTouched = false;
+        }
+      }
+      extrudeBaseGeo = extractMergedGeometry(selected);
+      try { updateExtrudeReadout(null, 0); } catch (e4) {}
     }
     updateSceneSizeHud();
+    var bu = document.getElementById('btnUndo');
+    if (bu) bu.disabled = !undoStack.length;
     toast('已還原：' + (snap.label || '上一步'));
     var bu = document.getElementById('btnUndo');
     if (bu) bu.disabled = !undoStack.length;
   }
   window.pushUndo = pushUndo;
   window.performUndo = performUndo;
+  (function bindUndoBtn() {
+    var bu = document.getElementById('btnUndo');
+    if (bu) {
+      bu.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        performUndo();
+      });
+    }
+  })();
 
   function applyTransform() {
     if (!selected || syncing) return;
@@ -6016,67 +6096,79 @@ var btnMicro = document.getElementById('btnMicroNudge');
 
     var el = document.getElementById('dragAxisHud');
     if (el && axis) {
-      var label = extrudeAxisLabelText(axis);
-      el.innerHTML = '<span class="axis">拉伸</span><span class="val">' + label + ' ' + Math.abs(dist || 0).toFixed(1) + ' mm</span>';
+      el.innerHTML = '<span class="axis">拉伸</span><span class="val">' + extrudeAxisLabelText(axis) + ' ' + Math.abs(dist || 0).toFixed(1) + ' mm</span>';
       el.classList.add('show');
     }
     var row = document.getElementById('extrudeManualRow');
     if (row) row.style.display = 'none';
     var ro = document.getElementById('extrudeReadout');
     if (!ro) return;
+    if (!selected) { ro.innerHTML = '<div style="color:var(--muted);font-size:11px;">選取物件後可改八欄尺寸</div>'; return; }
     ro.style.display = 'block';
+
+    // 同步螺絲基準（未開拉伸模式都可）
+    if (isScrewObject(selected) && !extrudeScrewState) {
+      extrudeScrewState = captureScrewExtrudeState(selected);
+    }
+    if (extrudeScrewState && extrudeScrewState.params) {
+      if (extrudeFaceDeltas.thread == null || extrudeFaceDeltas.thread === 0 && extrudeScrewState.baseThreadLen != null && !extrudeFaceDeltas._threadTouched) {
+        extrudeFaceDeltas.thread = extrudeScrewState.baseThreadLen;
+      }
+      if ((extrudeFaceDeltas.shank == null || extrudeFaceDeltas.shank === 0) && extrudeScrewState.baseShankLen != null && !extrudeFaceDeltas._shankTouched) {
+        extrudeFaceDeltas.shank = extrudeScrewState.baseShankLen;
+      }
+    }
+
     var d = extrudeFaceDeltas;
-    var ax = String(axis || '');
+    var baseThread = (extrudeScrewState && extrudeScrewState.baseThreadLen != null) ? extrudeScrewState.baseThreadLen : null;
+    var baseShank = (extrudeScrewState && extrudeScrewState.baseShankLen != null) ? extrudeScrewState.baseShankLen : null;
     var activeKey = null;
     if (document.activeElement && document.activeElement.getAttribute) {
       activeKey = document.activeElement.getAttribute('data-exface');
     }
-    var baseThread = (extrudeScrewState && extrudeScrewState.baseThreadLen != null)
-      ? extrudeScrewState.baseThreadLen : null;
-    var baseShank = (extrudeScrewState && extrudeScrewState.baseShankLen != null)
-      ? extrudeScrewState.baseShankLen : null;
 
     function cellStyle(val, base) {
-      if (base == null) {
-        return val > 0.001 ? 'background:#3b2f00;border-color:#ffe066;color:#ffe066;' : '';
-      }
+      if (base == null) return val > 0.001 ? 'background:#3b2f00;border-color:#ffe066;color:#ffe066;' : '';
       if (val < base - 0.05) return 'background:#3b1515;border-color:#ff5555;color:#ff8888;';
       if (val > base + 0.05) return 'background:#3b2f00;border-color:#ffe066;color:#ffe066;';
       return '';
     }
-    function cell(key, title, active, base) {
+    function faceRow(keyMinus, keyPlus, labelM, labelP) {
+      return '<div class="row-sm" style="gap:4px;margin-bottom:4px;align-items:center;">' +
+        faceCell(keyMinus, labelM) + faceCell(keyPlus, labelP) + '</div>';
+    }
+    function faceCell(key, title) {
       var val = Math.max(0, d[key] || 0);
+      var base = (key === 'thread') ? baseThread : (key === 'shank' ? baseShank : null);
       var hl = cellStyle(val, base);
-      if (active && !hl) hl = 'background:#3b2f00;border-color:#ffe066;color:#ffe066;';
-      var titleColor = (base != null && val < base - 0.05) ? 'color:#ff6666;font-weight:700;'
-        : ((base != null && val > base + 0.05) || active || val > 0.001) ? 'color:#ffe066;font-weight:700;' : '';
-      return '<label style="display:flex;align-items:center;gap:4px;flex:1;min-width:0;">' +
-        '<span style="flex:0 0 28px;font-size:11px;' + titleColor + '">' + title + '</span>' +
+      if (val > 0.001 && !hl && base == null) hl = 'background:#3b2f00;border-color:#ffe066;color:#ffe066;';
+      var tc = (base != null && val < base - 0.05) ? 'color:#ff6666;font-weight:700;' :
+        ((base != null && val > base + 0.05) || val > 0.001) ? 'color:#ffe066;font-weight:700;' : '';
+      return '<div style="display:flex;align-items:center;gap:2px;flex:1;min-width:0;">' +
+        '<button type="button" class="nudge-btn" data-exface-nudge="' + key + '" data-dir="-1" style="flex:0 0 26px;min-height:26px;padding:0;font-size:12px;">−</button>' +
+        '<span style="flex:0 0 28px;font-size:11px;' + tc + '">' + title + '</span>' +
         '<input type="number" data-exface="' + key + '" value="' + Number(val).toFixed(1) + '" step="0.1" min="0" ' +
-        'class="num-input no-spin" style="flex:1;min-width:0;height:28px;font-size:12px;' + hl + '"></label>';
-    }
-    var html = '';
-    html += '<div class="row-sm" style="gap:6px;margin-bottom:4px;">' + cell('xm', 'X−', ax === 'x' && dist < 0) + cell('xp', 'X+', ax === 'x' && dist >= 0) + '</div>';
-    html += '<div class="row-sm" style="gap:6px;margin-bottom:4px;">' + cell('ym', 'Y−', ax === 'y' && dist < 0) + cell('yp', 'Y+', ax === 'y' && dist >= 0) + '</div>';
-    html += '<div class="row-sm" style="gap:6px;margin-bottom:4px;">' + cell('zm', 'Z−', ax === 'z' && dist < 0) + cell('zp', 'Z+', ax === 'z' && dist >= 0) + '</div>';
-    if (isScrewObject(selected) || extrudeScrewState) {
-      // 螺紋 / 螺杆（光杆）— 絕對長度，可短於原本（紅）或長於原本（黃）
-      if (d.thread == null || d.thread === 0) {
-        if (baseThread != null) d.thread = baseThread;
-        else if (extrudeScrewState && extrudeScrewState.params) d.thread = extrudeScrewState.params.threadLen != null ? extrudeScrewState.params.threadLen : (extrudeScrewState.params.L || 0);
-      }
-      if (d.shank == null || d.shank === 0) {
-        if (baseShank != null) d.shank = baseShank;
-        else if (extrudeScrewState && extrudeScrewState.params) d.shank = extrudeScrewState.params.shankLen != null ? extrudeScrewState.params.shankLen : 0;
-      }
-      html += '<div class="row-sm" style="gap:6px;margin-bottom:4px;">' +
-        cell('thread', '螺紋', false, baseThread) +
-        cell('shank', '螺杆', false, baseShank) +
+        'class="num-input no-spin" style="flex:1;min-width:0;height:28px;font-size:12px;' + hl + '">' +
+        '<button type="button" class="nudge-btn" data-exface-nudge="' + key + '" data-dir="1" style="flex:0 0 26px;min-height:26px;padding:0;font-size:12px;">+</button>' +
         '</div>';
-      html += '<div style="font-size:10px;color:var(--muted);margin-bottom:4px;">螺紋／螺杆 ≥0；短於原本＝紅，長於原本＝黃</div>';
     }
-    html += '<button type="button" class="btn" id="btnExtrudeFacesApply" style="width:100%;min-height:34px;margin-top:4px;">套用</button>';
+
+    var html = '';
+    html += faceRow('xm', 'xp', 'X−', 'X+');
+    html += faceRow('ym', 'yp', 'Y−', 'Y+');
+    html += faceRow('zm', 'zp', 'Z−', 'Z+');
+    if (isScrewObject(selected) || extrudeScrewState) {
+      html += '<div class="row-sm" style="gap:4px;margin-bottom:4px;align-items:center;">' +
+        faceCell('thread', '螺紋') + faceCell('shank', '螺杆') + '</div>';
+      html += '<div style="font-size:10px;color:var(--muted);margin-bottom:4px;">短於原本＝紅，長於原本＝黃；±0.1</div>';
+    }
+    html += '<div class="row-sm" style="gap:8px;margin-top:4px;">' +
+      '<button type="button" class="btn" id="btnExtrudeToggle2" style="flex:0 0 auto;min-height:34px;padding:0 12px;">' +
+      (extrudeMode ? '結束拉伸' : '拉伸模式') + '</button>' +
+      '<button type="button" class="btn primary" id="btnExtrudeFacesApply" style="flex:1;min-height:34px;">套用</button>' +
+      '</div>';
     ro.innerHTML = html;
+
     ro.querySelectorAll('input[data-exface]').forEach(function(inp2) {
       if (activeKey && inp2.getAttribute('data-exface') === activeKey) {
         try { inp2.focus(); } catch (eF) {}
@@ -6085,74 +6177,119 @@ var btnMicro = document.getElementById('btnMicroNudge');
         var k = inp2.getAttribute('data-exface');
         var v = Math.max(0, parseFloat(inp2.value) || 0);
         extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
+        if (k === 'thread') extrudeFaceDeltas._threadTouched = true;
+        if (k === 'shank') extrudeFaceDeltas._shankTouched = true;
         inp2.value = extrudeFaceDeltas[k].toFixed(1);
+        updateExtrudeReadout(null, 0);
+      });
+    });
+    ro.querySelectorAll('[data-exface-nudge]').forEach(function(btn) {
+      btn.addEventListener('click', function(ev) {
+        ev.preventDefault();
+        var k = btn.getAttribute('data-exface-nudge');
+        var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
+        var cur = Math.max(0, extrudeFaceDeltas[k] || 0);
+        var next = Math.max(0, Math.round((cur + dir * 0.1) * 10) / 10);
+        extrudeFaceDeltas[k] = next;
+        if (k === 'thread') extrudeFaceDeltas._threadTouched = true;
+        if (k === 'shank') extrudeFaceDeltas._shankTouched = true;
         updateExtrudeReadout(null, 0);
       });
     });
     var b = document.getElementById('btnExtrudeFacesApply');
     if (b) b.addEventListener('click', applyExtrudeFacesFromReadout);
+    var b2 = document.getElementById('btnExtrudeToggle2');
+    if (b2) {
+      b2.classList.toggle('primary', !!extrudeMode);
+      b2.addEventListener('click', function() {
+        var t = document.getElementById('btnExtrudeToggle');
+        if (t) t.click();
+        else {
+          if (extrudeMode) exitExtrudeMode();
+          else enterExtrudeMode();
+        }
+      });
+    }
   }
 
   function applyExtrudeFacesFromReadout() {
-    if (!extrudeMode || !selected) { toast('請先開啟拉伸模式並選取物件'); return; }
+    if (!selected) { toast('請先選取物件'); return; }
     document.querySelectorAll('#extrudeReadout input[data-exface]').forEach(function(inp) {
       var k = inp.getAttribute('data-exface');
       var v = Math.max(0, parseFloat(inp.value) || 0);
       extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
-      inp.value = extrudeFaceDeltas[k].toFixed(1);
     });
-    if (typeof pushUndo === 'function') pushUndo('拉伸套用');
+    if (typeof pushUndo === 'function') pushUndo('尺寸套用');
+
+    if (!extrudeScrewState && isScrewObject(selected)) {
+      extrudeScrewState = captureScrewExtrudeState(selected);
+    }
 
     if (extrudeScrewState && extrudeScrewState.params) {
       var p = {};
       var src = extrudeScrewState.params;
       for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) p[k] = src[k];
       var baseH = extrudeScrewState.baseHeadH || p.headH || Math.max(2, (p.d || 6) * 0.7);
-      // 螺紋／螺杆絕對長
       var th = extrudeFaceDeltas.thread;
       var sh = extrudeFaceDeltas.shank;
       if (th == null) th = extrudeScrewState.baseThreadLen != null ? extrudeScrewState.baseThreadLen : (p.threadLen || p.L || 0);
       if (sh == null) sh = extrudeScrewState.baseShankLen != null ? extrudeScrewState.baseShankLen : (p.shankLen || 0);
-      th = Math.max(0, th);
-      sh = Math.max(0, sh);
+      th = Math.max(0, Number(th));
+      sh = Math.max(0, Number(sh));
       p.threadLen = th;
       p.shankLen = sh;
       p.L = Math.max(0.5, th + sh);
       p.fullThread = (sh < 0.05);
-      if (extrudeFaceDeltas.yp > 0.05) p.headH = baseH + extrudeFaceDeltas.yp;
+      // 保留首次基準
+      if (extrudeScrewState.baseThreadLen != null) p.origThreadLen = extrudeScrewState.baseThreadLen;
+      if (extrudeScrewState.baseShankLen != null) p.origShankLen = extrudeScrewState.baseShankLen;
+      if ((extrudeFaceDeltas.yp || 0) > 0.05) p.headH = baseH + extrudeFaceDeltas.yp;
       var geoS = buildScrewGeoFromParams(p);
+      // buildScrewGeometry 可能補 orig*；強制鎖返首次值
+      if (extrudeScrewState.baseThreadLen != null) p.origThreadLen = extrudeScrewState.baseThreadLen;
+      if (extrudeScrewState.baseShankLen != null) p.origShankLen = extrudeScrewState.baseShankLen;
       if (geoS) {
-        applyScrewGeoWithOrientation(selected, geoS);
+        // 保持位置：用目前 mesh 底部對齊，避免 tipWorld 漂移
+        var prevPos = selected.position.clone();
+        var prevQuat = selected.quaternion.clone();
+        var prevScale = selected.scale.clone();
+        if (selected.geometry) selected.geometry.dispose();
+        selected.geometry = geoS;
+        selected.position.copy(prevPos);
+        selected.quaternion.copy(prevQuat);
+        selected.scale.copy(prevScale);
+        selected.updateMatrixWorld(true);
+        // 更新 params，但唔改 baseThreadLen／baseShankLen（紅色比較永遠對住入拉伸／首次基準）
         extrudeScrewState.params = p;
-        if (selected.userData.recipe && selected.userData.recipe.params) {
-          selected.userData.recipe.params = Object.assign({}, selected.userData.recipe.params, p);
+        if (selected.userData.recipe) {
+          selected.userData.recipe.params = Object.assign({}, selected.userData.recipe.params || {}, p);
         }
         extrudeBaseGeo = extractMergedGeometry(selected);
       }
-    }
-
-    var g = extractMergedGeometry(selected) || (extrudeBaseGeo && extrudeBaseGeo.clone());
-    if (g) {
-      var pairs = [
-        ['xp', 'x', '1'], ['xm', 'x', '-1'],
-        ['zp', 'z', '1'], ['zm', 'z', '-1']
-      ];
-      if (!(extrudeScrewState && extrudeScrewState.params)) {
-        pairs.push(['yp', 'y', '1'], ['ym', 'y', '-1']);
+    } else {
+      if (!extrudeBaseGeo) extrudeBaseGeo = extractMergedGeometry(selected);
+      var g = extrudeBaseGeo ? extrudeBaseGeo.clone() : extractMergedGeometry(selected);
+      if (g) {
+        var pairs = [
+          ['xp', 'x', '1'], ['xm', 'x', '-1'],
+          ['yp', 'y', '1'], ['ym', 'y', '-1'],
+          ['zp', 'z', '1'], ['zm', 'z', '-1']
+        ];
+        for (var i = 0; i < pairs.length; i++) {
+          var key = pairs[i][0], ax = pairs[i][1], dir = pairs[i][2];
+          var dd = extrudeFaceDeltas[key] || 0;
+          if (dd < 0.05) continue;
+          var ng = extrudeGeometryAlongAxis(g, ax, dd, dir);
+          if (ng) g = ng;
+        }
+        if (selected.geometry) selected.geometry.dispose();
+        selected.geometry = g;
+        extrudeBaseGeo = g.clone();
       }
-      for (var i = 0; i < pairs.length; i++) {
-        var key = pairs[i][0], ax = pairs[i][1], dir = pairs[i][2];
-        var dd = extrudeFaceDeltas[key] || 0;
-        if (dd < 0.05) continue;
-        var ng = extrudeGeometryAlongAxis(g, ax, dd, dir);
-        if (ng) g = ng;
-      }
-      if (selected.geometry) selected.geometry.dispose();
-      selected.geometry = g;
-      extrudeBaseGeo = g.clone();
     }
     selected.updateMatrixWorld(true);
     if (selectionBox) updateSelectionVisual();
+    if (typeof syncPanelToObject === 'function') syncPanelToObject(selected);
     updateExtrudeReadout(null, 0);
     toast('已套用');
   }
@@ -6200,8 +6337,12 @@ var btnMicro = document.getElementById('btnMicroNudge');
       var pr = pts[j].dot(shaftDir);
       if (pr < minP) { minP = pr; tipPt.copy(pts[j]); }
     }
-    var tLen = (p.threadLen != null) ? p.threadLen : (p.fullThread === false ? Math.min(p.L || 20, Math.max(2 * (p.d || 6), (p.L || 20) * 0.5)) : (p.L || 20));
-    var sLen = (p.shankLen != null) ? p.shankLen : Math.max(0, (p.L || 20) - tLen);
+    // 目前值
+    var tLen = (p.threadLen != null) ? Number(p.threadLen) : (p.fullThread === false ? Math.min(p.L || 20, Math.max(2 * (p.d || 6), (p.L || 20) * 0.5)) : (p.L || 20));
+    var sLen = (p.shankLen != null) ? Number(p.shankLen) : Math.max(0, (p.L || 20) - tLen);
+    // 首次建立基準（永遠唔改）
+    if (p.origThreadLen == null || !isFinite(p.origThreadLen)) p.origThreadLen = tLen;
+    if (p.origShankLen == null || !isFinite(p.origShankLen)) p.origShankLen = sLen;
     return {
       params: p,
       quat: obj.quaternion.clone(),
@@ -6209,8 +6350,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
       shaftDir: shaftDir,
       baseL: p.L || 20,
       baseHeadH: p.headH || Math.max(2, (p.d || 6) * 0.7),
-      baseThreadLen: tLen,
-      baseShankLen: sLen,
+      baseThreadLen: Number(p.origThreadLen),
+      baseShankLen: Number(p.origShankLen),
       color: (obj.material && obj.material.color) ? ('#' + obj.material.color.getHexString()) : '#FFD100'
     };
   }
@@ -6330,6 +6471,34 @@ var btnMicro = document.getElementById('btnMicroNudge');
     mesh.updateMatrixWorld(true);
   }
 
+  // 螺絲尖端向下加光身圓柱（直徑取底部截面近似公稱 d）
+  function extrudeSmoothCylinderTip(baseGeo, length, screwState) {
+    if (!baseGeo || length < 0.1) return null;
+    var d = 6;
+    if (screwState && screwState.params && screwState.params.d) d = screwState.params.d;
+    var r = d / 2 * 0.98;
+    var cyl = new THREE.CylinderGeometry(r, r, length, 28);
+    // baseGeo：尖端約 y=min；圓柱接喺 min 下方
+    baseGeo.computeBoundingBox();
+    var bb = baseGeo.boundingBox;
+    if (!bb) return null;
+    cyl.translate(0, bb.min.y - length / 2, 0);
+    var merged = null;
+    try {
+      var g0 = baseGeo.clone();
+      if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
+        merged = THREE.BufferGeometryUtils.mergeBufferGeometries([g0, cyl], false);
+      }
+    } catch (e) {}
+    if (!merged) {
+      // 無 merge 就只返回加長後用棱柱
+      return extrudeGeometryAlongAxis(baseGeo, 'y', length, '-1');
+    }
+    try { merged.computeVertexNormals(); } catch (e2) {}
+    merged.computeBoundingBox();
+    return merged;
+  }
+
   function previewExtrudeDist(dist) {
     if (!selected || !extrudeAxis) return;
     dist = snap01(dist);
@@ -6375,17 +6544,30 @@ var btnMicro = document.getElementById('btnMicroNudge');
         }
       }
       if (extrudeAxis === 'shaft' || (extrudeAxis === 'y' && dist < 0)) {
-        var sp = tryScrewShaftPreview(absD);
-        if (sp && sp.geo) {
-          applyScrewGeoWithOrientation(selected, sp.geo);
-          selected.userData._extrudeScrewParams = sp.params;
-          extrudeFaceDeltas.ym = absD;
-          extrudeFaceDeltas.thread = sp.length || ((extrudeScrewState.baseL || 0) + absD);
-          extrudeFaceDeltas.shank = extrudeScrewState.baseShankLen || 0;
-          if (selectionBox) updateSelectionVisual();
-          showExtrudeAxisHelper(selected, 'y', -absD);
-          updateExtrudeReadout('y', -absD);
-          return;
+        // 底部橫切面係圓：只向下加光身圓柱，唔延伸螺紋
+        extrudeFaceDeltas.ym = absD;
+        if (extrudeBaseGeo) {
+          var cyl = extrudeSmoothCylinderTip(extrudeBaseGeo, absD, extrudeScrewState);
+          if (cyl) {
+            if (selected.geometry) selected.geometry.dispose();
+            selected.geometry = cyl;
+            selected.updateMatrixWorld(true);
+            if (selectionBox) updateSelectionVisual();
+            showExtrudeAxisHelper(selected, 'y', -absD);
+            updateExtrudeReadout('y', -absD);
+            return;
+          }
+          // 後備：棱柱延伸（仍唔用螺紋重建）
+          var resultC = extrudeGeometryAlongAxis(extrudeBaseGeo, 'y', absD, '-1');
+          if (resultC) {
+            if (selected.geometry) selected.geometry.dispose();
+            selected.geometry = resultC;
+            selected.updateMatrixWorld(true);
+            if (selectionBox) updateSelectionVisual();
+            showExtrudeAxisHelper(selected, 'y', -absD);
+            updateExtrudeReadout('y', -absD);
+            return;
+          }
         }
       }
     }
@@ -6515,6 +6697,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
       btn.classList.add('primary');
       btn.textContent = '結束拉伸';
     }
+    var t2 = document.getElementById('btnExtrudeToggle2');
+    if (t2) { t2.textContent = '結束拉伸'; t2.classList.add('primary'); }
   }
 
   function exitExtrudeMode() {
@@ -6523,12 +6707,14 @@ var btnMicro = document.getElementById('btnMicroNudge');
     extrudeArmed = false;
     extrudeAxis = 'x';
     if (extrudePressTimer) { clearTimeout(extrudePressTimer); extrudePressTimer = null; }
-    extrudeBaseGeo = null;
+    // 保留 extrudeBaseGeo / extrudeScrewState 俾八欄繼續用
     extrudeDragStart = null;
     extrudeLiveDist = 0;
-    extrudeScrewState = null;
     clearExtrudeAxisHelper();
     hideDragAxisHud();
+    var t2 = document.getElementById('btnExtrudeToggle2');
+    if (t2) { t2.textContent = '拉伸模式'; t2.classList.remove('primary'); }
+    try { updateExtrudeReadout(null, 0); } catch (e) {}
     var hint = document.getElementById('extrudeHint');
     if (hint) {
       hint.innerHTML = '按住約 0.2 秒再拖。頂部→加高六角頭；底部→加長螺牙；側面→改直徑（非整體縮放）。';
@@ -7409,20 +7595,307 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   // mode: 'recipe' | 'base64' | 'readable'
+
+  // ---------- 本程式專用短碼（可讀／可改／可還原） ----------
+  function shapeLabel(shape, params) {
+    params = params || {};
+    if (shape === 'screw') {
+      var mode = Math.round(params.mode) || 1;
+      var names = { 1: '六角螺絲', 2: '螺母', 3: '法蘭螺絲', 4: '法蘭螺母', 5: '平頭螺絲' };
+      return names[mode] || '螺絲';
+    }
+    var map = { box: '方塊', sphere: '球', cylinder: '圓柱', cone: '圓錐', torus: '環', plane: '平面', text: '文字' };
+    return map[shape] || shape || '物件';
+  }
+
+  function kvPair(k, v) {
+    if (v == null || v === '') return '';
+    if (typeof v === 'string') {
+      var s = String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      if (/[\s=]/.test(s)) return k + '="' + s + '"';
+      return k + '=' + s;
+    }
+    if (typeof v === 'boolean') return k + '=' + (v ? '1' : '0');
+    if (typeof v === 'number') {
+      if (!isFinite(v)) return '';
+      var n = Math.round(v * 1000) / 1000;
+      return k + '=' + n;
+    }
+    return '';
+  }
+
+  function recipeToAppLines(r, lines, idCounter) {
+    if (!r) return null;
+    if (r.kind === 'prim') {
+      var id = idCounter.n++;
+      var p = r.params || {};
+      var parts = ['物件', String(id), shapeLabel(r.shape, p)];
+      var keys = Object.keys(p);
+      keys.sort();
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (k === 'origThreadLen' || k === 'origShankLen') continue;
+        var piece = kvPair(k, p[k]);
+        if (piece) parts.push(piece);
+      }
+      if (r.color) parts.push(kvPair('color', r.color));
+      var t = r.transform || {};
+      var pos = t.p || [0, 0, 0];
+      var rot = t.r || [0, 0, 0];
+      var sc = (t.s != null) ? t.s : 1;
+      if (pos[0] || pos[1] || pos[2]) parts.push('pos=' + pos[0] + ',' + pos[1] + ',' + pos[2]);
+      if (rot[0] || rot[1] || rot[2]) parts.push('rot=' + rot[0] + ',' + rot[1] + ',' + rot[2]);
+      if (sc !== 1) parts.push('scale=' + sc);
+      lines.push(parts.join(' '));
+      return id;
+    }
+    // 上載 STL／無參數網格：用 mesh 行保存（可還原，會較長）
+    if (r.kind === 'mesh' && r.stlBase64) {
+      var idM = idCounter.n++;
+      var tM = r.transform || {};
+      var posM = tM.p || [0, 0, 0];
+      var rotM = tM.r || [0, 0, 0];
+      var scM = (tM.s != null) ? tM.s : 1;
+      var lineM = '網格 ' + idM + ' color=' + (r.color || '#63b8ff');
+      if (posM[0] || posM[1] || posM[2]) lineM += ' pos=' + posM[0] + ',' + posM[1] + ',' + posM[2];
+      if (rotM[0] || rotM[1] || rotM[2]) lineM += ' rot=' + rotM[0] + ',' + rotM[1] + ',' + rotM[2];
+      if (scM !== 1) lineM += ' scale=' + scM;
+      lines.push(lineM);
+      lines.push('DATA ' + idM + ' ' + r.stlBase64);
+      return idM;
+    }
+    if (r.kind === 'csg' || r.op) {
+      var op = r.op || r.csg || 'union';
+      var idA = recipeToAppLines(r.a, lines, idCounter);
+      var idB = recipeToAppLines(r.b, lines, idCounter);
+      var id = idCounter.n++;
+      var opName = (op === 'subtract' || op === 'difference') ? '相減' : (op === 'intersect' || op === 'intersection' ? '相交' : '相加');
+      lines.push(opName + ' ' + idA + ' ' + idB + ' -> ' + id);
+      if (r.color) lines.push('顏色 ' + id + ' ' + r.color);
+      var t2 = r.transform || {};
+      var pos2 = t2.p || [0, 0, 0];
+      var rot2 = t2.r || [0, 0, 0];
+      if (pos2[0] || pos2[1] || pos2[2] || rot2[0] || rot2[1] || rot2[2]) {
+        lines.push('變換 ' + id + ' pos=' + pos2[0] + ',' + pos2[1] + ',' + pos2[2] + ' rot=' + rot2[0] + ',' + rot2[1] + ',' + rot2[2]);
+      }
+      return id;
+    }
+    return null;
+  }
+
+  function buildAppSceneCode() {
+    var lines = ['# STLAPP 1.0', '# 可改參數後「執行並載入」還原；布林用 相加/相減/相交'];
+    var recipes = collectSceneRecipes();
+    if (!recipes.length) {
+      lines.push('# （目前無物件）');
+      lines.push('物件 1 六角螺絲 d=6 pitch=1 L=20 thread=20 shank=0 headAF=10 fullThread=1 color=#FFD100');
+      return lines.join('\n');
+    }
+    var counter = { n: 1 };
+    for (var i = 0; i < recipes.length; i++) {
+      recipeToAppLines(recipes[i], lines, counter);
+    }
+    return lines.join('\n');
+  }
+
+  function parseKv(str) {
+    var out = {};
+    var re = /(\w+)=(?:"([^"]*)"|([^\s]+))/g;
+    var m;
+    while ((m = re.exec(str))) {
+      var k = m[1];
+      var v = m[2] != null ? m[2] : m[3];
+      if (v === '1' || v === '0') out[k] = (v === '1');
+      else if (/^-?\d+(\.\d+)?$/.test(v)) out[k] = parseFloat(v);
+      else if (v.indexOf(',') >= 0 && /^[\d.,\-]+$/.test(v)) out[k] = v.split(',').map(parseFloat);
+      else out[k] = v;
+    }
+    return out;
+  }
+
+  function shapeFromLabel(label) {
+    var map = {
+      '六角螺絲': { shape: 'screw', mode: 1 },
+      '螺母': { shape: 'screw', mode: 2 },
+      '法蘭螺絲': { shape: 'screw', mode: 3 },
+      '法蘭螺母': { shape: 'screw', mode: 4 },
+      '平頭螺絲': { shape: 'screw', mode: 5 },
+      '螺絲': { shape: 'screw', mode: 1 },
+      '方塊': { shape: 'box' },
+      '球': { shape: 'sphere' },
+      '圓柱': { shape: 'cylinder' },
+      '圓錐': { shape: 'cone' },
+      '環': { shape: 'torus' },
+      '平面': { shape: 'plane' },
+      '文字': { shape: 'text' },
+      box: { shape: 'box' }, sphere: { shape: 'sphere' }, cylinder: { shape: 'cylinder' },
+      screw: { shape: 'screw' }, text: { shape: 'text' }, cone: { shape: 'cone' }
+    };
+    return map[label] || { shape: label };
+  }
+
+  function loadAppSceneCode(text) {
+    if (!scene) init3D();
+    var lines = String(text || '').split(/\r?\n/);
+    var map = {}; // id -> mesh or recipe
+    var built = 0;
+    for (var li = 0; li < lines.length; li++) {
+      var line = lines[li].replace(/^\s+|\s+$/g, '');
+      if (!line || line.charAt(0) === '#') continue;
+      var parts = line.split(/\s+/);
+      var head = parts[0];
+      if (head === 'DATA') {
+        var dataId = parts[1];
+        var b64 = parts.slice(2).join('');
+        if (map[dataId] && map[dataId].userData) map[dataId].userData._pendingB64 = b64;
+        // 若已有佔位 mesh 則填入幾何
+        if (map[dataId] && map[dataId].isMesh && b64 && typeof parseSTL === 'function') {
+          try {
+            var buf = base64ToArrayBuffer(b64);
+            var g = parseSTL(buf);
+            if (g) {
+              if (map[dataId].geometry) map[dataId].geometry.dispose();
+              map[dataId].geometry = g;
+            }
+          } catch (eD) { console.warn(eD); }
+        } else if (b64) {
+          map['__b64_' + dataId] = b64;
+        }
+        continue;
+      }
+      if (head === '網格') {
+        var mid = parts[1];
+        var restM = line.replace(/^\s*網格\s+\S+\s*/, '');
+        var kvM = parseKv(restM);
+        var colorM = kvM.color || '#63b8ff';
+        var posM2 = kvM.pos || [0, 0, 0];
+        var rotM2 = kvM.rot || [0, 0, 0];
+        var scM2 = kvM.scale != null ? kvM.scale : 1;
+        var geoM = new THREE.BoxGeometry(1, 1, 1); // 佔位，DATA 行填入
+        var meshM = new THREE.Mesh(geoM, makeMaterial(colorM));
+        if (posM2 && posM2.length === 3) meshM.position.set(posM2[0], posM2[1], posM2[2]);
+        if (rotM2 && rotM2.length === 3) meshM.rotation.set(rotM2[0] * Math.PI / 180, rotM2[1] * Math.PI / 180, rotM2[2] * Math.PI / 180);
+        if (scM2 && scM2 !== 1) meshM.scale.set(scM2, scM2, scM2);
+        var b64p = map['__b64_' + mid];
+        if (b64p && typeof parseSTL === 'function') {
+          try {
+            var buf2 = base64ToArrayBuffer(b64p);
+            var g2 = parseSTL(buf2);
+            if (g2) { meshM.geometry.dispose(); meshM.geometry = g2; }
+          } catch (eM) {}
+        }
+        setRecipe(meshM, { kind: 'mesh', stlBase64: b64p || '', color: colorM, transform: { p: posM2, r: rotM2, s: scM2 } });
+        addObject(meshM, '網格' + mid);
+        map[mid] = meshM;
+        built++;
+        continue;
+      }
+      if (head === '物件') {
+        var id = parts[1];
+        var label = parts[2];
+        var rest = line.replace(/^\s*物件\s+\S+\s+\S+\s*/, '');
+        var kv = parseKv(rest);
+        var info = shapeFromLabel(label);
+        var shape = info.shape;
+        if (info.mode != null && kv.mode == null) kv.mode = info.mode;
+        // 正規化螺絲
+        if (shape === 'screw') {
+          if (kv.fullThread === true || kv.fullThread === 1) { kv.shankLen = 0; if (kv.threadLen == null) kv.threadLen = kv.L; }
+          if (kv.threadLen != null && kv.shankLen != null) kv.L = Number(kv.threadLen) + Number(kv.shankLen);
+          if (kv.origThreadLen == null && kv.threadLen != null) kv.origThreadLen = kv.threadLen;
+          if (kv.origShankLen == null && kv.shankLen != null) kv.origShankLen = kv.shankLen;
+        }
+        var color = kv.color || (shape === 'screw' ? '#FFD100' : '#63b8ff');
+        delete kv.color;
+        var pos = kv.pos || [0, 0, 0];
+        var rot = kv.rot || [0, 0, 0];
+        var sc = kv.scale != null ? kv.scale : 1;
+        delete kv.pos; delete kv.rot; delete kv.scale;
+        var geo = null;
+        if (shape === 'text') {
+          if (typeof buildTextGeometrySync === 'function') {
+            try { geo = buildTextGeometrySync(kv); } catch (eT2) { console.warn(eT2); }
+          }
+          if (!geo && typeof buildExtrudedTextGeometry === 'function') {
+            try {
+              var gT = buildExtrudedTextGeometry(kv);
+              if (gT && typeof gT.then === 'function') {
+                // 非同步：先略過，提示
+                console.warn('文字需同步幾何');
+              } else if (gT) geo = gT;
+            } catch (eT) { console.warn(eT); }
+          }
+          if (!geo) {
+            // 後備：薄板標示文字範圍
+            geo = new THREE.BoxGeometry(kv.cw || 8, kv.t || 1.5, kv.ch || 8);
+          }
+        } else if (shape === 'screw') {
+          var isNut = (Math.round(kv.mode) === 2 || Math.round(kv.mode) === 4);
+          geo = isNut ? buildNutGeometry(kv) : buildScrewGeometry(kv);
+        } else if (shape === 'box') {
+          geo = new THREE.BoxGeometry(kv.w || 20, kv.h || 20, kv.d || 20);
+        } else if (shape === 'sphere') {
+          geo = new THREE.SphereGeometry((kv.d || 20) / 2, 32, 24);
+        } else if (shape === 'cylinder') {
+          geo = new THREE.CylinderGeometry((kv.dt != null ? kv.dt : kv.d || 20) / 2, (kv.db != null ? kv.db : kv.d || 20) / 2, kv.h || 20, 32);
+        } else if (shape === 'cone') {
+          geo = new THREE.ConeGeometry((kv.d || 20) / 2, kv.h || 20, 32);
+        } else if (shape === 'torus') {
+          geo = new THREE.TorusGeometry((kv.D || 20) / 2, (kv.d || 4) / 2, 16, 48);
+        } else if (shape === 'plane') {
+          geo = new THREE.PlaneGeometry(kv.w || 20, kv.h || 20);
+        }
+        if (!geo) throw new Error('無法建立：' + label + '（第' + (li + 1) + '行）');
+        var mesh = new THREE.Mesh(geo, makeMaterial(color));
+        if (pos && pos.length === 3) mesh.position.set(pos[0], pos[1], pos[2]);
+        else placeObjectAtOriginBottom(mesh);
+        if (rot && rot.length === 3) mesh.rotation.set(rot[0] * Math.PI / 180, rot[1] * Math.PI / 180, rot[2] * Math.PI / 180);
+        if (sc && sc !== 1) mesh.scale.set(sc, sc, sc);
+        setRecipe(mesh, { kind: 'prim', shape: shape, params: kv, color: color, transform: { p: [mesh.position.x, mesh.position.y, mesh.position.z], r: rot || [0, 0, 0], s: sc } });
+        addObject(mesh, shapeLabel(shape, kv));
+        map[id] = mesh;
+        built++;
+      } else if (head === '相加' || head === '相減' || head === '相交') {
+        var aId = parts[1];
+        var bId = parts[2];
+        var outId = null;
+        if (parts[3] === '->' && parts[4]) outId = parts[4];
+        var meshA = map[aId];
+        var meshB = map[bId];
+        if (!meshA || !meshB) throw new Error('布林找不到物件 ' + aId + '/' + bId);
+        var op = head === '相減' ? 'subtract' : (head === '相交' ? 'intersect' : 'union');
+        selectObject(meshA);
+        var toolSel = document.getElementById('csgToolSelect');
+        if (toolSel) {
+          // 確保 option 存在
+          var found = false;
+          for (var oi = 0; oi < toolSel.options.length; oi++) {
+            if (toolSel.options[oi].value === meshB.uuid) { found = true; break; }
+          }
+          if (!found) {
+            var opt = document.createElement('option');
+            opt.value = meshB.uuid;
+            opt.textContent = meshB.name || 'tool';
+            toolSel.appendChild(opt);
+          }
+          toolSel.value = meshB.uuid;
+        }
+        performCSG(op);
+        if (selected) {
+          map[outId || aId] = selected;
+          built++;
+        }
+      }
+    }
+    return built;
+  }
+
   function exportAsJS(mode) {
     try {
-      if (mode === 'recipe') {
-        var recipes = collectSceneRecipes();
-        if (!recipes.length) { toast('沒有可匯出的模型'); return; }
-        // 優先：同軸圓柱挖孔 → 易讀參數化短碼
-        var clean = tryBuildCleanParametricJS(recipes);
-        if (clean) {
-          copyTextToClipboard(clean, '已複製易讀參數化短碼');
-          return;
-        }
-        // 其他歷程：帶自帶引擎的 recipe JSON
-        var codeP = buildRecipeJsCode(recipes);
-        copyTextToClipboard(codeP, '已複製參數化短碼');
+      if (mode === 'recipe' || mode === 'app') {
+        var codeApp = buildAppSceneCode();
+        copyTextToClipboard(codeApp, '已複製本程式專用碼');
         return;
       }
       if (mode === 'readable') {
@@ -7540,6 +8013,23 @@ var btnMicro = document.getElementById('btnMicroNudge');
     { name: 'M16',  d: 16,  pitch: 2.0,  headAF: 24,  nutH: 13.0 }
   ];
 
+  // 英制 UNC 粗牙常用（分≈1/8"；顯示用）
+  var IMPERIAL_UNC = [
+    { name: '1/8"',  fen: '一分', d: 3.175, tpi: 40, pitch: 0.635, headAF: 7.94,  nutH: 2.8 },
+    { name: '3/16"', fen: '1.5分', d: 4.763, tpi: 24, pitch: 1.058, headAF: 9.53,  nutH: 3.7 },
+    { name: '1/4"',  fen: '兩分', d: 6.35,  tpi: 20, pitch: 1.27,  headAF: 11.11, nutH: 5.0 },
+    { name: '5/16"', fen: '2.5分', d: 7.938, tpi: 18, pitch: 1.411, headAF: 12.7,  nutH: 6.0 },
+    { name: '3/8"',  fen: '三分', d: 9.525, tpi: 16, pitch: 1.588, headAF: 14.29, nutH: 7.2 },
+    { name: '7/16"', fen: '3.5分', d: 11.113,tpi: 14, pitch: 1.814, headAF: 15.88, nutH: 8.4 },
+    { name: '1/2"',  fen: '四分', d: 12.7,  tpi: 13, pitch: 1.954, headAF: 19.05, nutH: 9.6 },
+    { name: '9/16"', fen: '4.5分', d: 14.288,tpi: 12, pitch: 2.117, headAF: 20.64, nutH: 10.8 },
+    { name: '5/8"',  fen: '五分', d: 15.875,tpi: 11, pitch: 2.309, headAF: 23.81, nutH: 12.0 },
+    { name: '3/4"',  fen: '六分', d: 19.05, tpi: 10, pitch: 2.54,  headAF: 28.58, nutH: 14.5 },
+    { name: '7/8"',  fen: '七分', d: 22.225,tpi: 9,  pitch: 2.822, headAF: 33.34, nutH: 16.8 },
+    { name: '1"',    fen: '一寸', d: 25.4,  tpi: 8,  pitch: 3.175, headAF: 38.1,  nutH: 19.2 }
+  ];
+
+
   function findNearestISO(d) {
     var best = ISO_METRIC_COARSE[0], bestDiff = Math.abs(d - best.d);
     for (var i = 1; i < ISO_METRIC_COARSE.length; i++) {
@@ -7644,9 +8134,10 @@ var btnMicro = document.getElementById('btnMicroNudge');
     container.innerHTML = '';
 
     var base = guessDefaultSize();
-    var defaultSpec = ISO_METRIC_COARSE[4]; // M6
+    var unit = 'metric'; // metric | imperial
+    var defaultSpec = ISO_METRIC_COARSE[4];
 
-    // 類型：六角螺絲 / 螺母 / 法蘭螺絲 / 法蘭螺母 / 平頭螺絲
+    // 類型
     var typeRow = document.createElement('div');
     typeRow.className = 'screw-type-row';
     typeRow.innerHTML =
@@ -7658,164 +8149,263 @@ var btnMicro = document.getElementById('btnMicroNudge');
       '<button type="button" class="screw-chip" data-mode="4">法蘭螺母</button>' +
       '<button type="button" class="screw-chip" data-mode="5">平頭螺絲</button>' +
       '</div>' +
-      '<input type="hidden" id="dim_mode" value="1">';
+      '<input type="hidden" id="dim_mode" value="1">' +
+      '<input type="hidden" id="dim_unit" value="metric">' +
+      '<input type="hidden" id="dim_fullThread" value="1">';
     container.appendChild(typeRow);
+    typeRow.querySelectorAll('.screw-chip[data-mode]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        typeRow.querySelectorAll('.screw-chip[data-mode]').forEach(function(b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        var m = document.getElementById('dim_mode');
+        if (m) m.value = btn.getAttribute('data-mode') || '1';
+        refreshScrewFormVisibility();
+      });
+    });
 
-    // 規格：橫向滑桿（左小右大，最右＝其他規格）
-    var defaultIdx = 4; // M6
-    var customIdx = ISO_METRIC_COARSE.length; // 最後一格
+    // 規格滑桿
     var specRow = document.createElement('div');
     specRow.className = 'screw-spec-row';
-    var tickHtml = ISO_METRIC_COARSE.map(function(s) {
-      return '<span>' + s.name.replace('M', '') + '</span>';
-    }).join('') + '<span>其他</span>';
-    specRow.innerHTML =
-      '<span>標準牙尺寸</span>' +
-      '<div class="screw-size-slider-wrap">' +
-        '<div class="screw-size-slider-head">' +
-          '<span class="size-label" id="screwSizeLabel">' + defaultSpec.name + '</span>' +
-          '<span class="size-range-hint">左小 → 右大／其他</span>' +
-        '</div>' +
-        '<input type="range" class="screw-size-slider" id="screwSizeSlider" ' +
-          'min="0" max="' + customIdx + '" step="1" value="' + defaultIdx + '">' +
-        '<div class="screw-size-ticks">' + tickHtml + '</div>' +
-      '</div>';
+    specRow.id = 'screwSpecRow';
     container.appendChild(specRow);
 
-    // 全牙／半牙
-    var threadTypeRow = document.createElement('div');
-    threadTypeRow.className = 'screw-type-row';
-    threadTypeRow.innerHTML =
-      '<span>牙型</span>' +
-      '<div class="screw-chip-grid">' +
-      '<button type="button" class="screw-chip active" data-full="1">全牙</button>' +
-      '<button type="button" class="screw-chip" data-full="0">半牙</button>' +
-      '</div>' +
-      '<input type="hidden" id="dim_fullThread" value="1">';
-    container.appendChild(threadTypeRow);
-    threadTypeRow.querySelectorAll('.screw-chip[data-full]').forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        threadTypeRow.querySelectorAll('.screw-chip[data-full]').forEach(function(b) { b.classList.remove('active'); });
-        btn.classList.add('active');
-        var hid = document.getElementById('dim_fullThread');
-        if (hid) hid.value = btn.getAttribute('data-full') || '1';
-        var rowTl = document.getElementById('dim_threadLen_row');
-        var isFull = hid && hid.value === '1';
-        if (rowTl) rowTl.style.display = isFull ? 'none' : '';
-        var tl = document.getElementById('dim_threadLen');
-        if (tl && !isFull) {
-          var dV = parseFloat((document.getElementById('dim_d') || {}).value) || defaultSpec.d;
-          var LV = parseFloat((document.getElementById('dim_L') || {}).value) || 20;
-          tl.value = String(Math.round(Math.min(LV, Math.max(2 * dV, LV * 0.5)) * 10) / 10);
-        }
-      });
-    });
-
-    // 數值欄位：兩欄
-    var fields = [
-      { key: 'd', label: '公稱直徑', val: defaultSpec.d },
-      { key: 'pitch', label: '螺距', val: defaultSpec.pitch },
-      { key: 'L', label: '桿長/厚度', val: Math.max(12, Math.round(base)) },
-      { key: 'headAF', label: '六角對邊', val: defaultSpec.headAF },
-      { key: 'threadLen', label: '螺紋長(半牙)', val: Math.round(Math.max(12, Math.round(base)) * 0.5 * 10) / 10 }
-    ];
+    // 主表單：左直徑/螺杆/螺紋；右對邊/半牙·英規/螺距
     var grid = document.createElement('div');
     grid.className = 'dim-fields-grid';
-    fields.forEach(function(f) {
-      var row = document.createElement('div');
-      row.className = 'dim-row';
-      if (f.key === 'threadLen') row.id = 'dim_threadLen_row';
-      row.innerHTML =
-        '<label for="dim_' + f.key + '">' + f.label + '</label>' +
-        '<input type="number" id="dim_' + f.key + '" min="0" step="0.1" value="' + Number(f.val).toFixed(1) + '">';
-      if (f.key === 'threadLen') row.style.display = 'none';
-      grid.appendChild(row);
-    });
+    grid.id = 'screwMainGrid';
+    grid.innerHTML =
+      '<div class="dim-row" id="row_d">' +
+        '<label for="dim_d" id="label_d">公稱直徑</label>' +
+        '<input type="number" id="dim_d" min="0.1" step="0.1" value="' + defaultSpec.d + '">' +
+      '</div>' +
+      '<div class="dim-row" id="row_headAF">' +
+        '<label for="dim_headAF">六角對邊</label>' +
+        '<input type="number" id="dim_headAF" min="0.1" step="0.1" value="' + defaultSpec.headAF + '">' +
+      '</div>' +
+      '<div class="dim-row" id="row_shankLen" style="display:none;">' +
+        '<label for="dim_shankLen">螺杆</label>' +
+        '<input type="number" id="dim_shankLen" min="0" step="0.1" value="8">' +
+      '</div>' +
+      '<div class="dim-row" id="row_flags">' +
+        '<label>選項</label>' +
+        '<div class="screw-chip-grid" style="grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<button type="button" class="screw-chip" id="btnHalfThread" data-half="1">半牙</button>' +
+          '<button type="button" class="screw-chip" id="btnImperial" data-imp="1">英規</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="dim-row" id="row_threadLen">' +
+        '<label for="dim_threadLen" id="label_threadLen">螺紋</label>' +
+        '<input type="number" id="dim_threadLen" min="0" step="0.1" value="20">' +
+      '</div>' +
+      '<div class="dim-row" id="row_pitch">' +
+        '<label for="dim_pitch" id="label_pitch">螺距 P</label>' +
+        '<input type="number" id="dim_pitch" min="0.1" step="0.01" value="' + defaultSpec.pitch + '">' +
+      '</div>' +
+      '<input type="hidden" id="dim_L" value="20">';
     container.appendChild(grid);
 
-    // ISO 參考
+    // ISO / 英規參考
     var isoBox = document.createElement('div');
-    isoBox.className = 'screw-iso-ref';
-    isoBox.id = 'screwIsoRef';
+    isoBox.id = 'screwIsoHint';
+    isoBox.className = 'screw-iso-hint';
+    isoBox.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(59,130,246,0.12);font-size:12px;line-height:1.5;color:#c8d6e8;';
     container.appendChild(isoBox);
 
-    appendColorAndHint(container, '拖動滑桿選擇標準牙；拉到最右「其他」可自訂數值。');
-
-    var customMode = false;
-    function setCustomMode(on) {
-      customMode = !!on;
-      var lab = document.getElementById('screwSizeLabel');
+    function currentList() {
+      return unit === 'imperial' ? IMPERIAL_UNC : ISO_METRIC_COARSE;
+    }
+    function rebuildSlider() {
+      var list = currentList();
+      var customIdx = list.length;
+      var defIdx = unit === 'imperial' ? 2 : 4; // 1/4" or M6
+      var ticks = list.map(function(s) {
+        if (unit === 'imperial') return '<span>' + (s.fen || s.name) + '</span>';
+        return '<span>' + String(s.name).replace('M', '') + '</span>';
+      }).join('') + '<span>其他</span>';
+      var lab = list[defIdx] ? list[defIdx].name : '';
+      specRow.innerHTML =
+        '<span>' + (unit === 'imperial' ? '英制尺寸（分／寸）' : '標準牙尺寸') + '</span>' +
+        '<div class="screw-size-slider-wrap">' +
+          '<div class="screw-size-slider-head">' +
+            '<span class="size-label" id="screwSizeLabel">' + lab + '</span>' +
+            '<span class="size-range-hint">' + (unit === 'imperial' ? '1/8″→1″／其他' : '左小 → 右大／其他') + '</span>' +
+          '</div>' +
+          '<input type="range" class="screw-size-slider" id="screwSizeSlider" min="0" max="' + customIdx + '" step="1" value="' + defIdx + '">' +
+          '<div class="screw-size-ticks">' + ticks + '</div>' +
+        '</div>';
       var slider = document.getElementById('screwSizeSlider');
-      if (customMode) {
-        if (lab) lab.textContent = '其他規格';
-        if (slider) slider.value = String(customIdx);
+      if (slider) {
+        slider.addEventListener('input', onSlider);
+        slider.addEventListener('change', onSlider);
       }
+      applySpec(list[defIdx], false);
     }
-
-    function isNut() {
-      var m = parseInt(document.getElementById('dim_mode').value, 10);
-      return m === 2 || m === 4;
-    }
-    function setMode(m) {
-      document.getElementById('dim_mode').value = String(m);
-      typeRow.querySelectorAll('.screw-chip').forEach(function(b) {
-        b.classList.toggle('active', parseInt(b.getAttribute('data-mode'), 10) === m);
-      });
-      var lLab = container.querySelector('label[for="dim_L"]');
-      if (lLab) lLab.textContent = (m === 2 || m === 4) ? '螺母厚度' : '桿長';
-    }
-    typeRow.querySelectorAll('.screw-chip').forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        setMode(parseInt(btn.getAttribute('data-mode'), 10));
-      });
-    });
-
-    function applySliderIndex(idx) {
-      idx = parseInt(idx, 10);
-      if (isNaN(idx)) idx = defaultIdx;
-      if (idx >= customIdx) {
-        setCustomMode(true);
-        updateScrewIsoRef();
+    function onSlider() {
+      var slider = document.getElementById('screwSizeSlider');
+      var list = currentList();
+      var idx = slider ? parseInt(slider.value, 10) : 0;
+      var label = document.getElementById('screwSizeLabel');
+      if (idx >= list.length) {
+        if (label) label.textContent = '其他規格';
         return;
       }
-      idx = Math.max(0, Math.min(ISO_METRIC_COARSE.length - 1, idx));
-      var spec = ISO_METRIC_COARSE[idx];
-      var lab = document.getElementById('screwSizeLabel');
-      if (lab) lab.textContent = spec.name;
-      customMode = false;
-      applyISOStandard(spec, isNut());
+      applySpec(list[idx], false);
     }
-
-    var slider = document.getElementById('screwSizeSlider');
-    if (slider) {
-      slider.addEventListener('input', function() {
-        applySliderIndex(slider.value);
-      });
+    function applySpec(spec, custom) {
+      if (!spec) return;
+      var label = document.getElementById('screwSizeLabel');
+      if (label) label.textContent = unit === 'imperial' ? (spec.name + '（' + (spec.fen || '') + '）') : spec.name;
+      var dEl = document.getElementById('dim_d');
+      var pEl = document.getElementById('dim_pitch');
+      var afEl = document.getElementById('dim_headAF');
+      if (dEl) dEl.value = String(Math.round(spec.d * 1000) / 1000);
+      if (pEl) pEl.value = String(spec.pitch);
+      if (afEl) afEl.value = String(Math.round(spec.headAF * 100) / 100);
+      // 預設總長
+      var L = Math.max(12, Math.round(base));
+      if (unit === 'imperial') L = Math.max(12, Math.round(spec.d * 3.5 * 10) / 10);
+      var isHalf = document.getElementById('dim_fullThread') && document.getElementById('dim_fullThread').value === '0';
+      var thEl = document.getElementById('dim_threadLen');
+      var shEl = document.getElementById('dim_shankLen');
+      var lEl = document.getElementById('dim_L');
+      if (isHalf) {
+        var th = Math.round(Math.min(L, Math.max(2 * spec.d, L * 0.5)) * 10) / 10;
+        var sh = Math.round((L - th) * 10) / 10;
+        if (thEl) thEl.value = String(th);
+        if (shEl) shEl.value = String(sh);
+        if (lEl) lEl.value = String(L);
+      } else {
+        if (thEl) thEl.value = String(L);
+        if (shEl) shEl.value = '0';
+        if (lEl) lEl.value = String(L);
+      }
+      updateIsoHint(spec);
+      refreshScrewFormVisibility();
     }
-
-    ['dim_d', 'dim_pitch', 'dim_headAF', 'dim_L'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) el.addEventListener('input', function() {
-        setCustomMode(true);
-        updateScrewIsoRef();
-      });
+    function updateIsoHint(spec) {
+      var box = document.getElementById('screwIsoHint');
+      if (!box) return;
+      if (!spec) { box.innerHTML = ''; return; }
+      if (unit === 'imperial') {
+        box.innerHTML = '<strong>UNC 粗牙 · ' + spec.name + '</strong><br>' +
+          '英稱直徑 ' + spec.name + '（' + (spec.fen || '') + '）≈ ' + spec.d + ' mm　' +
+          'TPI ' + spec.tpi + '　螺距 P≈' + spec.pitch + ' mm　對邊≈' + spec.headAF + ' mm';
+      } else {
+        box.innerHTML = '<strong>ISO 標準粗牙 · ' + spec.name + '</strong><br>' +
+          '螺距 P = ' + spec.pitch + ' mm　六角對邊 ≈ ' + spec.headAF + ' mm　螺母高 ≈ ' + (spec.nutH || '—') + ' mm';
+      }
+    }
+    function refreshScrewFormVisibility() {
+      var mode = parseInt((document.getElementById('dim_mode') || {}).value, 10) || 1;
+      var isNut = (mode === 2 || mode === 4);
+      var isHalf = document.getElementById('dim_fullThread') && document.getElementById('dim_fullThread').value === '0';
+      var rowSh = document.getElementById('row_shankLen');
+      var rowTh = document.getElementById('row_threadLen');
+      var labD = document.getElementById('label_d');
+      var labTh = document.getElementById('label_threadLen');
+      var labP = document.getElementById('label_pitch');
+      if (labD) labD.textContent = unit === 'imperial' ? '英稱直徑 (mm)' : '公稱直徑';
+      if (labP) {
+        var pEl = document.getElementById('dim_pitch');
+        labP.textContent = unit === 'imperial' ? ('螺距 P=' + (pEl ? pEl.value : '') + ' mm') : '螺距 P';
+      }
+      if (isNut) {
+        if (rowSh) rowSh.style.display = 'none';
+        if (rowTh) rowTh.style.display = 'none';
+      } else if (isHalf) {
+        if (rowSh) rowSh.style.display = '';
+        if (rowTh) rowTh.style.display = '';
+        if (labTh) labTh.textContent = '螺紋';
+      } else {
+        // 全牙：只有螺紋（=桿長），無螺杆
+        if (rowSh) rowSh.style.display = 'none';
+        if (rowTh) rowTh.style.display = '';
+        if (labTh) labTh.textContent = '螺紋（全長）';
+      }
+      var btnH = document.getElementById('btnHalfThread');
+      if (btnH) btnH.classList.toggle('active', isHalf);
+      var btnI = document.getElementById('btnImperial');
+      if (btnI) btnI.classList.toggle('active', unit === 'imperial');
+      // 同步 hidden L
+      syncLFromFields();
+    }
+    function syncLFromFields() {
+      var isHalf = document.getElementById('dim_fullThread') && document.getElementById('dim_fullThread').value === '0';
+      var th = parseFloat((document.getElementById('dim_threadLen') || {}).value) || 0;
+      var sh = parseFloat((document.getElementById('dim_shankLen') || {}).value) || 0;
+      var lEl = document.getElementById('dim_L');
+      if (!lEl) return;
+      if (isHalf) lEl.value = String(Math.round((th + sh) * 10) / 10);
+      else lEl.value = String(Math.round(th * 10) / 10);
+    }
+    ['dim_threadLen', 'dim_shankLen', 'dim_pitch', 'dim_d'].forEach(function(id) {
+      // bind later after DOM
     });
 
-    applySliderIndex(defaultIdx);
-    setMode(1);
-    var colorInput = document.getElementById('dimColor');
-    if (colorInput) colorInput.value = '#FFD100'; // 香港車牌黃
-
-    var modal = document.getElementById('dimModal');
-    if (modal) {
-      modal.classList.add('open');
-      modal.setAttribute('aria-hidden', 'false');
+    // 半牙 / 英規 按鈕
+    var btnHalf = document.getElementById('btnHalfThread');
+    if (btnHalf) {
+      btnHalf.addEventListener('click', function() {
+        var hid = document.getElementById('dim_fullThread');
+        var nowHalf = !(hid && hid.value === '0');
+        if (hid) hid.value = nowHalf ? '0' : '1';
+        btnHalf.classList.toggle('active', nowHalf);
+        // 切換時重算螺紋／螺杆
+        var dV = parseFloat((document.getElementById('dim_d') || {}).value) || 6;
+        var thEl = document.getElementById('dim_threadLen');
+        var shEl = document.getElementById('dim_shankLen');
+        var lEl = document.getElementById('dim_L');
+        var L = parseFloat((lEl || {}).value) || Math.max(12, Math.round(base));
+        if (nowHalf) {
+          var th = Math.round(Math.min(L, Math.max(2 * dV, L * 0.5)) * 10) / 10;
+          if (thEl) thEl.value = String(th);
+          if (shEl) shEl.value = String(Math.round((L - th) * 10) / 10);
+        } else {
+          if (thEl) thEl.value = String(L);
+          if (shEl) shEl.value = '0';
+        }
+        refreshScrewFormVisibility();
+      });
     }
+    var btnImp = document.getElementById('btnImperial');
+    if (btnImp) {
+      btnImp.addEventListener('click', function() {
+        unit = (unit === 'imperial') ? 'metric' : 'imperial';
+        var uEl = document.getElementById('dim_unit');
+        if (uEl) uEl.value = unit;
+        btnImp.classList.toggle('active', unit === 'imperial');
+        rebuildSlider();
+      });
+    }
+
+    // 欄位變更時同步 L 同提示
+    setTimeout(function() {
+      ['dim_threadLen', 'dim_shankLen', 'dim_pitch', 'dim_d'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', function() {
+          syncLFromFields();
+          var labP = document.getElementById('label_pitch');
+          var pEl = document.getElementById('dim_pitch');
+          if (labP && unit === 'imperial' && pEl) labP.textContent = '螺距 P=' + pEl.value + ' mm';
+        });
+      });
+    }, 0);
+
+    rebuildSlider();
+    refreshScrewFormVisibility();
+
+    // 顏色
+    if (typeof appendColorAndHint === 'function') {
+      appendColorAndHint(container, '全牙只有螺紋長；半牙＝螺紋+螺杆。英規用分／寸滑桿，數值內部用 mm。');
+    }
+
     setTimeout(function() {
       var first = document.getElementById('dim_d');
       if (first) { first.focus(); first.select(); }
     }, 50);
   }
+
 
 
   // 以系統字型繪製文字 → 擠出為實體（支援中文；預設厚度 1mm）
@@ -8196,6 +8786,51 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   function readDimValues(type) {
+    // 螺絲：新表單欄位（唔依賴 SHAPE_DIMS 全部 >0）
+    if (type === 'screw') {
+      var modeEl = document.getElementById('dim_mode');
+      var dEl = document.getElementById('dim_d');
+      var pEl = document.getElementById('dim_pitch');
+      var afEl = document.getElementById('dim_headAF');
+      var thEl = document.getElementById('dim_threadLen');
+      var shEl = document.getElementById('dim_shankLen');
+      var lEl = document.getElementById('dim_L');
+      var ftEl = document.getElementById('dim_fullThread');
+      var uEl = document.getElementById('dim_unit');
+      var mode = modeEl ? parseInt(modeEl.value, 10) : 1;
+      var d = dEl ? parseFloat(dEl.value) : NaN;
+      var pitch = pEl ? parseFloat(pEl.value) : NaN;
+      var headAF = afEl ? parseFloat(afEl.value) : NaN;
+      var threadLen = thEl ? parseFloat(thEl.value) : NaN;
+      var shankLen = shEl ? parseFloat(shEl.value) : 0;
+      var fullThread = !(ftEl && ftEl.value === '0');
+      if (!isFinite(d) || d <= 0) { toast('請輸入有效直徑'); if (dEl) dEl.focus(); return null; }
+      if (!isFinite(pitch) || pitch <= 0) { toast('請輸入有效螺距'); if (pEl) pEl.focus(); return null; }
+      if (!isFinite(headAF) || headAF <= 0) headAF = Math.round(d * 1.8 * 10) / 10;
+      if (fullThread) {
+        if (!isFinite(threadLen) || threadLen <= 0) {
+          threadLen = lEl && isFinite(parseFloat(lEl.value)) ? parseFloat(lEl.value) : 20;
+        }
+        shankLen = 0;
+      } else {
+        if (!isFinite(threadLen) || threadLen < 0) threadLen = 0;
+        if (!isFinite(shankLen) || shankLen < 0) shankLen = 0;
+        if (threadLen + shankLen < 0.5) { toast('半牙：螺紋+螺杆 總長需 > 0'); return null; }
+      }
+      var L = fullThread ? threadLen : (threadLen + shankLen);
+      if (lEl) lEl.value = String(Math.round(L * 10) / 10);
+      return {
+        mode: mode,
+        d: Math.round(d * 1000) / 1000,
+        pitch: Math.round(pitch * 1000) / 1000,
+        headAF: Math.round(headAF * 100) / 100,
+        L: Math.round(L * 10) / 10,
+        threadLen: Math.round(threadLen * 10) / 10,
+        shankLen: Math.round(shankLen * 10) / 10,
+        fullThread: fullThread,
+        unit: uEl ? (uEl.value || 'metric') : 'metric'
+      };
+    }
     var fields = SHAPE_DIMS[type];
     if (!fields) return null;
     var vals = {};
@@ -8203,14 +8838,12 @@ var btnMicro = document.getElementById('btnMicroNudge');
       var f = fields[i];
       var el = document.getElementById('dim_' + f.key);
       var v = el ? parseFloat(el.value) : NaN;
-      // 圓柱頂/底直徑允許 0（表示尖錐）
       var allowZero = (type === 'cylinder' && (f.key === 'dt' || f.key === 'db'));
       if (isNaN(v) || (allowZero ? v < 0 : v <= 0)) {
         toast(f.label + (allowZero ? ' 請輸入 ≥ 0 的數值' : ' 請輸入大於 0 的數值'));
         if (el) el.focus();
         return null;
       }
-      // 四捨五入到 0.1
       vals[f.key] = Math.round(v * 10) / 10;
     }
     return vals;
@@ -8289,6 +8922,9 @@ var btnMicro = document.getElementById('btnMicroNudge');
     p.shankLen = Math.round(shankLen * 10) / 10;
     p.L = Math.round(L * 10) / 10;
     p.fullThread = !!(fullThread || shankLen < 0.05);
+    // 首次建立鎖定基準（之後可改 thread/shank，但紅色比較永遠對住呢個）
+    if (p.origThreadLen == null || !isFinite(p.origThreadLen)) p.origThreadLen = p.threadLen;
+    if (p.origShankLen == null || !isFinite(p.origShankLen)) p.origShankLen = p.shankLen;
 
     if (style === 5) {
       var flatH = Math.max(1.2, d * 0.6);
@@ -8400,14 +9036,29 @@ var btnMicro = document.getElementById('btnMicroNudge');
         var ftEl = document.getElementById('dim_fullThread');
         vals.fullThread = !(ftEl && ftEl.value === '0');
         var tlEl = document.getElementById('dim_threadLen');
+        var shEl = document.getElementById('dim_shankLen');
+        var lEl = document.getElementById('dim_L');
         if (tlEl && isFinite(parseFloat(tlEl.value))) vals.threadLen = Math.max(0, parseFloat(tlEl.value));
-        if (!vals.fullThread && vals.threadLen != null && vals.L > 0) {
-          vals.shankLen = Math.max(0, vals.L - vals.threadLen);
-        } else if (vals.fullThread) {
-          vals.threadLen = vals.L;
+        if (shEl && isFinite(parseFloat(shEl.value))) vals.shankLen = Math.max(0, parseFloat(shEl.value));
+        if (vals.fullThread) {
+          if (vals.threadLen == null && lEl) vals.threadLen = Math.max(0, parseFloat(lEl.value) || 20);
           vals.shankLen = 0;
+          vals.L = vals.threadLen;
+        } else {
+          if (vals.threadLen == null) vals.threadLen = 0;
+          if (vals.shankLen == null) vals.shankLen = 0;
+          vals.L = Math.max(0.5, vals.threadLen + vals.shankLen);
         }
+        var uEl = document.getElementById('dim_unit');
+        if (uEl) vals.unit = uEl.value || 'metric';
         geo = isNut ? buildNutGeometry(vals) : buildScrewGeometry(vals);
+        // 非標準都寫入睇唔到嘅首次基準
+        if (!isNut) {
+          if (vals.threadLen == null) vals.threadLen = vals.L;
+          if (vals.shankLen == null) vals.shankLen = 0;
+          vals.origThreadLen = vals.threadLen;
+          vals.origShankLen = vals.shankLen;
+        }
         break;
       case 'cone':
         geo = new THREE.ConeGeometry(vals.d / 2, vals.h, 32);
@@ -8490,7 +9141,14 @@ var btnMicro = document.getElementById('btnMicroNudge');
       var style = Math.round(vals.mode) || 1;
       var styleNames = { 1: '六角螺絲', 2: '螺母', 3: '法蘭螺絲', 4: '法蘭螺母', 5: '平頭螺絲' };
       baseName = styleNames[style] || '螺絲';
-      sizeTag = ' M' + vals.d + (style === 2 || style === 4 ? (' H' + vals.L) : ('×' + vals.L + ' P' + vals.pitch));
+      if (style === 2 || style === 4) {
+        sizeTag = ' M' + vals.d + ' H' + vals.L;
+      } else {
+        sizeTag = ' M' + vals.d + '×' + vals.L + ' P' + vals.pitch;
+        if (vals.fullThread === false || (vals.shankLen != null && vals.shankLen > 0.05)) {
+          sizeTag += ' 半牙' + (vals.threadLen != null ? vals.threadLen : '');
+        }
+      }
     }
     else if (type === 'cone') sizeTag = ' Ø' + vals.d + ' h' + vals.h;
     else if (type === 'torus') sizeTag = ' Ø' + vals.D + '/' + vals.d;
