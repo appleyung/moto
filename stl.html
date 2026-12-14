@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 穩定建模版</title>
+<title>STL 瀏覽器 · 字母修復</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -6204,59 +6204,21 @@ var btnMicro = document.getElementById('btnMicroNudge');
         return;
       }
     }
-    // 側面 X/Z：沿該軸單面延伸幾何（唔改整體比例／直徑）
-    if ((extrudeAxis === 'x' || extrudeAxis === 'z') && extrudeBaseGeo) {
-      selected.userData._extrudeScrewParams = null;
-      var gSide = scaleGeometryAlongAxis(extrudeBaseGeo.clone(), extrudeAxis, dist);
-      if (gSide) {
-        if (selected.geometry) selected.geometry.dispose();
-        selected.geometry = gSide;
-        selected.scale.set(1, 1, 1);
-        selected.updateMatrixWorld(true);
-        if (selectionBox) updateSelectionVisual();
-        showExtrudeAxisHelper(selected, extrudeAxis, dist);
-        updateExtrudeReadout(extrudeAxis, dist);
-        return;
-      }
-    }
-    if (extrudeAxis === 'scale' && extrudeBaseGeo) {
-      selected.userData._extrudeScrewParams = null;
-      // dist 映射到均勻縮放：基準 1 + dist/size
-      var bbS = new THREE.Box3().setFromBufferAttribute
-        ? null : null;
-      extrudeBaseGeo.computeBoundingBox();
-      var sz = extrudeBaseGeo.boundingBox.getSize(new THREE.Vector3());
-      var base = Math.max(sz.x, sz.y, sz.z, 1);
-      var factor = Math.max(0.05, 1 + dist / base);
-      var g2 = extrudeBaseGeo.clone();
-      g2.scale(factor, factor, factor);
-      g2.computeVertexNormals();
-      g2.computeBoundingBox();
-      result = g2;
-      updateExtrudeReadout('scale', (factor - 1) * base);
-      if (result) {
-        if (selected.geometry) selected.geometry.dispose();
-        selected.geometry = result;
-        selected.position.set(0, 0, 0);
-        selected.rotation.set(0, 0, 0);
-        selected.scale.set(1, 1, 1);
-        selected.updateMatrixWorld(true);
-        if (selectionBox) updateSelectionVisual();
-        showExtrudeAxisHelper(selected, 'x', dist);
-      }
-      return;
-    }
-    // XYZ 軸向面延伸（加長／縮短該方向尺寸）
+    // X/Y/Z：同 Y 一樣用「沿軸擠出」保留截面，唔改比例／唔縮放
     if (extrudeBaseGeo && (extrudeAxis === 'x' || extrudeAxis === 'y' || extrudeAxis === 'z')) {
       selected.userData._extrudeScrewParams = null;
-      result = scaleGeometryAlongAxis(extrudeBaseGeo, extrudeAxis, dist);
+      var dirMode = dist >= 0 ? '1' : '-1';
+      result = extrudeGeometryAlongAxis(extrudeBaseGeo, extrudeAxis, Math.abs(dist), dirMode);
+      if (!result) {
+        // 後備：單面尺寸延伸（仍唔做均勻縮放）
+        result = scaleGeometryAlongAxis(extrudeBaseGeo, extrudeAxis, dist);
+      }
     }
 
     if (!result) return;
     if (selected.geometry) selected.geometry.dispose();
     selected.geometry = result;
-    selected.position.set(0, 0, 0);
-    selected.rotation.set(0, 0, 0);
+    // 保留原本位置／旋轉，只改幾何（唔重置到原點）
     selected.scale.set(1, 1, 1);
     selected.updateMatrixWorld(true);
     if (selectionBox) updateSelectionVisual();
@@ -7615,110 +7577,180 @@ var btnMicro = document.getElementById('btnMicroNudge');
     ctx.textBaseline = 'middle';
     var fontFamily = 'Arial,"Helvetica Neue",Helvetica,sans-serif';
 
-    // 全用圓滑描邊輪廓；小楷統一 x-height，避免 e/o 過大起角
+    // 統一外框：所有字母共用同一 cap 高／寬；圓角描邊
     function drawSpecialGlyph(ch, cx, cy, box) {
       ctx.save();
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#ffffff';
-      var lw = Math.max(2.4, box * 0.09);
-      var xh = box * 0.22; // 小楷 x-height 半徑基準
-      var cap = box * 0.28; // 大楷
+      var lw = Math.max(2.6, box * 0.088);
+      // 統一外框（大楷）
+      var capH = box * 0.52;   // 總高
+      var capW = box * 0.40;   // 總寬
+      var top = cy - capH / 2;
+      var bot = cy + capH / 2;
+      var left = cx - capW / 2;
+      var right = cx + capW / 2;
+      // 小楷 x-height（約 70% cap）
+      var xhH = capH * 0.70;
+      var xhTop = cy - xhH / 2 + box * 0.04;
+      var xhBot = xhTop + xhH;
+      var xhR = xhH / 2;
 
       if (ch === 'O') {
         ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, cap * 0.95, cap, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, capW * 0.48, capH * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else if (ch === 'o') {
         ctx.lineWidth = lw * 0.95;
         ctx.beginPath();
-        ctx.arc(cx, cy + box * 0.05, xh, 0, Math.PI * 2);
+        ctx.arc(cx, (xhTop + xhBot) / 2, xhR * 0.92, 0, Math.PI * 2);
         ctx.stroke();
       } else if (ch === '0') {
         ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, box * 0.18, box * 0.27, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, capW * 0.42, capH * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.lineWidth = Math.max(1.8, box * 0.06);
+        ctx.lineWidth = Math.max(1.8, box * 0.055);
         ctx.beginPath();
-        ctx.moveTo(cx + box * 0.10, cy - box * 0.18);
-        ctx.lineTo(cx - box * 0.10, cy + box * 0.18);
+        ctx.moveTo(cx + capW * 0.22, cy - capH * 0.28);
+        ctx.lineTo(cx - capW * 0.22, cy + capH * 0.28);
         ctx.stroke();
       } else if (ch === 'e') {
-        // 標準 e：圓 + 橫線，開口在右上
+        // e：上半圓 + 下單邊弧（右側開口）+ 中橫
+        // Canvas 角度：0右 PI/2下 PI左 3PI/2上，順時針遞增
+        var er = xhR * 0.92;
+        var ey = (xhTop + xhBot) / 2;
         ctx.lineWidth = lw * 0.95;
+        // 上半圓：左 → 頂 → 右（逆時針）
         ctx.beginPath();
-        ctx.arc(cx, cy + box * 0.05, xh, 0.15, Math.PI * 2 - 0.55);
+        ctx.arc(cx, ey, er, Math.PI, 0, true);
         ctx.stroke();
+        // 下單邊：左 → 底（順時針，唔封右）
         ctx.beginPath();
-        ctx.moveTo(cx - xh * 0.92, cy + box * 0.05);
-        ctx.lineTo(cx + xh * 0.55, cy + box * 0.05);
+        ctx.arc(cx, ey, er, Math.PI, Math.PI * 0.55, false);
+        ctx.stroke();
+        // 中橫線
+        ctx.beginPath();
+        ctx.moveTo(cx - er * 0.95, ey);
+        ctx.lineTo(cx + er * 0.62, ey);
         ctx.stroke();
       } else if (ch === 'E') {
         ctx.lineWidth = lw;
-        var L = cx - box * 0.22, T = cy - box * 0.28, H = box * 0.56, W = box * 0.40;
         ctx.beginPath();
-        ctx.moveTo(L + W, T);
-        ctx.lineTo(L, T);
-        ctx.lineTo(L, T + H);
-        ctx.lineTo(L + W, T + H);
+        ctx.moveTo(right, top);
+        ctx.lineTo(left, top);
+        ctx.lineTo(left, bot);
+        ctx.lineTo(right, bot);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(L, cy);
-        ctx.lineTo(L + W * 0.78, cy);
+        ctx.moveTo(left, cy);
+        ctx.lineTo(left + capW * 0.78, cy);
         ctx.stroke();
       } else if (ch === '!') {
-        var stemW = Math.max(2.4, box * 0.10);
-        var gapY = box * 0.08;
-        ctx.fillRect(cx - stemW / 2, cy - box * 0.30, stemW, box * 0.32);
-        var dotR = Math.max(2.2, box * 0.07);
+        var stemW = Math.max(2.6, box * 0.10);
+        var sy0 = top + lw;
+        var sy1 = cy + capH * 0.12;
+        ctx.lineWidth = stemW;
         ctx.beginPath();
-        ctx.arc(cx, cy + box * 0.26, dotR, 0, Math.PI * 2);
+        ctx.moveTo(cx, sy0);
+        ctx.lineTo(cx, sy1);
+        ctx.stroke();
+        var dotR = Math.max(2.4, box * 0.07);
+        ctx.beginPath();
+        ctx.arc(cx, bot - dotR * 0.3, dotR, 0, Math.PI * 2);
         ctx.fill();
       } else if (ch === 'a') {
+        // a：圓碗 + 右側直幹（單層 a）
+        var ar = xhR * 0.88;
+        var ay = (xhTop + xhBot) / 2;
+        var stemX = cx + ar * 0.92;
         ctx.lineWidth = lw * 0.95;
         ctx.beginPath();
-        ctx.arc(cx - box * 0.02, cy + box * 0.06, xh * 0.95, 0, Math.PI * 2);
+        ctx.arc(cx - box * 0.03, ay, ar, 0, Math.PI * 2);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(cx + xh * 0.75, cy - box * 0.02);
-        ctx.lineTo(cx + xh * 0.75, cy + box * 0.26);
+        ctx.moveTo(stemX, xhTop + ar * 0.1);
+        ctx.lineTo(stemX, xhBot);
+        ctx.stroke();
+      } else if (ch === 'g') {
+        // g：上圓碗 + 右側幹 + 下方開口鉤（單層 g）
+        var gr = xhR * 0.82;
+        var gy = (xhTop + xhBot) / 2 - box * 0.02;
+        var gx = cx - box * 0.02;
+        var stemXg = gx + gr * 0.95;
+        ctx.lineWidth = lw * 0.95;
+        // 上碗
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+        ctx.stroke();
+        // 右幹向下延伸
+        ctx.beginPath();
+        ctx.moveTo(stemXg, gy - gr * 0.2);
+        ctx.lineTo(stemXg, xhBot + box * 0.12);
+        ctx.stroke();
+        // 下鉤：由幹底向左下再上彎（單邊開口）
+        var hookR = gr * 0.85;
+        var hookCy = xhBot + box * 0.12;
+        ctx.beginPath();
+        ctx.arc(gx + gr * 0.1, hookCy, hookR, 0.05 * Math.PI, 1.05 * Math.PI, false);
+        ctx.stroke();
+      } else if (ch === 'G') {
+        // G：大 C + 中間橫刺
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, capW * 0.48, capH * 0.48, 0, 0.35, Math.PI * 2 - 0.35);
+        ctx.stroke();
+        // 橫刺（由中心到右）
+        ctx.beginPath();
+        ctx.moveTo(cx + capW * 0.05, cy);
+        ctx.lineTo(cx + capW * 0.48, cy);
+        ctx.stroke();
+        // 右側短豎
+        ctx.beginPath();
+        ctx.moveTo(cx + capW * 0.48, cy);
+        ctx.lineTo(cx + capW * 0.48, cy + capH * 0.18);
         ctx.stroke();
       } else if (ch === 'c') {
+        // c：右側開口的圓弧（上下都圓）
         ctx.lineWidth = lw * 0.95;
         ctx.beginPath();
-        ctx.arc(cx, cy + box * 0.05, xh, 0.45, Math.PI * 2 - 0.45);
+        ctx.arc(cx, (xhTop + xhBot) / 2, xhR * 0.92, 0.45, Math.PI * 2 - 0.45);
         ctx.stroke();
       } else if (ch === 'C') {
         ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.arc(cx, cy, cap, 0.45, Math.PI * 2 - 0.45);
+        ctx.ellipse(cx, cy, capW * 0.48, capH * 0.48, 0, 0.4, Math.PI * 2 - 0.4);
         ctx.stroke();
       } else if (ch === 'l' || ch === 'I' || ch === 'i') {
-        ctx.lineWidth = lw;
-        var sw = Math.max(2.2, box * 0.09);
+        var sw = Math.max(2.4, box * 0.095);
+        ctx.lineWidth = sw;
         if (ch === 'i') {
-          ctx.fillRect(cx - sw / 2, cy - box * 0.02, sw, box * 0.30);
           ctx.beginPath();
-          ctx.arc(cx, cy - box * 0.20, sw * 0.7, 0, Math.PI * 2);
+          ctx.moveTo(cx, xhTop + sw);
+          ctx.lineTo(cx, xhBot);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, top + sw * 1.1, sw * 0.65, 0, Math.PI * 2);
           ctx.fill();
-        } else if (ch === 'l') {
-          ctx.fillRect(cx - sw / 2, cy - box * 0.30, sw, box * 0.58);
         } else {
-          ctx.fillRect(cx - sw / 2, cy - box * 0.28, sw, box * 0.56);
+          // I / l 同高 cap
+          ctx.beginPath();
+          ctx.moveTo(cx, top + sw * 0.3);
+          ctx.lineTo(cx, bot - sw * 0.3);
+          ctx.stroke();
         }
       } else if (ch === 'H') {
         ctx.lineWidth = lw;
-        var hx = box * 0.20;
         ctx.beginPath();
-        ctx.moveTo(cx - hx, cy - box * 0.28);
-        ctx.lineTo(cx - hx, cy + box * 0.28);
-        ctx.moveTo(cx + hx, cy - box * 0.28);
-        ctx.lineTo(cx + hx, cy + box * 0.28);
-        ctx.moveTo(cx - hx, cy);
-        ctx.lineTo(cx + hx, cy);
+        ctx.moveTo(left, top);
+        ctx.lineTo(left, bot);
+        ctx.moveTo(right, top);
+        ctx.lineTo(right, bot);
+        ctx.moveTo(left, cy);
+        ctx.lineTo(right, cy);
         ctx.stroke();
       } else {
         ctx.restore();
@@ -7734,11 +7766,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
       var cx = (i + 0.5) * cellPx;
       var cy = ch / 2;
       if (drawSpecialGlyph(chs, cx, cy, cellPx)) continue;
-      // 統一字級：小楷略細但仍同高度比例，只用描邊
+      // 後備：強制同一字級（大楷／小楷分開但外框對齊）
       var isLower = (chs >= 'a' && chs <= 'z');
-      var fontPx = Math.floor(cellPx * (isLower ? 0.48 : 0.58));
+      var fontPx = Math.floor(cellPx * (isLower ? 0.46 : 0.54));
       ctx.font = '600 ' + fontPx + 'px ' + fontFamily;
-      ctx.lineWidth = Math.max(1.5, cellPx * 0.04);
+      ctx.lineWidth = Math.max(1.8, cellPx * 0.045);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       ctx.strokeText(chs, cx, cy);
     }
 
