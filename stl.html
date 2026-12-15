@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 修復球體</title>
+<title>STL 瀏覽器 · 修復圓形解像度</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -731,7 +731,93 @@
   #btnMicroScale.active {
     background: var(--accent); border-color: var(--accent); color: #fff;
   }
-</style>
+
+    /* 圓周分段：滑桿與刻度對齊；左減右加 */
+    .seg-control-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .seg-label-col {
+      flex: 0 0 32px;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 6px;
+    }
+    .seg-slider-col {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding-top: 4px;
+    }
+    .seg-slider-col input[type="range"] {
+      width: 100%;
+      margin: 0;
+      display: block;
+    }
+    .seg-ticks {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      margin-top: 2px;
+      padding: 0 1px;
+      box-sizing: border-box;
+      pointer-events: none;
+    }
+    .seg-ticks span {
+      flex: 1 1 0;
+      text-align: center;
+      font-size: 9px;
+      line-height: 1.2;
+      color: var(--muted);
+      transform: none;
+    }
+    .seg-ticks span:first-child { text-align: left; }
+    .seg-ticks span:last-child { text-align: right; }
+    .seg-side-col {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      min-width: 108px;
+    }
+    .seg-stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .seg-step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border, #38414f);
+      background: rgba(255,255,255,0.06);
+      color: var(--text, #e8eef6);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+    }
+    .seg-step-btn:active { background: rgba(99,184,255,0.25); }
+    .seg-num {
+      width: 40px;
+      height: 28px;
+      text-align: center;
+      border-radius: 8px;
+      border: 1px solid var(--border, #38414f);
+      background: rgba(0,0,0,0.25);
+      color: var(--text, #e8eef6);
+      font-size: 12px;
+      padding: 0 2px;
+    }
+    .seg-side-col #segApplyBtn {
+      min-height: 30px;
+      padding: 4px 10px;
+      width: 100%;
+    }
+
+  </style>
 </head>
 <body>
 
@@ -1014,14 +1100,23 @@
         <div style="font-size:11px;color:var(--muted);margin:2px 0 10px;">上限取全場景各軸最遠點；開啟時由該軸最高處向下剖開</div>
 
         <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);">圓周分段</div>
-        <div class="row-sm">
-          <label class="long" for="segSld">分段</label>
-          <input type="range" id="segSld" min="0" max="9" step="1" value="0">
-          <input type="number" id="segNum" class="num-input" value="16" min="16" max="8192" step="1" style="width:4.2em;">
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 10px;">
-          <div style="font-size:10px;color:var(--muted);line-height:1.35;">16 → 32 → 64 → 128 → 256 → 512 → 1024 → 2048 → 4096 → 8192</div>
-          <button type="button" class="btn primary" id="segApplyBtn" style="min-height:32px;padding:4px 12px;flex-shrink:0;">套用</button>
+        <div class="seg-control-row">
+          <div class="seg-label-col">分段</div>
+          <div class="seg-slider-col">
+            <input type="range" id="segSld" min="0" max="9" step="1" value="0">
+            <div class="seg-ticks" aria-hidden="true">
+              <span>16</span><span>32</span><span>64</span><span>128</span><span>256</span>
+              <span>512</span><span>1024</span><span>2048</span><span>4096</span><span>8192</span>
+            </div>
+          </div>
+          <div class="seg-side-col">
+            <div class="seg-stepper">
+              <button type="button" id="segMinus" class="seg-step-btn" aria-label="減少">−</button>
+              <input type="text" id="segNum" class="seg-num" value="16" inputmode="numeric" readonly>
+              <button type="button" id="segPlus" class="seg-step-btn" aria-label="增加">+</button>
+            </div>
+            <button type="button" class="btn primary" id="segApplyBtn">套用</button>
+          </div>
         </div>
 
         <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);">內部填充（FDM・層高 0.2mm）</div>
@@ -1727,37 +1822,46 @@ var btnEdit = document.getElementById('btnEdit');
     var sld = document.getElementById('segSld');
     var num = document.getElementById('segNum');
     var btn = document.getElementById('segApplyBtn');
+    var btnMinus = document.getElementById('segMinus');
+    var btnPlus = document.getElementById('segPlus');
+    function syncFromSlider() {
+      var idx = sld ? (parseInt(sld.value, 10) || 0) : 0;
+      if (idx < 0) idx = 0;
+      if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
+      if (sld) sld.value = String(idx);
+      if (num) num.value = String(SEG_STEPS[idx]);
+      return idx;
+    }
+    function stepSeg(dir) {
+      if (!sld) return;
+      var idx = parseInt(sld.value, 10) || 0;
+      idx += dir;
+      if (idx < 0) idx = 0;
+      if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
+      sld.value = String(idx);
+      syncFromSlider();
+    }
     if (sld) {
-      sld.addEventListener('input', function() {
-        var idx = parseInt(sld.value, 10) || 0;
-        if (idx < 0) idx = 0;
-        if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
-        if (num) num.value = String(SEG_STEPS[idx]);
-      });
+      sld.addEventListener('input', syncFromSlider);
+      sld.addEventListener('change', syncFromSlider);
     }
-    if (num) {
-      num.addEventListener('change', function() {
-        var v = parseInt(num.value, 10);
-        if (!isFinite(v)) v = 16;
-        if (sld) {
-          var best = 0, bd = Math.abs(v - SEG_STEPS[0]);
-          for (var i = 1; i < SEG_STEPS.length; i++) {
-            var d = Math.abs(v - SEG_STEPS[i]);
-            if (d < bd) { bd = d; best = i; }
-          }
-          sld.value = String(best);
-          num.value = String(SEG_STEPS[best]);
-        }
-      });
-    }
+    if (btnMinus) btnMinus.addEventListener('click', function() { stepSeg(-1); });
+    if (btnPlus) btnPlus.addEventListener('click', function() { stepSeg(1); });
     function applySeg() {
+      syncFromSlider();
       var v = num ? parseInt(num.value, 10) : 16;
       setGlobalSeg(v);
       toast('全圖圓周分段：' + GLOBAL_SEG + '（重繪中）');
-      // 全圖所有參數化物件
       setTimeout(function() { rebuildAllParametricMeshes(); }, 20);
     }
     if (btn) btn.addEventListener('click', applySeg);
+    // 初始對齊
+    if (sld) {
+      var i0 = SEG_STEPS.indexOf(GLOBAL_SEG);
+      if (i0 < 0) i0 = 0;
+      sld.value = String(i0);
+      syncFromSlider();
+    }
   })();
 
   var elMatColor = document.getElementById('matColor');
