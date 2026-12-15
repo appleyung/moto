@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 修復圓形解像度</title>
+<title>STL 瀏覽器 · 穩定建模版</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -817,6 +817,8 @@
       width: 100%;
     }
 
+  
+    .seg-ticks span.seg-tick-hot { color: #ff6b6b; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -1099,14 +1101,17 @@
         </div>
         <div style="font-size:11px;color:var(--muted);margin:2px 0 10px;">上限取全場景各軸最遠點；開啟時由該軸最高處向下剖開</div>
 
-        <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);">圓周分段</div>
+        <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span>圓周分段</span>
+          <span id="segCurrent" style="font-size:12px;font-weight:600;color:#63b8ff;background:rgba(99,184,255,0.12);border:1px solid rgba(99,184,255,0.35);border-radius:8px;padding:2px 8px;">現在＝16 段</span>
+        </div>
         <div class="seg-control-row">
           <div class="seg-label-col">分段</div>
           <div class="seg-slider-col">
             <input type="range" id="segSld" min="0" max="9" step="1" value="0">
             <div class="seg-ticks" aria-hidden="true">
               <span>16</span><span>32</span><span>64</span><span>128</span><span>256</span>
-              <span>512</span><span>1024</span><span>2048</span><span>4096</span><span>8192</span>
+              <span>512</span><span>1K</span><span class="seg-tick-hot">2K</span><span class="seg-tick-hot">4K</span><span class="seg-tick-hot">8K</span>
             </div>
           </div>
           <div class="seg-side-col">
@@ -1117,6 +1122,10 @@
             </div>
             <button type="button" class="btn primary" id="segApplyBtn">套用</button>
           </div>
+        </div>
+        <div class="row-sm" style="margin:4px 0 10px;">
+          <label class="switch"><input type="checkbox" id="wireAll"> 全圖線框</label>
+          <span style="font-size:11px;color:var(--muted);">開啟後全場以線框顯示</span>
         </div>
 
         <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);">內部填充（FDM・層高 0.2mm）</div>
@@ -1818,56 +1827,29 @@ var btnEdit = document.getElementById('btnEdit');
   bindInputs('opacitySld', 'opacityNum', applyMaterial);
   bindInputs('clipPos', 'clipPosn', applyClipAll);
 
-  (function setupSegControls() {
-    var sld = document.getElementById('segSld');
-    var num = document.getElementById('segNum');
-    var btn = document.getElementById('segApplyBtn');
-    var btnMinus = document.getElementById('segMinus');
-    var btnPlus = document.getElementById('segPlus');
-    function syncFromSlider() {
-      var idx = sld ? (parseInt(sld.value, 10) || 0) : 0;
-      if (idx < 0) idx = 0;
-      if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
-      if (sld) sld.value = String(idx);
-      if (num) num.value = String(SEG_STEPS[idx]);
-      return idx;
-    }
-    function stepSeg(dir) {
-      if (!sld) return;
-      var idx = parseInt(sld.value, 10) || 0;
-      idx += dir;
-      if (idx < 0) idx = 0;
-      if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
-      sld.value = String(idx);
-      syncFromSlider();
-    }
-    if (sld) {
-      sld.addEventListener('input', syncFromSlider);
-      sld.addEventListener('change', syncFromSlider);
-    }
-    if (btnMinus) btnMinus.addEventListener('click', function() { stepSeg(-1); });
-    if (btnPlus) btnPlus.addEventListener('click', function() { stepSeg(1); });
-    function applySeg() {
-      syncFromSlider();
-      var v = num ? parseInt(num.value, 10) : 16;
-      setGlobalSeg(v);
-      toast('全圖圓周分段：' + GLOBAL_SEG + '（重繪中）');
-      setTimeout(function() { rebuildAllParametricMeshes(); }, 20);
-    }
-    if (btn) btn.addEventListener('click', applySeg);
-    // 初始對齊
-    if (sld) {
-      var i0 = SEG_STEPS.indexOf(GLOBAL_SEG);
-      if (i0 < 0) i0 = 0;
-      sld.value = String(i0);
-      syncFromSlider();
-    }
-  })();
-
+  // setupSegControls 延後到 SEG_STEPS 定義後（見 setupSegControlsDeferred）
   var elMatColor = document.getElementById('matColor');
   if (elMatColor) elMatColor.addEventListener('input', applyMaterial);
   var elWire = document.getElementById('wire');
   if (elWire) elWire.addEventListener('change', applyMaterial);
+  var elWireAll = document.getElementById('wireAll');
+  if (elWireAll) {
+    elWireAll.addEventListener('change', function() {
+      var on = !!elWireAll.checked;
+      objects.forEach(function(obj) {
+        if (!obj || !obj.material) return;
+        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(function(m) {
+          if (!m) return;
+          m.wireframe = on;
+          m.needsUpdate = true;
+        });
+      });
+      // 同步單物件線框勾選
+      if (elWire) elWire.checked = on;
+      toast(on ? '已開啟全圖線框' : '已關閉全圖線框');
+    });
+  }
   var elClipOn = document.getElementById('clipOn');
   if (elClipOn) elClipOn.addEventListener('change', function() {
     if (elClipOn.checked && selected) setClipToObjectTop(selected);
@@ -4449,6 +4431,65 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (num) num.value = String(best);
     return best;
   }
+
+  function setupSegControlsDeferred() {
+    var sld = document.getElementById('segSld');
+    var num = document.getElementById('segNum');
+    var btn = document.getElementById('segApplyBtn');
+    var btnMinus = document.getElementById('segMinus');
+    var btnPlus = document.getElementById('segPlus');
+    var curEl = document.getElementById('segCurrent');
+    function syncFromSlider() {
+      var idx = sld ? (parseInt(sld.value, 10) || 0) : 0;
+      if (idx < 0) idx = 0;
+      if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
+      if (sld) sld.value = String(idx);
+      if (num) num.value = String(SEG_STEPS[idx]);
+      return idx;
+    }
+    function stepSeg(dir) {
+      if (!sld) return;
+      var idx = parseInt(sld.value, 10) || 0;
+      idx += dir;
+      if (idx < 0) idx = 0;
+      if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
+      sld.value = String(idx);
+      syncFromSlider();
+    }
+    function doApply() {
+      syncFromSlider();
+      var v = num ? parseInt(num.value, 10) : 16;
+      setGlobalSeg(v);
+      if (curEl) curEl.textContent = '現在＝' + GLOBAL_SEG + ' 段';
+      toast('全圖圓周分段：' + GLOBAL_SEG + '（重繪中）');
+      setTimeout(function() { rebuildAllParametricMeshes(); }, 20);
+    }
+    function applySeg() {
+      syncFromSlider();
+      var v = num ? parseInt(num.value, 10) : 16;
+      if (v > 1024) {
+        var ok = window.confirm('圓周分段為 ' + v + '，可能導致瀏覽器無法順暢渲染或卡頓。\n\n確定要繼續套用？\n按「取消」可改回較低分段。');
+        if (!ok) return;
+      }
+      doApply();
+    }
+    if (sld) {
+      sld.addEventListener('input', syncFromSlider);
+      sld.addEventListener('change', syncFromSlider);
+    }
+    if (btnMinus) btnMinus.addEventListener('click', function() { stepSeg(-1); });
+    if (btnPlus) btnPlus.addEventListener('click', function() { stepSeg(1); });
+    if (btn) btn.addEventListener('click', applySeg);
+    if (sld) {
+      var i0 = SEG_STEPS.indexOf(GLOBAL_SEG);
+      if (i0 < 0) i0 = 0;
+      sld.value = String(i0);
+      syncFromSlider();
+    }
+    if (curEl) curEl.textContent = '現在＝' + getSeg() + ' 段';
+  }
+  try { setupSegControlsDeferred(); } catch (eSeg) { console.warn(eSeg); }
+
   function geometryFromRecipeTree(r) {
     if (!r) return null;
     if (r.kind === 'prim' && r.shape) {
@@ -4511,6 +4552,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (n === 0) toast('沒有可重繪的參數化物件');
     else toast('已重繪全圖 ' + n + ' 個物件（分段 ' + GLOBAL_SEG + '）');
   }
+
 
   function makeMaterial(color) {
     if (color === undefined) color = 0x63b8ff;
@@ -6450,9 +6492,16 @@ var btnMicro = document.getElementById('btnMicroNudge');
       inp2.addEventListener('change', function() {
         var k = inp2.getAttribute('data-exface');
         var v = Math.max(0, parseFloat(inp2.value) || 0);
-        extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
-        if (k === 'thread') extrudeFaceDeltas._threadTouched = true;
-        if (k === 'shank') extrudeFaceDeltas._shankTouched = true;
+        // 螺紋／螺杆輸入係絕對長度 → 轉成相對首次基準嘅增量
+        if (k === 'thread' && extrudeScrewState && extrudeScrewState.baseThreadLen != null) {
+          extrudeFaceDeltas[k] = Math.round((v - extrudeScrewState.baseThreadLen) * 10) / 10;
+          extrudeFaceDeltas._threadTouched = true;
+        } else if (k === 'shank' && extrudeScrewState && extrudeScrewState.baseShankLen != null) {
+          extrudeFaceDeltas[k] = Math.round((v - extrudeScrewState.baseShankLen) * 10) / 10;
+          extrudeFaceDeltas._shankTouched = true;
+        } else {
+          extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
+        }
         inp2.value = extrudeFaceDeltas[k].toFixed(1);
         updateExtrudeReadout(null, 0);
       });
@@ -6462,11 +6511,18 @@ var btnMicro = document.getElementById('btnMicroNudge');
         ev.preventDefault();
         var k = btn.getAttribute('data-exface-nudge');
         var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
-        var cur = Math.max(0, extrudeFaceDeltas[k] || 0);
-        var next = Math.max(0, Math.round((cur + dir * 0.1) * 10) / 10);
-        extrudeFaceDeltas[k] = next;
-        if (k === 'thread') extrudeFaceDeltas._threadTouched = true;
-        if (k === 'shank') extrudeFaceDeltas._shankTouched = true;
+        // 螺紋／螺杆：以絕對長度 ±0.1，再存返增量
+        if ((k === 'thread' || k === 'shank') && extrudeScrewState) {
+          var base = (k === 'thread') ? (extrudeScrewState.baseThreadLen || 0) : (extrudeScrewState.baseShankLen || 0);
+          var abs = Math.max(0, base + (extrudeFaceDeltas[k] || 0));
+          abs = Math.max(0, Math.round((abs + dir * 0.1) * 10) / 10);
+          extrudeFaceDeltas[k] = Math.round((abs - base) * 10) / 10;
+          if (k === 'thread') extrudeFaceDeltas._threadTouched = true;
+          if (k === 'shank') extrudeFaceDeltas._shankTouched = true;
+        } else {
+          var cur = Math.max(0, extrudeFaceDeltas[k] || 0);
+          extrudeFaceDeltas[k] = Math.max(0, Math.round((cur + dir * 0.1) * 10) / 10);
+        }
         updateExtrudeReadout(null, 0);
       });
     });
@@ -6491,7 +6547,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
     document.querySelectorAll('#extrudeReadout input[data-exface]').forEach(function(inp) {
       var k = inp.getAttribute('data-exface');
       var v = Math.max(0, parseFloat(inp.value) || 0);
-      extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
+      if (k === 'thread' && extrudeScrewState && extrudeScrewState.baseThreadLen != null) {
+        extrudeFaceDeltas[k] = Math.round((v - extrudeScrewState.baseThreadLen) * 10) / 10;
+      } else if (k === 'shank' && extrudeScrewState && extrudeScrewState.baseShankLen != null) {
+        extrudeFaceDeltas[k] = Math.round((v - extrudeScrewState.baseShankLen) * 10) / 10;
+      } else {
+        extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
+      }
     });
     if (typeof pushUndo === 'function') pushUndo('尺寸套用');
 
@@ -6526,7 +6588,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
       if (extrudeScrewState.baseThreadLen != null) p.origThreadLen = extrudeScrewState.baseThreadLen;
       if (extrudeScrewState.baseShankLen != null) p.origShankLen = extrudeScrewState.baseShankLen;
       if (geoS) {
-        // 保持位置：用目前 mesh 底部對齊，避免 tipWorld 漂移
+        // 幾何已改為底部原點：保持原 position／rotation／scale 不變
         var prevPos = selected.position.clone();
         var prevQuat = selected.quaternion.clone();
         var prevScale = selected.scale.clone();
@@ -6732,17 +6794,15 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   function applyScrewGeoWithOrientation(mesh, geo) {
+    // 只換幾何，絕不改座標（避免改螺紋／螺杆長度時跳位）
+    var prevP = mesh.position.clone();
+    var prevQ = mesh.quaternion.clone();
+    var prevS = mesh.scale.clone();
     if (mesh.geometry) mesh.geometry.dispose();
     mesh.geometry = geo;
-    if (extrudeScrewState) {
-      mesh.quaternion.copy(extrudeScrewState.quat);
-      // 本地 y=0 為底部尖端 → 對齊保存的 tip 世界座標
-      mesh.position.copy(extrudeScrewState.tipWorld);
-    } else {
-      mesh.position.set(0, 0, 0);
-      mesh.rotation.set(0, 0, 0);
-    }
-    mesh.scale.set(1, 1, 1);
+    mesh.position.copy(prevP);
+    mesh.quaternion.copy(prevQ);
+    mesh.scale.copy(prevS);
     mesh.updateMatrixWorld(true);
   }
 
