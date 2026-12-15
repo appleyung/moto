@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 增加重置鍵</title>
+<title>STL 瀏覽器 · 修復編輯功能</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -4594,6 +4594,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
       try {
         var geo = geometryFromRecipeTree(r);
         if (geo) {
+          normalizeGeometryBottomOrigin(geo);
           // 新分段後更新「建立基準」，再套回已有拉伸增量
           if (obj.geometry) obj.geometry.dispose();
           obj.userData.origExtrudeGeo = geo.clone();
@@ -5350,21 +5351,48 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   // 放到世界座標原點，且底部中心對齊 (0,0,0)
+  /** 幾何本地座標：XZ 中心=0、Y 底=0 */
+  function normalizeGeometryBottomOrigin(geo) {
+    if (!geo) return geo;
+    try {
+      geo.computeBoundingBox();
+      var bb = geo.boundingBox;
+      if (!bb || bb.isEmpty()) return geo;
+      var cx = (bb.min.x + bb.max.x) * 0.5;
+      var cz = (bb.min.z + bb.max.z) * 0.5;
+      var minY = bb.min.y;
+      if (Math.abs(cx) > 1e-9 || Math.abs(cz) > 1e-9 || Math.abs(minY) > 1e-9) {
+        geo.translate(-cx, -minY, -cz);
+        geo.computeBoundingBox();
+        if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+      }
+    } catch (eN) {}
+    return geo;
+  }
+
   function placeObjectAtOriginBottom(obj) {
     if (!obj) return;
+    // 先令幾何底部原點，再將座標設 0,0,0
+    if (obj.geometry) normalizeGeometryBottomOrigin(obj.geometry);
     obj.position.set(0, 0, 0);
     obj.rotation.set(0, 0, 0);
     obj.scale.set(1, 1, 1);
     obj.updateMatrixWorld(true);
     var box = new THREE.Box3().setFromObject(obj);
-    if (box.isEmpty()) return;
-    var center = box.getCenter(new THREE.Vector3());
-    obj.position.x = -center.x;
-    obj.position.z = -center.z;
-    obj.position.y = -box.min.y;
-    obj.position.x = Math.round(obj.position.x * 10) / 10;
-    obj.position.y = Math.round(obj.position.y * 10) / 10;
-    obj.position.z = Math.round(obj.position.z * 10) / 10;
+    if (!box.isEmpty()) {
+      var center = box.getCenter(new THREE.Vector3());
+      var dx = -center.x;
+      var dy = -box.min.y;
+      var dz = -center.z;
+      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01 || Math.abs(dz) > 0.01) {
+        if (obj.geometry) {
+          obj.geometry.translate(dx, dy, dz);
+          obj.geometry.computeBoundingBox();
+          if (obj.geometry.computeBoundingSphere) obj.geometry.computeBoundingSphere();
+        }
+      }
+    }
+    obj.position.set(0, 0, 0);
     obj.updateMatrixWorld(true);
   }
 
@@ -9550,7 +9578,11 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (threadLen > 0.05) {
       addThreadRidges(geos, d, pitch, L, coreR, threadLen);
     }
-    return mergeGeos(geos);
+    // 由中心原點移到尖端 y=0（沿 +Y）
+    for (var gi = 0; gi < geos.length; gi++) {
+      if (geos[gi] && geos[gi].translate) geos[gi].translate(0, L / 2, 0);
+    }
+    return normalizeGeometryBottomOrigin(mergeGeos(geos));
   }
 
   function buildNutGeometry(p) {
@@ -9583,7 +9615,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
         var bsp = CSG.fromMesh(mOut).subtract(CSG.fromMesh(mHole));
         var geo = CSG.toMesh(bsp, new THREE.Matrix4(), makeMaterial()).geometry;
         geo.computeVertexNormals();
-        return geo;
+        return normalizeGeometryBottomOrigin(geo);
       } catch (e) {
         console.warn('nut CSG failed', e);
       }
@@ -9709,6 +9741,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     var colorEl = document.getElementById('dimColor');
     var defaultColor = (type === 'screw') ? '#FFD100' : '#63b8ff'; // 香港車牌黃
     var color = colorEl && colorEl.value ? colorEl.value : defaultColor;
+    if (geo) normalizeGeometryBottomOrigin(geo);
     var mesh = new THREE.Mesh(geo, makeMaterial(color));
 
     // 在名稱中附上主要尺寸，方便辨識
@@ -9747,6 +9780,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
 
     // 預設放在 (0,0,0) 且底部中心對齊
     placeObjectAtOriginBottom(mesh);
+    // 建立時座標固定 0,0,0（Y=物件底部）
+    mesh.position.set(0, 0, 0);
 
     setRecipe(mesh, {
       kind: 'prim',
@@ -9754,7 +9789,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
       params: cloneRecipe(vals) || vals,
       color: color,
       transform: {
-        p: [mesh.position.x, mesh.position.y, mesh.position.z],
+        p: [0, 0, 0],
         r: [0, 0, 0],
         s: 1
       }
