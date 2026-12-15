@@ -994,6 +994,12 @@
           <input type="range" id="opacitySld" min="0.1" max="1" step="0.01" value="1">
           <input type="number" id="opacityNum" class="num-input" value="1.00" step="0.01">
         </div>
+        <div class="row-sm" style="margin-top:6px;">
+          <label class="long" for="segSld">圓周分段</label>
+          <input type="range" id="segSld" min="0" max="6" step="1" value="0">
+          <span id="segLabel" style="min-width:3.2em;font-size:12px;color:var(--muted);">64</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin:-2px 0 4px 0;">64 → 128 → 256 → 512 → 1024 → 2048 → 4096（改完即時重繪圓形物件）</div>
       </section>
 
       <!-- 剖面 -->
@@ -2604,14 +2610,35 @@ var btnEdit = document.getElementById('btnEdit');
       if (title) {
         title.textContent = mode === 'scad' ? 'OpenSCAD 載入' : (mode === 'app' ? '無損碼載入' : 'JS STL 生成器');
       }
-      // 無損碼模式：自動填入目前場景短碼
-      if (mode === 'app' && typeof buildAppSceneCode === 'function') {
-        try {
-          var ta = document.getElementById('jsCode');
-          if (ta && (!ta.value || !ta.value.trim() || ta.value.indexOf('# STLAPP') === 0 || ta.value.indexOf('物件 ') >= 0)) {
-            ta.value = buildAppSceneCode();
-          }
-        } catch (e) {}
+      // 切換模式即載入對應範例（唔使再撳「載入範例」）
+      var ta = document.getElementById('jsCode');
+      if (ta) {
+        if (mode === 'js') {
+          ta.value = (typeof JS_EXAMPLE === 'string') ? JS_EXAMPLE : (JS_EXAMPLE || '');
+        } else if (mode === 'app') {
+          ta.value = [
+            '# STLAPP 1.0',
+            '# 可改參數後「執行並載入」還原；布林用 相加/相減/相交',
+            '設定 seg=' + (typeof getSeg === 'function' ? getSeg() : 64),
+            '物件 1 圓柱 db=33.8 dt=60 h=40 color=#63b8ff pos=0,10,0',
+            '物件 2 圓柱 db=30.2 dt=30.2 h=40 color=#ff6b6b pos=0,10,0',
+            '相減 1 2 -> 3',
+            '顏色 3 #63b8ff'
+          ].join('\n');
+        } else if (mode === 'scad') {
+          ta.value = [
+            '// 中空圓錐台：底部外徑 33.8mm、頂部外徑 60mm、內孔 30.2mm、高 40mm',
+            '$fn = 1024;',
+            'BOTTOM_OUTER_R = 16.9;',
+            'TOP_OUTER_R = 30.0;',
+            'INNER_R = 15.1;',
+            'HEIGHT = 40.0;',
+            'difference() {',
+            '  cylinder(h = HEIGHT, r1 = BOTTOM_OUTER_R, r2 = TOP_OUTER_R, center = false);',
+            '  translate([0, 0, -1]) cylinder(h = HEIGHT + 2, r = INNER_R, center = false);',
+            '}'
+          ].join('\n');
+        }
       }
     }
     if (btnJs) btnJs.addEventListener('click', function() { setMode('js'); });
@@ -2917,12 +2944,18 @@ var btnMicro = document.getElementById('btnMicroNudge');
 
   function openJsModal() {
     if (!jsModal) return;
-    if (jsCodeEl && !jsCodeEl.value.trim()) {
-      jsCodeEl.value = JS_EXAMPLE;
-    }
     setJsStatus('');
     jsModal.classList.add('open');
     jsModal.setAttribute('aria-hidden', 'false');
+    // 開啟時按目前模式載入範例
+    try {
+      if (typeof scriptLoadMode === 'undefined' || !scriptLoadMode) scriptLoadMode = 'js';
+      var btn = document.getElementById(scriptLoadMode === 'app' ? 'scriptModeApp' : (scriptLoadMode === 'scad' ? 'scriptModeScad' : 'scriptModeJs'));
+      if (btn) btn.click();
+      else if (jsCodeEl) jsCodeEl.value = (typeof JS_EXAMPLE === 'string') ? JS_EXAMPLE : '';
+    } catch (e) {
+      if (jsCodeEl && !jsCodeEl.value.trim()) jsCodeEl.value = (typeof JS_EXAMPLE === 'string') ? JS_EXAMPLE : '';
+    }
     setTimeout(function() {
       if (jsCodeEl) jsCodeEl.focus();
     }, 50);
@@ -2942,7 +2975,6 @@ var btnMicro = document.getElementById('btnMicroNudge');
       return;
     }
 
-    // 本程式專用碼
     if (typeof scriptLoadMode !== 'undefined' && scriptLoadMode === 'app') {
       setJsStatus('正在解析無損碼…');
       try {
@@ -2951,8 +2983,29 @@ var btnMicro = document.getElementById('btnMicroNudge');
         closeJsModal();
         toast('無損碼已載入');
       } catch (errA) {
-        console.error(errA);
-        setJsStatus('解析失敗：' + (errA && errA.message ? errA.message : String(errA)), 'err');
+        // 後備：若含 generateSTL / Base64，改走 JS 載入
+        if (/function\s+generateSTL|atob\s*\(|base64/i.test(code)) {
+          setJsStatus('無損碼失敗，改試 Base64/JS…');
+          scriptLoadMode = 'js';
+          // fall through by not returning - but we're in branch; call run path manually
+          try {
+            var runner = new Function('__recipesToSTL', code + '\n; if (typeof generateSTL === "function") return generateSTL(); throw new Error("無 generateSTL");');
+            var result = runner(typeof recipesToSTLBuffer === 'function' ? recipesToSTLBuffer : null);
+            var buffer = (result instanceof ArrayBuffer) ? result : (result && result.buffer);
+            if (buffer && typeof loadSTLBuffer === 'function') {
+              loadSTLBuffer(buffer);
+              setJsStatus('已用 Base64/JS 後備載入', 'ok');
+              closeJsModal();
+              toast('已用後備方式載入');
+            } else throw errA;
+          } catch (err2) {
+            console.error(errA, err2);
+            setJsStatus('解析失敗：' + (errA && errA.message ? errA.message : String(errA)), 'err');
+          }
+        } else {
+          console.error(errA);
+          setJsStatus('解析失敗：' + (errA && errA.message ? errA.message : String(errA)), 'err');
+        }
       }
       return;
     }
@@ -4217,6 +4270,77 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   // ---------------- 物件管理 ----------------
+  var SEG_STEPS = [64, 128, 256, 512, 1024, 2048, 4096];
+  var GLOBAL_SEG = 64;
+  function getSeg() {
+    var n = GLOBAL_SEG || 64;
+    if (n < 8) n = 8;
+    if (n > 4096) n = 4096;
+    return n | 0;
+  }
+  function setGlobalSeg(n) {
+    // snap to nearest step
+    var best = SEG_STEPS[0], bd = Math.abs(n - best);
+    for (var i = 1; i < SEG_STEPS.length; i++) {
+      var d = Math.abs(n - SEG_STEPS[i]);
+      if (d < bd) { bd = d; best = SEG_STEPS[i]; }
+    }
+    GLOBAL_SEG = best;
+    var sld = document.getElementById('segSld');
+    var lab = document.getElementById('segLabel');
+    if (sld) sld.value = String(SEG_STEPS.indexOf(best));
+    if (lab) lab.textContent = String(best);
+    return best;
+  }
+  function geometryFromRecipeTree(r) {
+    if (!r) return null;
+    if (r.kind === 'prim' && r.shape) {
+      var g = null;
+      if (typeof geometryFromPrim === 'function') g = geometryFromPrim(r.shape, r.params || {});
+      if (!g && r.shape === 'screw') {
+        var p = r.params || {};
+        var isNut = (Math.round(p.mode) === 2 || Math.round(p.mode) === 4);
+        g = isNut ? buildNutGeometry(p) : buildScrewGeometry(p);
+      }
+      return g;
+    }
+    if ((r.kind === 'csg' || r.op) && r.a && r.b && typeof CSG !== 'undefined' && CSG) {
+      var ga = geometryFromRecipeTree(r.a);
+      var gb = geometryFromRecipeTree(r.b);
+      if (!ga || !gb) return null;
+      var ma = new THREE.Mesh(ga, makeMaterial());
+      var mb = new THREE.Mesh(gb, makeMaterial());
+      ma.updateMatrixWorld(true);
+      mb.updateMatrixWorld(true);
+      try {
+        var op = r.op || 'union';
+        var res = null;
+        if (op === 'subtract' || op === 'difference') res = CSG.subtract(ma, mb);
+        else if (op === 'intersect' || op === 'intersection') res = CSG.intersect(ma, mb);
+        else res = CSG.union(ma, mb);
+        if (res && res.geometry) return res.geometry;
+      } catch (eC) { console.warn(eC); }
+    }
+    return null;
+  }
+  function rebuildAllParametricMeshes() {
+    objects.forEach(function(obj) {
+      if (!obj || !obj.userData) return;
+      var r = obj.userData.recipe;
+      if (!r) return;
+      try {
+        var geo = geometryFromRecipeTree(r);
+        if (geo) {
+          if (obj.geometry) obj.geometry.dispose();
+          obj.geometry = geo;
+          obj.updateMatrixWorld(true);
+        }
+      } catch (e) { console.warn('rebuild seg', e); }
+    });
+    if (selected && selectionBox) updateSelectionVisual();
+    if (typeof updateSceneSizeHud === 'function') updateSceneSizeHud();
+  }
+
   function makeMaterial(color) {
     if (color === undefined) color = 0x63b8ff;
     return new THREE.MeshStandardMaterial({
@@ -4363,16 +4487,20 @@ var btnMicro = document.getElementById('btnMicroNudge');
     switch (shape) {
       case 'box':
         return new THREE.BoxGeometry(p.w || 1, p.h || 1, p.d || 1);
-      case 'sphere':
-        return new THREE.SphereGeometry((p.d || 1) / 2, 32, 24);
+      case 'sphere': {
+        var sg = getSeg();
+        return new THREE.SphereGeometry((p.d || 1) / 2, sg, Math.max(12, (sg / 2) | 0));
+      }
       case 'cylinder':
-        return new THREE.CylinderGeometry((p.dt || 1) / 2, (p.db || 1) / 2, p.h || 1, 32);
+        return new THREE.CylinderGeometry((p.dt || 1) / 2, (p.db || 1) / 2, p.h || 1, getSeg());
       case 'cone':
-        return new THREE.ConeGeometry((p.d || 1) / 2, p.h || 1, 32);
+        return new THREE.ConeGeometry((p.d || 1) / 2, p.h || 1, getSeg());
       case 'screw':
         return (Math.round(p.mode) === 2) ? buildNutGeometry(p) : buildScrewGeometry(p);
-      case 'torus':
-        return new THREE.TorusGeometry((p.D || 1) / 2, (p.d || 0.2) / 2, 16, 48);
+      case 'torus': {
+        var tg = getSeg();
+        return new THREE.TorusGeometry((p.D || 1) / 2, (p.d || 0.2) / 2, Math.max(12, (tg / 4) | 0), tg);
+      }
       case 'plane':
         return new THREE.PlaneGeometry(p.w || 1, p.h || 1, 1, 1);
       case 'text':
@@ -8925,7 +9053,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (style === 5) {
       var flatH = Math.max(1.2, d * 0.6);
       var flatR = d;
-      var headGeo = new THREE.CylinderGeometry(coreR * 0.95, flatR, flatH, 28);
+      var headGeo = new THREE.CylinderGeometry(coreR * 0.95, flatR, flatH, getSeg());
       headGeo.translate(0, L / 2 + flatH / 2, 0);
       geos.push(headGeo);
     } else {
@@ -8935,19 +9063,19 @@ var btnMicro = document.getElementById('btnMicroNudge');
       if (style === 3) {
         var flR = headR * 1.45;
         var flH = Math.max(1, headH * 0.35);
-        var flange = new THREE.CylinderGeometry(flR, flR, flH, 32);
+        var flange = new THREE.CylinderGeometry(flR, flR, flH, getSeg());
         flange.translate(0, L / 2 + flH / 2, 0);
         geos.push(flange);
         headGeo2.translate(0, flH, 0);
       }
     }
 
-    var shaftGeo = new THREE.CylinderGeometry(coreR, coreR, L, 28);
+    var shaftGeo = new THREE.CylinderGeometry(coreR, coreR, L, getSeg());
     geos.push(shaftGeo);
 
     if (shankLen > 0.05) {
       var majorR = d / 2;
-      var shankGeo = new THREE.CylinderGeometry(majorR * 0.98, majorR * 0.98, shankLen, 28);
+      var shankGeo = new THREE.CylinderGeometry(majorR * 0.98, majorR * 0.98, shankLen, getSeg());
       var shankCenterY = -L / 2 + threadLen + shankLen / 2;
       shankGeo.translate(0, shankCenterY, 0);
       geos.push(shankGeo);
@@ -8974,13 +9102,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (style === 4) {
       var flR = outerR * 1.5;
       var flH = Math.max(1, L * 0.35);
-      var flange = new THREE.CylinderGeometry(flR, flR, flH, 32);
+      var flange = new THREE.CylinderGeometry(flR, flR, flH, getSeg());
       flange.translate(0, -L / 2 + flH / 2, 0);
       geos.push(flange);
     }
 
     var solid = mergeGeos(geos) || outer;
-    var hole = new THREE.CylinderGeometry(holeR, holeR, L + 1.0, 32);
+    var hole = new THREE.CylinderGeometry(holeR, holeR, L + 1.0, getSeg());
 
     if (typeof CSG !== 'undefined' && CSG) {
       try {
@@ -9018,11 +9146,11 @@ var btnMicro = document.getElementById('btnMicroNudge');
         geo = new THREE.BoxGeometry(vals.w, vals.h, vals.d);
         break;
       case 'sphere':
-        geo = new THREE.SphereGeometry(vals.d / 2, 32, 24);
+        geo = new THREE.SphereGeometry(vals.d / 2, getSeg(), Math.max(12, (getSeg()/2)|0));
         break;
       case 'cylinder':
         // 頂底直徑不同即為圓錐台
-        geo = new THREE.CylinderGeometry(vals.dt / 2, vals.db / 2, vals.h, 32);
+        geo = new THREE.CylinderGeometry(vals.dt / 2, vals.db / 2, vals.h, getSeg());
         break;
       case 'screw':
         var style = Math.round(vals.mode) || 1;
@@ -9057,10 +9185,10 @@ var btnMicro = document.getElementById('btnMicroNudge');
         }
         break;
       case 'cone':
-        geo = new THREE.ConeGeometry(vals.d / 2, vals.h, 32);
+        geo = new THREE.ConeGeometry(vals.d / 2, vals.h, getSeg());
         break;
       case 'torus':
-        geo = new THREE.TorusGeometry(vals.D / 2, vals.d / 2, 16, 48);
+        geo = new THREE.TorusGeometry(vals.D / 2, vals.d / 2, Math.max(12, (getSeg()/4)|0), getSeg());
         break;
       case 'plane':
         geo = new THREE.PlaneGeometry(vals.w, vals.h, 1, 1);
