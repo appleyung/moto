@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 穩定建模版</title>
+<title>STL 瀏覽器 · 增加重置鍵</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -819,6 +819,69 @@
 
   
     .seg-ticks span.seg-tick-hot { color: #ff6b6b; font-weight: 700; }
+  
+    .ex-face-wrap { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+    .ex-face-row {
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    .ex-face-div {
+      width: 1px;
+      align-self: stretch;
+      background: rgba(255,255,255,0.12);
+    }
+    .ex-face-side { min-width: 0; }
+    .ex-face-cell {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .ex-face-lbl {
+      flex: 0 0 30px;
+      font-size: 11px;
+      text-align: center;
+    }
+    .ex-face-inp {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 30px;
+      font-size: 12px;
+    }
+    .ex-face-cell .nudge-btn {
+      flex: 0 0 28px;
+      min-height: 30px;
+      padding: 0;
+      font-size: 14px;
+    }
+    /* 避免 focus 時整頁滾去底部 */
+    #extrudeReadout input.ex-face-inp {
+      scroll-margin: 0;
+    }
+    #panel, .panel, #editPanel {
+      overscroll-behavior: contain;
+    }
+
+  
+    .ex-face-block { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .ex-face-reset {
+      width: 100%;
+      min-height: 24px;
+      padding: 2px 4px;
+      font-size: 10px;
+      line-height: 1.2;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      color: var(--muted, #9aa3b2);
+      cursor: pointer;
+    }
+    .ex-face-reset:active {
+      background: rgba(99,184,255,0.2);
+      color: #e8eef6;
+    }
   </style>
 </head>
 <body>
@@ -5390,10 +5453,18 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (obj) {
       extrudeScrewState = isScrewObject(obj) ? captureScrewExtrudeState(obj) : null;
       extrudeBaseGeo = extractMergedGeometry(obj);
-      extrudeFaceDeltas = { xp: 0, xm: 0, yp: 0, ym: 0, zp: 0, zm: 0, shaft: 0, head: 0, thread: 0, shank: 0 };
+      extrudeFaceDeltas = Object.assign(
+        { xp: 0, xm: 0, yp: 0, ym: 0, zp: 0, zm: 0, radial: 0, head: 0, thread: 0, shank: 0 },
+        (obj.userData && obj.userData.extrudeDeltas) ? obj.userData.extrudeDeltas : {}
+      );
       if (extrudeScrewState && extrudeScrewState.params) {
-        extrudeFaceDeltas.thread = extrudeScrewState.baseThreadLen != null ? extrudeScrewState.baseThreadLen : (extrudeScrewState.params.threadLen || extrudeScrewState.params.L || 0);
-        extrudeFaceDeltas.shank = extrudeScrewState.baseShankLen != null ? extrudeScrewState.baseShankLen : (extrudeScrewState.params.shankLen || 0);
+        var pp = extrudeScrewState.params;
+        if (!(obj.userData && obj.userData.extrudeDeltas && obj.userData.extrudeDeltas.thread != null)) {
+          extrudeFaceDeltas.thread = (pp.threadLen != null) ? Number(pp.threadLen) : (pp.L || 0);
+        }
+        if (!(obj.userData && obj.userData.extrudeDeltas && obj.userData.extrudeDeltas.shank != null)) {
+          extrudeFaceDeltas.shank = (pp.shankLen != null) ? Number(pp.shankLen) : 0;
+        }
       }
       setTimeout(function() { updateExtrudeReadout(null, 0); }, 0);
     } else {
@@ -6450,34 +6521,41 @@ var btnMicro = document.getElementById('btnMicroNudge');
       return '';
     }
     function faceRow(keyMinus, keyPlus, labelM, labelP) {
-      return '<div class="row-sm" style="gap:4px;margin-bottom:4px;align-items:center;">' +
-        faceCell(keyMinus, labelM) + faceCell(keyPlus, labelP) + '</div>';
+      return '<div class="ex-face-row">' +
+        '<div class="ex-face-side">' + faceCell(keyMinus, labelM) + '</div>' +
+        '<div class="ex-face-div"></div>' +
+        '<div class="ex-face-side">' + faceCell(keyPlus, labelP) + '</div>' +
+        '</div>';
     }
     function faceCell(key, title) {
-      var val = Math.max(0, d[key] || 0);
+      var val = Math.max(0, Number(d[key]) || 0);
       var base = (key === 'thread') ? baseThread : (key === 'shank' ? baseShank : null);
       var hl = cellStyle(val, base);
-      if (val > 0.001 && !hl && base == null) hl = 'background:#3b2f00;border-color:#ffe066;color:#ffe066;';
+      if (base == null && val > 0.001) hl = 'background:#3b2f00;border-color:#ffe066;color:#ffe066;';
       var tc = (base != null && val < base - 0.05) ? 'color:#ff6666;font-weight:700;' :
-        ((base != null && val > base + 0.05) || val > 0.001) ? 'color:#ffe066;font-weight:700;' : '';
-      return '<div style="display:flex;align-items:center;gap:2px;flex:1;min-width:0;">' +
-        '<button type="button" class="nudge-btn" data-exface-nudge="' + key + '" data-dir="-1" style="flex:0 0 26px;min-height:26px;padding:0;font-size:12px;">−</button>' +
-        '<span style="flex:0 0 28px;font-size:11px;' + tc + '">' + title + '</span>' +
+        ((base != null && val > base + 0.05) || (base == null && val > 0.001)) ? 'color:#ffe066;font-weight:700;' : '';
+      var resetLbl = '重置' + title.replace('−','-').replace('＋','+');
+      return '<div class="ex-face-block">' +
+        '<div class="ex-face-cell">' +
+        '<button type="button" class="nudge-btn" data-exface-nudge="' + key + '" data-dir="-1" aria-label="減">−</button>' +
+        '<span class="ex-face-lbl" style="' + tc + '">' + title + '</span>' +
         '<input type="number" data-exface="' + key + '" value="' + Number(val).toFixed(1) + '" step="0.1" min="0" ' +
-        'class="num-input no-spin" style="flex:1;min-width:0;height:28px;font-size:12px;' + hl + '">' +
-        '<button type="button" class="nudge-btn" data-exface-nudge="' + key + '" data-dir="1" style="flex:0 0 26px;min-height:26px;padding:0;font-size:12px;">+</button>' +
+        'inputmode="decimal" class="num-input no-spin ex-face-inp" style="' + hl + '">' +
+        '<button type="button" class="nudge-btn" data-exface-nudge="' + key + '" data-dir="1" aria-label="加">+</button>' +
+        '</div>' +
+        '<button type="button" class="ex-face-reset" data-exface-reset="' + key + '">重置' + title + '</button>' +
         '</div>';
     }
 
-    var html = '';
+    var html = '<div class="ex-face-wrap">';
     html += faceRow('xm', 'xp', 'X−', 'X+');
     html += faceRow('ym', 'yp', 'Y−', 'Y+');
     html += faceRow('zm', 'zp', 'Z−', 'Z+');
     if (isScrewObject(selected) || extrudeScrewState) {
-      html += '<div class="row-sm" style="gap:4px;margin-bottom:4px;align-items:center;">' +
-        faceCell('thread', '螺紋') + faceCell('shank', '螺杆') + '</div>';
-      html += '<div style="font-size:10px;color:var(--muted);margin-bottom:4px;">短於原本＝紅，長於原本＝黃；±0.1</div>';
+      html += faceRow('thread', 'shank', '螺紋', '螺杆');
+      html += '<div style="font-size:10px;color:var(--muted);margin:2px 0 4px;grid-column:1/-1;">螺紋／螺杆＝絕對長度；短於原本＝紅，長於原本＝黃</div>';
     }
+    html += '</div>';
     html += '<div class="row-sm" style="gap:8px;margin-top:4px;">' +
       '<button type="button" class="btn" id="btnExtrudeToggle2" style="flex:0 0 auto;min-height:34px;padding:0 12px;">' +
       (extrudeMode ? '結束拉伸' : '拉伸模式') + '</button>' +
@@ -6487,8 +6565,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
 
     ro.querySelectorAll('input[data-exface]').forEach(function(inp2) {
       if (activeKey && inp2.getAttribute('data-exface') === activeKey) {
-        try { inp2.focus(); } catch (eF) {}
+        try { inp2.focus({ preventScroll: true }); } catch (eF) {
+          try { inp2.focus(); } catch (eF2) {}
+        }
       }
+      inp2.addEventListener('focus', function(ev) {
+        try { ev.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (eS) {}
+      });
       inp2.addEventListener('change', function() {
         var k = inp2.getAttribute('data-exface');
         var v = Math.max(0, parseFloat(inp2.value) || 0);
@@ -6511,19 +6594,44 @@ var btnMicro = document.getElementById('btnMicroNudge');
         ev.preventDefault();
         var k = btn.getAttribute('data-exface-nudge');
         var dir = parseInt(btn.getAttribute('data-dir'), 10) || 1;
-        // 螺紋／螺杆：以絕對長度 ±0.1，再存返增量
-        if ((k === 'thread' || k === 'shank') && extrudeScrewState) {
-          var base = (k === 'thread') ? (extrudeScrewState.baseThreadLen || 0) : (extrudeScrewState.baseShankLen || 0);
-          var abs = Math.max(0, base + (extrudeFaceDeltas[k] || 0));
-          abs = Math.max(0, Math.round((abs + dir * 0.1) * 10) / 10);
-          extrudeFaceDeltas[k] = Math.round((abs - base) * 10) / 10;
-          if (k === 'thread') extrudeFaceDeltas._threadTouched = true;
-          if (k === 'shank') extrudeFaceDeltas._shankTouched = true;
-        } else {
-          var cur = Math.max(0, extrudeFaceDeltas[k] || 0);
-          extrudeFaceDeltas[k] = Math.max(0, Math.round((cur + dir * 0.1) * 10) / 10);
+        var cur = Math.max(0, Number(extrudeFaceDeltas[k]) || 0);
+        extrudeFaceDeltas[k] = Math.max(0, Math.round((cur + dir * 0.1) * 10) / 10);
+        if (selected) {
+          selected.userData.extrudeDeltas = Object.assign({}, selected.userData.extrudeDeltas || {}, extrudeFaceDeltas);
         }
         updateExtrudeReadout(null, 0);
+      });
+    });
+    ro.querySelectorAll('[data-exface-reset]').forEach(function(btn) {
+      btn.addEventListener('click', function(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var k = btn.getAttribute('data-exface-reset');
+        if (!selected || !k) return;
+        // 還原該軸／欄至建模時原始數據
+        if (k === 'thread') {
+          var bt = (extrudeScrewState && extrudeScrewState.baseThreadLen != null)
+            ? extrudeScrewState.baseThreadLen
+            : ((selected.userData.recipe && selected.userData.recipe.params && selected.userData.recipe.params.origThreadLen != null)
+                ? selected.userData.recipe.params.origThreadLen : 0);
+          extrudeFaceDeltas.thread = Math.max(0, Math.round(Number(bt) * 10) / 10);
+        } else if (k === 'shank') {
+          var bs = (extrudeScrewState && extrudeScrewState.baseShankLen != null)
+            ? extrudeScrewState.baseShankLen
+            : ((selected.userData.recipe && selected.userData.recipe.params && selected.userData.recipe.params.origShankLen != null)
+                ? selected.userData.recipe.params.origShankLen : 0);
+          extrudeFaceDeltas.shank = Math.max(0, Math.round(Number(bs) * 10) / 10);
+        } else {
+          // X± Y± Z±：增量歸零（建模時無拉伸）
+          extrudeFaceDeltas[k] = 0;
+        }
+        selected.userData.extrudeDeltas = Object.assign({}, selected.userData.extrudeDeltas || {}, extrudeFaceDeltas);
+        updateExtrudeReadout(null, 0);
+        // 即時套用還原
+        try {
+          if (typeof applyExtrudeFacesFromReadout === 'function') applyExtrudeFacesFromReadout();
+        } catch (eR) { console.warn(eR); }
+        toast('已重置 ' + k + ' 至建模原值');
       });
     });
     var b = document.getElementById('btnExtrudeFacesApply');
@@ -6547,13 +6655,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     document.querySelectorAll('#extrudeReadout input[data-exface]').forEach(function(inp) {
       var k = inp.getAttribute('data-exface');
       var v = Math.max(0, parseFloat(inp.value) || 0);
-      if (k === 'thread' && extrudeScrewState && extrudeScrewState.baseThreadLen != null) {
-        extrudeFaceDeltas[k] = Math.round((v - extrudeScrewState.baseThreadLen) * 10) / 10;
-      } else if (k === 'shank' && extrudeScrewState && extrudeScrewState.baseShankLen != null) {
-        extrudeFaceDeltas[k] = Math.round((v - extrudeScrewState.baseShankLen) * 10) / 10;
-      } else {
-        extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
-      }
+      extrudeFaceDeltas[k] = Math.round(v * 10) / 10;
     });
     if (typeof pushUndo === 'function') pushUndo('尺寸套用');
 
@@ -6566,18 +6668,14 @@ var btnMicro = document.getElementById('btnMicroNudge');
       var src = extrudeScrewState.params;
       for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) p[k] = src[k];
       var baseH = extrudeScrewState.baseHeadH || p.headH || Math.max(2, (p.d || 6) * 0.7);
-      var baseTh = extrudeScrewState.baseThreadLen != null ? extrudeScrewState.baseThreadLen : (p.threadLen || p.L || 0);
-      var baseSh = extrudeScrewState.baseShankLen != null ? extrudeScrewState.baseShankLen : (p.shankLen || 0);
-      // 欄位係「相對首次」增量；0 = 首次規格
-      var dTh = extrudeFaceDeltas.thread != null ? Number(extrudeFaceDeltas.thread) : 0;
-      var dSh = extrudeFaceDeltas.shank != null ? Number(extrudeFaceDeltas.shank) : 0;
-      if (dTh < 0) dTh = 0;
-      if (dSh < 0) dSh = 0;
-      var th = Math.max(0, baseTh + dTh);
-      var sh = Math.max(0, baseSh + dSh);
-      p.threadLen = th;
-      p.shankLen = sh;
-      p.L = Math.max(0.5, th + sh);
+      // 欄位係絕對長度
+      var th = extrudeFaceDeltas.thread != null ? Number(extrudeFaceDeltas.thread) : (p.threadLen || p.L || 0);
+      var sh = extrudeFaceDeltas.shank != null ? Number(extrudeFaceDeltas.shank) : (p.shankLen || 0);
+      if (th < 0) th = 0;
+      if (sh < 0) sh = 0;
+      p.threadLen = Math.round(th * 10) / 10;
+      p.shankLen = Math.round(sh * 10) / 10;
+      p.L = Math.max(0.5, p.threadLen + p.shankLen);
       p.fullThread = (sh < 0.05);
       // 保留首次基準
       if (extrudeScrewState.baseThreadLen != null) p.origThreadLen = extrudeScrewState.baseThreadLen;
@@ -6603,7 +6701,22 @@ var btnMicro = document.getElementById('btnMicroNudge');
         if (selected.userData.recipe) {
           selected.userData.recipe.params = Object.assign({}, selected.userData.recipe.params || {}, p);
         }
-        extrudeBaseGeo = extractMergedGeometry(selected);
+        // 持久化絕對長度，重選物件唔會歸零
+        extrudeFaceDeltas.thread = p.threadLen;
+        extrudeFaceDeltas.shank = p.shankLen;
+        selected.userData.extrudeDeltas = Object.assign({}, selected.userData.extrudeDeltas || {}, extrudeFaceDeltas);
+        // 保持座標：只寫入目前 position 到 recipe
+        if (selected.userData.recipe) {
+          selected.userData.recipe.transform = selected.userData.recipe.transform || {};
+          selected.userData.recipe.transform.p = [
+            Math.round(selected.position.x * 10) / 10,
+            Math.round(selected.position.y * 10) / 10,
+            Math.round(selected.position.z * 10) / 10
+          ];
+        }
+        extrudeBaseGeo = selected.userData.origExtrudeGeo
+          ? selected.userData.origExtrudeGeo.clone()
+          : extractMergedGeometry(selected);
       }
     } else {
       // 永遠由建立時幾何 + 六面增量；全 0 = 還原初始形狀
@@ -6687,8 +6800,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
       shaftDir: shaftDir,
       baseL: p.L || 20,
       baseHeadH: p.headH || Math.max(2, (p.d || 6) * 0.7),
-      baseThreadLen: Number(p.origThreadLen),
-      baseShankLen: Number(p.origShankLen),
+      baseThreadLen: isFinite(Number(p.origThreadLen)) ? Number(p.origThreadLen) : Number(p.threadLen != null ? p.threadLen : (p.L || 0)),
+      baseShankLen: isFinite(Number(p.origShankLen)) ? Number(p.origShankLen) : Number(p.shankLen != null ? p.shankLen : 0),
       color: (obj.material && obj.material.color) ? ('#' + obj.material.color.getHexString()) : '#FFD100'
     };
   }
@@ -7070,20 +7183,16 @@ var btnMicro = document.getElementById('btnMicroNudge');
     // 延續上次拉伸量（相對建立規格；0 = 還原）
     extrudeFaceDeltas = Object.assign(emptyFaceDeltas(), selected.userData.extrudeDeltas || {});
     extrudeScrewState = isScrewObject(selected) ? captureScrewExtrudeState(selected) : null;
-    // 螺紋／螺杆欄顯示「相對首次」增量；若未有則 0
     if (extrudeScrewState && extrudeScrewState.params) {
       var p0 = extrudeScrewState.params;
-      var curTh = p0.threadLen != null ? p0.threadLen : (p0.L || 0);
-      var curSh = p0.shankLen != null ? p0.shankLen : 0;
-      var baseTh = extrudeScrewState.baseThreadLen != null ? extrudeScrewState.baseThreadLen : curTh;
-      var baseSh = extrudeScrewState.baseShankLen != null ? extrudeScrewState.baseShankLen : curSh;
-      if (extrudeFaceDeltas.thread == null || extrudeFaceDeltas.thread === 0) {
-        // 用絕對長度存喺 deltas 時兼容舊資料：顯示為相對增量
-        extrudeFaceDeltas.thread = Math.max(0, Math.round((curTh - baseTh) * 10) / 10);
+      var curTh = p0.threadLen != null ? Number(p0.threadLen) : (p0.L || 0);
+      var curSh = p0.shankLen != null ? Number(p0.shankLen) : 0;
+      if (selected.userData.extrudeDeltas) {
+        if (selected.userData.extrudeDeltas.thread != null) curTh = Number(selected.userData.extrudeDeltas.thread);
+        if (selected.userData.extrudeDeltas.shank != null) curSh = Number(selected.userData.extrudeDeltas.shank);
       }
-      if (extrudeFaceDeltas.shank == null || extrudeFaceDeltas.shank === 0) {
-        extrudeFaceDeltas.shank = Math.max(0, Math.round((curSh - baseSh) * 10) / 10);
-      }
+      extrudeFaceDeltas.thread = Math.max(0, Math.round(curTh * 10) / 10);
+      extrudeFaceDeltas.shank = Math.max(0, Math.round(curSh * 10) / 10);
     }
     // 永遠以建立時幾何做底
     extrudeBaseGeo = selected.userData.origExtrudeGeo
