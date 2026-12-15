@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 修復拉伸</title>
+<title>STL 瀏覽器 · 修復球體</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -994,18 +994,13 @@
           <input type="range" id="opacitySld" min="0.1" max="1" step="0.01" value="1">
           <input type="number" id="opacityNum" class="num-input" value="1.00" step="0.01">
         </div>
-        <div class="row-sm" style="margin-top:6px;">
-          <label class="long" for="segSld">圓周分段</label>
-          <input type="range" id="segSld" min="0" max="8" step="1" value="0">
-          <input type="number" id="segNum" class="num-input" value="0" min="0" max="4096" step="1" style="width:4.2em;">
-          <button type="button" class="btn" id="segApplyBtn" style="min-height:32px;padding:4px 10px;">套用</button>
-        </div>
-        <div style="font-size:10px;color:var(--muted);margin:-2px 0 4px 0;">0（最圓）→ 32 → 64 → 128 → 256 → 512 → 1024 → 2048 → 4096　改完請撳「套用」重繪全場</div>
       </section>
 
-      <!-- 剖面 -->
+      <!-- 修改全圖：剖面 / 圓周分段 / 內部填充 -->
       <section class="group">
-        <div class="group-title">剖面檢視（由上向下）</div>
+        <div class="group-title">修改全圖</div>
+
+        <div style="font-size:12px;font-weight:600;margin:4px 0 6px;color:var(--text);">剖面檢視（由上向下）</div>
         <div class="row-sm">
           <label class="switch"><input type="checkbox" id="clipOn"> 開啟</label>
           <select id="clipAxis" aria-label="剖面軸向" style="flex:0 0 60px; height:28px;">
@@ -1016,12 +1011,20 @@
           <input type="range" id="clipPos" min="-250" max="250" step="0.1" value="0">
           <input type="number" id="clipPosn" class="num-input" value="0" step="0.1">
         </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">上限取全場景各軸最遠點；開啟時由該軸最高處向下剖開</div>
-      </section>
+        <div style="font-size:11px;color:var(--muted);margin:2px 0 10px;">上限取全場景各軸最遠點；開啟時由該軸最高處向下剖開</div>
 
-      <!-- 內部填充（FDM 切片邏輯） -->
-      <section class="group">
-        <div class="group-title">內部填充（FDM・層高 0.2mm）</div>
+        <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);">圓周分段</div>
+        <div class="row-sm">
+          <label class="long" for="segSld">分段</label>
+          <input type="range" id="segSld" min="0" max="9" step="1" value="0">
+          <input type="number" id="segNum" class="num-input" value="16" min="16" max="8192" step="1" style="width:4.2em;">
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 10px;">
+          <div style="font-size:10px;color:var(--muted);line-height:1.35;">16 → 32 → 64 → 128 → 256 → 512 → 1024 → 2048 → 4096 → 8192</div>
+          <button type="button" class="btn primary" id="segApplyBtn" style="min-height:32px;padding:4px 12px;flex-shrink:0;">套用</button>
+        </div>
+
+        <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);">內部填充（FDM・層高 0.2mm）</div>
         <div id="fillLayerInfo" style="font-size:12px;color:#ffe066;font-weight:600;margin-bottom:6px;">層數：—（請先套用填充）</div>
         <div id="fillProgressBarWrap" style="display:none;margin-bottom:8px;">
           <div style="height:8px;border-radius:4px;background:#1a2230;overflow:hidden;">
@@ -1730,14 +1733,12 @@ var btnEdit = document.getElementById('btnEdit');
         if (idx < 0) idx = 0;
         if (idx > SEG_STEPS.length - 1) idx = SEG_STEPS.length - 1;
         if (num) num.value = String(SEG_STEPS[idx]);
-        // 只更新顯示，唔重繪
       });
     }
     if (num) {
       num.addEventListener('change', function() {
         var v = parseInt(num.value, 10);
-        if (!isFinite(v) || v < 0) v = 0;
-        // 對齊到最近刻度（可手打中間值，套用時用實際數字）
+        if (!isFinite(v)) v = 16;
         if (sld) {
           var best = 0, bd = Math.abs(v - SEG_STEPS[0]);
           for (var i = 1; i < SEG_STEPS.length; i++) {
@@ -1745,28 +1746,16 @@ var btnEdit = document.getElementById('btnEdit');
             if (d < bd) { bd = d; best = i; }
           }
           sld.value = String(best);
+          num.value = String(SEG_STEPS[best]);
         }
       });
     }
     function applySeg() {
-      var v = num ? parseInt(num.value, 10) : 0;
-      if (!isFinite(v) || v < 0) v = 0;
-      // 允許手打任意值；0=最圓；其他下限 8
-      if (v === 0) GLOBAL_SEG = 0;
-      else {
-        GLOBAL_SEG = Math.max(8, Math.min(4096, v | 0));
-      }
-      if (num) num.value = String(GLOBAL_SEG);
-      if (sld) {
-        var best = 0, bd = Math.abs(GLOBAL_SEG - SEG_STEPS[0]);
-        for (var i = 1; i < SEG_STEPS.length; i++) {
-          var d = Math.abs(GLOBAL_SEG - SEG_STEPS[i]);
-          if (d < bd) { bd = d; best = i; }
-        }
-        sld.value = String(best);
-      }
-      toast('圓周分段套用：' + (GLOBAL_SEG === 0 ? '0（最圓/4096）' : GLOBAL_SEG));
-      rebuildAllParametricMeshes();
+      var v = num ? parseInt(num.value, 10) : 16;
+      setGlobalSeg(v);
+      toast('全圖圓周分段：' + GLOBAL_SEG + '（重繪中）');
+      // 全圖所有參數化物件
+      setTimeout(function() { rebuildAllParametricMeshes(); }, 20);
     }
     if (btn) btn.addEventListener('click', applySeg);
   })();
@@ -4331,20 +4320,19 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   // ---------------- 物件管理 ----------------
-  var SEG_STEPS = [0, 32, 64, 128, 256, 512, 1024, 2048, 4096];
-  var GLOBAL_SEG = 0; // 0 = 最圓（實際用 4096 段）
+  var SEG_STEPS = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192];
+  var GLOBAL_SEG = 16; // 預設 16，避免球體卡頓
   function getSeg() {
     var n = GLOBAL_SEG;
-    if (n === 0 || n == null || !isFinite(n)) return 4096; // 0：最圓
+    if (n == null || !isFinite(n)) n = 16;
     n = n | 0;
-    if (n < 8) n = 8;
-    if (n > 4096) n = 4096;
+    if (n < 16) n = 16;
+    if (n > 8192) n = 8192;
     return n;
   }
   function setGlobalSeg(n) {
     n = parseInt(n, 10);
-    if (!isFinite(n) || n < 0) n = 0;
-    // snap to nearest step
+    if (!isFinite(n) || n < 16) n = 16;
     var best = SEG_STEPS[0], bd = Math.abs(n - best);
     for (var i = 1; i < SEG_STEPS.length; i++) {
       var d = Math.abs(n - SEG_STEPS[i]);
@@ -4353,7 +4341,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     GLOBAL_SEG = best;
     var sld = document.getElementById('segSld');
     var num = document.getElementById('segNum');
-    if (sld) sld.value = String(SEG_STEPS.indexOf(best));
+    if (sld) sld.value = String(Math.max(0, SEG_STEPS.indexOf(best)));
     if (num) num.value = String(best);
     return best;
   }
@@ -4398,8 +4386,16 @@ var btnMicro = document.getElementById('btnMicroNudge');
       try {
         var geo = geometryFromRecipeTree(r);
         if (geo) {
+          // 新分段後更新「建立基準」，再套回已有拉伸增量
           if (obj.geometry) obj.geometry.dispose();
-          obj.geometry = geo;
+          obj.userData.origExtrudeGeo = geo.clone();
+          var dlt = obj.userData.extrudeDeltas;
+          if (dlt && (dlt.xp || dlt.xm || dlt.yp || dlt.ym || dlt.zp || dlt.zm)) {
+            var g2 = buildGeoFromOrigDeltas(obj, dlt);
+            obj.geometry = g2 || geo;
+          } else {
+            obj.geometry = geo;
+          }
           if (obj.material) obj.material.needsUpdate = true;
           obj.updateMatrixWorld(true);
           n++;
@@ -4409,7 +4405,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (selected && selectionBox) updateSelectionVisual();
     if (typeof updateSceneSizeHud === 'function') updateSceneSizeHud();
     if (n === 0) toast('沒有可重繪的參數化物件');
-    else toast('已重繪 ' + n + ' 個物件（分段 ' + (GLOBAL_SEG === 0 ? '0/最圓' : GLOBAL_SEG) + '）');
+    else toast('已重繪全圖 ' + n + ' 個物件（分段 ' + GLOBAL_SEG + '）');
   }
 
   function makeMaterial(color) {
@@ -6444,36 +6440,20 @@ var btnMicro = document.getElementById('btnMicroNudge');
         extrudeBaseGeo = extractMergedGeometry(selected);
       }
     } else {
-      // 永遠由「建立時幾何」出發，六面數值係相對增量；全 0 = 還原初始
-      ensureOrigExtrudeBaseline(selected);
-      var g = selected.userData.origExtrudeGeo
-        ? selected.userData.origExtrudeGeo.clone()
-        : (extrudeBaseGeo ? extrudeBaseGeo.clone() : extractMergedGeometry(selected));
+      // 永遠由建立時幾何 + 六面增量；全 0 = 還原初始形狀
+      var prevPos2 = selected.position.clone();
+      var prevQuat2 = selected.quaternion.clone();
+      var prevScale2 = selected.scale.clone();
+      var g = buildGeoFromOrigDeltas(selected, extrudeFaceDeltas);
       if (g) {
-        var pairs = [
-          ['xp', 'x', '1'], ['xm', 'x', '-1'],
-          ['yp', 'y', '1'], ['ym', 'y', '-1'],
-          ['zp', 'z', '1'], ['zm', 'z', '-1']
-        ];
-        for (var i = 0; i < pairs.length; i++) {
-          var key = pairs[i][0], ax = pairs[i][1], dir = pairs[i][2];
-          var dd = extrudeFaceDeltas[key] || 0;
-          if (dd < 0.05) continue;
-          var ng = extrudeGeometryAlongAxis(g, ax, dd, dir);
-          if (ng) g = ng;
-        }
-        var prevPos2 = selected.position.clone();
-        var prevQuat2 = selected.quaternion.clone();
-        var prevScale2 = selected.scale.clone();
         if (selected.geometry) selected.geometry.dispose();
         selected.geometry = g;
         selected.position.copy(prevPos2);
         selected.quaternion.copy(prevQuat2);
         selected.scale.copy(prevScale2);
-        // 唔好把已拉伸結果寫入 base，否則無法改返 0 還原
         extrudeBaseGeo = selected.userData.origExtrudeGeo
           ? selected.userData.origExtrudeGeo.clone()
-          : g.clone();
+          : null;
       }
     }
     // 持久化 deltas
@@ -6776,26 +6756,24 @@ var btnMicro = document.getElementById('btnMicroNudge');
         }
       }
     }
-    // 一般棱柱延伸
-    if (extrudeBaseGeo && (extrudeAxis === 'x' || extrudeAxis === 'y' || extrudeAxis === 'z')) {
+    // 一般棱柱延伸：由建立規格 + 全部面增量 重建（形狀必跟數值）
+    if (extrudeAxis === 'x' || extrudeAxis === 'y' || extrudeAxis === 'z') {
       selected.userData._extrudeScrewParams = null;
-      var dirMode = dist >= 0 ? '1' : '-1';
-      var ad = Math.abs(dist);
-      result = extrudeGeometryAlongAxis(extrudeBaseGeo, extrudeAxis, ad, dirMode);
-      if (extrudeAxis === 'x') { if (dist >= 0) extrudeFaceDeltas.xp = ad; else extrudeFaceDeltas.xm = ad; }
-      if (extrudeAxis === 'y') { if (dist >= 0) extrudeFaceDeltas.yp = ad; else extrudeFaceDeltas.ym = ad; }
-      if (extrudeAxis === 'z') { if (dist >= 0) extrudeFaceDeltas.zp = ad; else extrudeFaceDeltas.zm = ad; }
+      updateExtrudeReadout(extrudeAxis, dist);
+      var prevP = selected.position.clone();
+      var prevQ = selected.quaternion.clone();
+      var prevS = selected.scale.clone();
+      result = buildGeoFromOrigDeltas(selected, extrudeFaceDeltas);
+      if (!result) return;
+      if (selected.geometry) selected.geometry.dispose();
+      selected.geometry = result;
+      selected.position.copy(prevP);
+      selected.quaternion.copy(prevQ);
+      selected.scale.copy(prevS);
+      selected.updateMatrixWorld(true);
+      if (selectionBox) updateSelectionVisual();
+      showExtrudeAxisHelper(selected, extrudeAxis, dist);
     }
-
-    if (!result) return;
-    if (selected.geometry) selected.geometry.dispose();
-    selected.geometry = result;
-    // 保留原本位置／旋轉，只改幾何（唔重置到原點）
-    selected.scale.set(1, 1, 1);
-    selected.updateMatrixWorld(true);
-    if (selectionBox) updateSelectionVisual();
-    showExtrudeAxisHelper(selected, extrudeAxis, dist);
-    updateExtrudeReadout(extrudeAxis, dist);
   }
 
   function commitExtrudeGeometry(result, dist) {
@@ -6862,6 +6840,28 @@ var btnMicro = document.getElementById('btnMicroNudge');
     updateExtrudeReadout(extrudeAxis, dist);
   }
 
+
+
+  function buildGeoFromOrigDeltas(obj, deltas) {
+    if (!obj) return null;
+    ensureOrigExtrudeBaseline(obj);
+    var base = obj.userData.origExtrudeGeo;
+    if (!base) return null;
+    var g = base.clone();
+    deltas = deltas || obj.userData.extrudeDeltas || emptyFaceDeltas();
+    var pairs = [
+      ['xp', 'x', '1'], ['xm', 'x', '-1'],
+      ['yp', 'y', '1'], ['ym', 'y', '-1'],
+      ['zp', 'z', '1'], ['zm', 'z', '-1']
+    ];
+    for (var i = 0; i < pairs.length; i++) {
+      var dd = Number(deltas[pairs[i][0]]) || 0;
+      if (dd < 0.05) continue;
+      var ng = extrudeGeometryAlongAxis(g, pairs[i][1], dd, pairs[i][2]);
+      if (ng) g = ng;
+    }
+    return g;
+  }
 
   function emptyFaceDeltas() {
     return { xp: 0, xm: 0, yp: 0, ym: 0, zp: 0, zm: 0, shaft: 0, head: 0, thread: 0, shank: 0 };
