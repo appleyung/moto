@@ -2088,6 +2088,14 @@ var btnEdit = document.getElementById('btnEdit');
       // 同步單物件線框勾選
       if (elWire) elWire.checked = on;
       toast(on ? '已開啟全圖線框' : '已關閉全圖線框');
+      // 即時重繪（唔使再撳空白位）
+      if (typeof requestRender === 'function') {
+        requestRender('wireAll');
+        // 多叫一兩幀，避免 material 旗標未同步
+        setTimeout(function() { requestRender('wireAll'); }, 30);
+      } else if (typeof animate === 'function') {
+        animate();
+      }
     });
   }
   var elClipOn = document.getElementById('clipOn');
