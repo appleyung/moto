@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 穩定建模版</title>
+<title>STL 瀏覽器 · 端面延伸</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -273,11 +273,12 @@
   .obj-item .obj-del:hover{ background:#4a2a2a; border-color:#7a3a3a; color:#ff9999; }
 
   .panel-foot{
-    flex:0 0 auto; display:flex; gap:8px;
+    flex:0 0 auto; display:flex; flex-wrap:wrap; gap:8px;
     padding:10px 14px calc(10px + env(safe-area-inset-bottom));
     border-top:1px solid var(--line); background:rgba(26,31,39,.9);
   }
-  .panel-foot .btn{ flex:1 1 0; min-width:0; padding:0 8px; font-size:13px; }
+  .panel-foot .btn{ flex:1 1 calc(50% - 8px); min-width:0; padding:0 8px; font-size:13px; }
+  .panel-foot #btnApplyMods { flex: 1 1 100%; }
 
   /* ---------- 繪製操作條 ---------- */
   #drawBar{
@@ -909,17 +910,51 @@
     }
     .ex-face-block.is-disabled { opacity: 0.45; }
   
+    .base-param-block { width: 100%; }
     .base-param-row {
+      display: flex; flex-wrap: nowrap; gap: 6px;
+      align-items: stretch; margin: 8px 0 6px;
+    }
+    .base-param-side {
+      flex: 0 0 36px; min-height: 100%;
+      align-self: stretch;
+      font-size: 18px; font-weight: 700;
+    }
+    .base-param-grid {
+      flex: 1 1 auto;
       display: flex; flex-wrap: wrap; gap: 6px;
-      align-items: center; margin: 8px 0 6px;
+      min-width: 0;
     }
     .base-param-cell {
       display: flex; align-items: center; gap: 3px;
-      flex: 1 1 calc(50% - 6px); min-width: 140px;
-      max-width: calc(50% - 4px);
+      flex: 1 1 calc(50% - 6px); min-width: 120px;
+      max-width: calc(50% - 3px);
       box-sizing: border-box;
     }
     .base-param-cell.is-disabled { opacity: 0.4; }
+    .text-param-block.is-disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .text-param-block {
+      margin: 6px 0 4px; padding: 8px;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      background: rgba(0,0,0,0.15);
+    }
+    .text-param-row {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      align-items: center; margin-top: 4px;
+    }
+    .text-param-label { font-size: 12px; color: var(--muted); min-width: 36px; }
+    .text-param-text {
+      flex: 1 1 120px; min-height: 34px; padding: 6px 10px;
+      border-radius: 8px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(0,0,0,0.25); color: #e8eef6; font-size: 14px;
+    }
+    .text-param-nums label { font-size: 11px; color: var(--muted); }
+    .text-param-nums input { width: 56px; min-height: 32px; text-align: center; }
+    .text-param-nums span { font-size: 11px; color: var(--muted); margin-right: 6px; }
     .base-param-axis {
       flex: 1 1 auto; min-height: 32px; padding: 4px 6px;
       font-size: 12px; font-weight: 600;
@@ -938,6 +973,16 @@
     }
     .base-param-unit { font-size: 11px; color: var(--muted); flex: 0 0 auto; }
   
+  
+  .mat-swatches { display: flex; align-items: center; }
+  .mat-swatch {
+    width: 32px; height: 32px; border-radius: 8px;
+    border: 2px solid rgba(255,255,255,0.25);
+    padding: 0; cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+  }
+  .mat-swatch:hover { border-color: #fff; transform: scale(1.06); }
+  .mat-swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent, #3b82f6); }
   </style>
 </head>
 <body>
@@ -1180,10 +1225,16 @@
         <div class="group-title">材質</div>
         <div class="row-sm" style="margin-bottom:4px;">
           <label class="long" for="matColor">顏色</label>
-          <input type="color" id="matColor" value="#63b8ff">
+          <input type="color" id="matColor" value="#4A90D9">
           <label class="switch" style="margin-left:auto; margin-right:2px;">
             <input type="checkbox" id="wire"> 線框
           </label>
+        </div>
+        <div class="row-sm mat-swatches" id="matSwatches" style="gap:8px;margin:6px 0 4px;flex-wrap:wrap;">
+          <button type="button" class="mat-swatch" data-mat-swatch="#4A90D9" title="藍" style="background:#4A90D9;"></button>
+          <button type="button" class="mat-swatch" data-mat-swatch="#9B59B6" title="紫" style="background:#9B59B6;"></button>
+          <button type="button" class="mat-swatch" data-mat-swatch="#2ECC71" title="綠" style="background:#2ECC71;"></button>
+          <button type="button" class="mat-swatch" data-mat-swatch="#E74C3C" title="紅" style="background:#E74C3C;"></button>
         </div>
         <div class="row-sm">
           <label class="long" for="metalSld">金屬度</label>
@@ -1291,8 +1342,9 @@
 
     <div class="panel-foot">
       <button type="button" class="btn" id="btnUndo" disabled title="還原上一步">上一步</button>
-        <button id="btnReset" class="btn" type="button">重置變換</button>
+      <button id="btnReset" class="btn" type="button">重置變換</button>
       <button id="btnExport" class="btn primary" type="button">匯出…</button>
+      <button id="btnApplyMods" class="btn primary" type="button" title="套用原有參數修改">套用修改</button>
     </div>
   </aside>
 
@@ -1952,6 +2004,23 @@ var btnEdit = document.getElementById('btnEdit');
   // setupSegControls 延後到 SEG_STEPS 定義後（見 setupSegControlsDeferred）
   var elMatColor = document.getElementById('matColor');
   if (elMatColor) elMatColor.addEventListener('input', applyMaterial);
+  document.querySelectorAll('[data-mat-swatch]').forEach(function(btn) {
+    btn.addEventListener('click', function(ev) {
+      ev.preventDefault();
+      var col = btn.getAttribute('data-mat-swatch');
+      if (!col) return;
+      var inp = document.getElementById('matColor');
+      if (inp) inp.value = col;
+      document.querySelectorAll('[data-mat-swatch]').forEach(function(b) {
+        b.classList.toggle('active', b === btn);
+      });
+      if (typeof applyMaterial === 'function') applyMaterial();
+      if (selected && selected.userData && selected.userData.recipe) {
+        selected.userData.recipe.color = col;
+      }
+      if (typeof updateDocTitle === 'function') updateDocTitle('顏色 ' + col);
+    });
+  });
   var elWire = document.getElementById('wire');
   if (elWire) elWire.addEventListener('change', applyMaterial);
   var elWireAll = document.getElementById('wireAll');
@@ -4804,7 +4873,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
     return {
       kind: 'mesh',
       stlBase64: buf ? arrayBufferToBase64(buf) : '',
-      color: '#63b8ff',
+      color: randomObjectColor(),
       transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
     };
   }
@@ -5540,6 +5609,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
     selected = obj;
     window.__baseParamPending = null;
     window.__baseParamDirty = {};
+    window.__textParamPending = null;
+    window.__textParamDirty = {};
     // 選取後即顯示八欄（唔使先開拉伸模式）
     if (obj) {
       extrudeScrewState = isScrewObject(obj) ? captureScrewExtrudeState(obj) : null;
@@ -6610,6 +6681,13 @@ var btnMicro = document.getElementById('btnMicroNudge');
       items[3] = { key: 'thread', label: '螺紋', val: 0, unit: 'mm', editable: false };
       items[4] = { key: 'shank', label: '螺杆', val: 0, unit: 'mm', editable: false };
       items[5] = { key: 'extra', label: '—', val: 0, unit: 'mm', editable: false };
+    } else if (shape === 'text') {
+      items[0] = { key: 'x', label: '字寬', val: Number(p.cw || p.size || 8), unit: 'mm', editable: true };
+      items[1] = { key: 'y', label: '字高', val: Number(p.ch || p.size || 8), unit: 'mm', editable: true };
+      items[2] = { key: 'z', label: '厚度', val: Number(p.t || 4), unit: 'mm', editable: true };
+      items[3] = { key: 'thread', label: '字位', val: Number(p.slots || 15), unit: '', editable: true };
+      items[4] = { key: 'shank', label: '填充%', val: Number(p.fill != null ? p.fill : 100), unit: '%', editable: true };
+      items[5] = { key: 'extra', label: '—', val: 0, unit: 'mm', editable: false };
     } else if (isScrew) {
       var th = (p.threadLen != null) ? Number(p.threadLen) : Number(p.L || 0);
       var sh = Number(p.shankLen || 0);
@@ -6647,14 +6725,23 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   
+  
+  function updateDocTitle(msg) {
+    try {
+      var base = 'STL 編輯器';
+      if (!msg) { document.title = base; return; }
+      document.title = base + ' · ' + String(msg).slice(0, 48);
+    } catch (eT) {}
+  }
+
   function buildBaseParamRow(obj) {
     var items = getObjectBaseParams(obj);
     var ax = window.__baseParamAxis || 'x';
     var pending = window.__baseParamPending || {};
     var dirty = window.__baseParamDirty || {};
-    // 若未有 pending，用目前參數初始化
     if (!window.__baseParamPending) window.__baseParamPending = {};
     if (!window.__baseParamDirty) window.__baseParamDirty = {};
+
     function cell(it) {
       var on = (ax === it.key) ? ' primary' : '';
       var dis = it.editable ? '' : ' disabled';
@@ -6667,23 +6754,73 @@ var btnMicro = document.getElementById('btnMicroNudge');
       var inpStyle = isDirty
         ? 'background:#3b2f00;border-color:#ffe066;color:#ffe066;font-weight:700;'
         : '';
+      // 無每格 ±：只保留標籤 + 輸入
       return '<div class="base-param-cell' + disCls + '">' +
-        '<button type="button" class="nudge-btn base-param-pm" data-base-axis="' + it.key + '" data-base-dir="-1"' + dis + '>−</button>' +
         '<button type="button" class="btn base-param-axis' + on + '" data-base-select="' + it.key + '"' + dis + '>' + it.label + '：</button>' +
         '<input type="number" class="num-input no-spin base-param-inp" data-base-input="' + it.key + '" value="' + cur.toFixed(1) + '" step="0.1" min="0" inputmode="decimal"' + dis + ' style="' + inpStyle + '">' +
         '<span class="base-param-unit">mm</span>' +
-        '<button type="button" class="nudge-btn base-param-pm" data-base-axis="' + it.key + '" data-base-dir="1"' + dis + '>+</button>' +
         '</div>';
     }
-    var html = '<div class="base-param-row">';
-    html += '<div style="font-size:11px;color:var(--muted);margin:6px 0 4px;width:100%;">修改原有參數（可直接輸入；改後黃色，按套用生效）</div>';
+
+    var html = '<div class="base-param-block">';
+    html += '<div style="font-size:11px;color:var(--muted);margin:6px 0 4px;width:100%;">修改原有參數（點選標籤後用左右 ±；可直接輸入；黃色=未套用）</div>';
+    html += '<div class="base-param-row">';
+    // 左側統一 −
+    html += '<button type="button" class="nudge-btn base-param-side" id="baseParamMinus" data-base-side="-1" aria-label="減">−</button>';
+    html += '<div class="base-param-grid">';
     for (var i = 0; i < items.length; i++) html += cell(items[i]);
     html += '</div>';
+    // 右側統一 +
+    html += '<button type="button" class="nudge-btn base-param-side" id="baseParamPlus" data-base-side="1" aria-label="加">+</button>';
+    html += '</div>';
+
+
+    // 文字規格：永遠顯示；非文字物件時全灰禁用
+    var r = obj && obj.userData && obj.userData.recipe;
+    var isText = !!(r && r.kind === 'prim' && r.shape === 'text');
+    var tp = (isText && r.params) ? r.params : {};
+    var tPending = window.__textParamPending || {};
+    var tDirty = window.__textParamDirty || {};
+    if (!window.__textParamPending) window.__textParamPending = {};
+    if (!window.__textParamDirty) window.__textParamDirty = {};
+    function tVal(key, def) {
+      if (tPending[key] != null) return tPending[key];
+      return (tp[key] != null) ? tp[key] : def;
+    }
+    function tStyle(key) {
+      if (!isText) return 'opacity:0.55;';
+      return tDirty[key] ? 'background:#3b2f00;border-color:#ffe066;color:#ffe066;font-weight:700;' : '';
+    }
+    var txt = isText ? tVal('text', tp.text || '') : '';
+    var cw = isText ? Number(tVal('cw', tp.cw || 8)) : 0;
+    var ch = isText ? Number(tVal('ch', tp.ch || 8)) : 0;
+    var th = isText ? Number(tVal('t', tp.t || 4)) : 0;
+    if (isText) {
+      if (window.__textParamPending.text == null) window.__textParamPending.text = txt;
+      if (window.__textParamPending.cw == null) window.__textParamPending.cw = cw;
+      if (window.__textParamPending.ch == null) window.__textParamPending.ch = ch;
+      if (window.__textParamPending.t == null) window.__textParamPending.t = th;
+    }
+    var tDis = isText ? '' : ' disabled';
+    var tCls = isText ? '' : ' is-disabled';
+    html += '<div class="text-param-block' + tCls + '">';
+    html += '<div style="font-size:11px;color:var(--muted);margin:8px 0 4px;">修改文字規格' + (isText ? '（改後黃色，即時預覽；按套用鎖定）' : '（非文字物件）') + '</div>';
+    html += '<div class="text-param-row">';
+    html += '<label class="text-param-label">內容</label>';
+    html += '<input type="text" class="text-param-text" data-text-input="text" value="' + String(txt).replace(/"/g, '&quot;') + '" maxlength="32"' + tDis + ' style="' + tStyle('text') + '">';
+    html += '</div>';
+    html += '<div class="text-param-row text-param-nums">';
+    html += '<label>字寬</label><input type="number" min="0" step="0.1" data-text-input="cw" value="' + Number(cw).toFixed(1) + '" class="num-input no-spin"' + tDis + ' style="' + tStyle('cw') + '"><span>mm</span>';
+    html += '<label>字高</label><input type="number" min="0" step="0.1" data-text-input="ch" value="' + Number(ch).toFixed(1) + '" class="num-input no-spin"' + tDis + ' style="' + tStyle('ch') + '"><span>mm</span>';
+    html += '<label>厚度</label><input type="number" min="0" step="0.1" data-text-input="t" value="' + Number(th).toFixed(1) + '" class="num-input no-spin"' + tDis + ' style="' + tStyle('t') + '"><span>mm</span>';
+    html += '</div></div>';
+
+    html += '</div>';
     return html;
+
   }
 
-
-  function applyBaseParamDelta(axis, dir) {
+function applyBaseParamDelta(axis, dir) {
     if (!selected) return;
     var items = getObjectBaseParams(selected);
     var it = null;
@@ -6702,7 +6839,155 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
   /** 將 pending 原有參數寫入 recipe 並重建；同時重置上方拉伸 6 面 */
-  function commitBaseParamsFromPending() {
+  
+  /** 即時預覽：用 pending 重建幾何，唔清 dirty */
+  function previewBaseParamsLive() {
+    if (!selected) return;
+    var r = selected.userData && selected.userData.recipe;
+    if (!r || !r.params) return;
+    var p = Object.assign({}, r.params);
+    var shape = r.shape || r.kind;
+    var isScrew = !!(shape === 'screw' || p.mode != null || p.pitch != null || (typeof isScrewObject === 'function' && isScrewObject(selected)));
+    var pending = window.__baseParamPending || {};
+    var tp = window.__textParamPending || {};
+    function num(key, fallback) {
+      var v = pending[key];
+      if (v == null || v === '') return fallback;
+      v = Number(v);
+      if (!isFinite(v) || v < 0) v = 0;
+      return Math.round(v * 10) / 10;
+    }
+    try {
+      if (shape === 'box' || shape === 'cube') {
+        if (pending.x != null) p.w = Math.max(0.1, num('x', p.w));
+        if (pending.y != null) p.h = Math.max(0.1, num('y', p.h));
+        if (pending.z != null) p.d = Math.max(0.1, num('z', p.d));
+      } else if (shape === 'cylinder' || shape === 'cone') {
+        if (pending.x != null) p.db = Math.max(0.1, num('x', p.db || p.d));
+        if (pending.y != null) p.h = Math.max(0.1, num('y', p.h));
+        if (pending.z != null) p.dt = Math.max(0.1, num('z', p.dt || p.db || p.d));
+      } else if (shape === 'sphere') {
+        var nd = Number(p.d || 10);
+        if (pending.x != null) nd = Math.max(0.1, num('x', nd));
+        if (pending.y != null) nd = Math.max(0.1, num('y', nd));
+        if (pending.z != null) nd = Math.max(0.1, num('z', nd));
+        p.d = nd;
+      } else if (shape === 'text') {
+        if (pending.x != null) p.cw = Math.max(0.1, num('x', p.cw || 8));
+        if (pending.y != null) p.ch = Math.max(0.1, num('y', p.ch || 8));
+        if (pending.z != null) p.t = Math.max(0.1, num('z', p.t || 4));
+        if (pending.thread != null) p.slots = Math.max(1, Math.round(num('thread', p.slots || 15)));
+        if (pending.shank != null) p.fill = Math.max(0, Math.min(100, num('shank', p.fill != null ? p.fill : 100)));
+        if (tp.text != null) p.text = String(tp.text);
+        if (tp.cw != null) p.cw = Math.max(0.1, Number(tp.cw) || p.cw);
+        if (tp.ch != null) p.ch = Math.max(0.1, Number(tp.ch) || p.ch);
+        if (tp.t != null) p.t = Math.max(0.1, Number(tp.t) || p.t);
+      } else if (isScrew) {
+        if (pending.x != null) p.d = Math.max(0.5, num('x', p.d));
+        if (pending.z != null) p.headAF = Math.max(1, num('z', p.headAF));
+        if (pending.extra != null) p.headH = Math.max(0.5, num('extra', p.headH || 4));
+        if (pending.thread != null) p.threadLen = Math.max(0, num('thread', p.threadLen != null ? p.threadLen : p.L));
+        if (pending.shank != null) p.shankLen = Math.max(0, num('shank', p.shankLen || 0));
+        if (pending.y != null) {
+          var L = Math.max(0.5, num('y', p.L || 20));
+          p.L = L;
+          if (pending.thread == null && pending.shank == null) {
+            if (p.fullThread !== false) { p.threadLen = L; p.shankLen = 0; }
+          }
+        }
+        if (pending.thread != null || pending.shank != null) {
+          p.L = Math.max(0.5, Number(p.threadLen || 0) + Number(p.shankLen || 0));
+        }
+        p.fullThread = (Number(p.shankLen || 0) < 0.05);
+      } else {
+        return;
+      }
+      var geo = null;
+      var fake = { kind: 'prim', shape: shape, params: p };
+      if (typeof geometryFromRecipeTree === 'function') geo = geometryFromRecipeTree(fake);
+      if (!geo && (shape === 'box' || shape === 'cube')) geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+      if (!geo && shape === 'sphere') geo = new THREE.SphereGeometry(p.d / 2, getSeg(), Math.max(12, (getSeg()/2)|0));
+      if (!geo && (shape === 'cylinder' || shape === 'cone')) geo = new THREE.CylinderGeometry((p.dt||p.db)/2, (p.db||p.d)/2, p.h, getSeg());
+      if (!geo && shape === 'text' && typeof buildExtrudedTextGeometry === 'function') {
+        geo = buildExtrudedTextGeometry(p.text || 'A', p.cw || 8, p.ch || 8, p.t || 4, p.slots || 15, p.fill != null ? p.fill : 100);
+      }
+      if (!geo && isScrew) {
+        geo = (Math.round(p.mode) === 2 || Math.round(p.mode) === 4) ? buildNutGeometry(p) : buildScrewGeometry(p);
+      }
+      if (!geo) return;
+      if (typeof normalizeGeometryBottomOrigin === 'function') normalizeGeometryBottomOrigin(geo);
+      var prevP = selected.position.clone();
+      var prevQ = selected.quaternion.clone();
+      var prevS = selected.scale.clone();
+      if (selected.geometry) selected.geometry.dispose();
+      selected.geometry = geo;
+      selected.position.copy(prevP);
+      selected.quaternion.copy(prevQ);
+      selected.scale.copy(prevS);
+      selected.updateMatrixWorld(true);
+      if (selectionBox) updateSelectionVisual();
+    } catch (ePrev) {
+      console.warn('preview', ePrev);
+    }
+  }
+
+  function confirmAndCommitBaseParams() {
+    var dirty = window.__baseParamDirty || {};
+    var tdirty = window.__textParamDirty || {};
+    var any = false;
+    for (var k in dirty) if (dirty[k]) any = true;
+    for (var tk in tdirty) if (tdirty[tk]) any = true;
+    if (!any) {
+      toast('沒有未套用的參數修改');
+      return false;
+    }
+    var ok = window.confirm('警告：現在正進行修改原有參數。\n\n是否套用這些修改？\n\n按「確定」套用，按「取消」還原預覽。');
+    if (!ok) {
+      // 取消：用 recipe 還原幾何，清 pending
+      try {
+        var r0 = selected.userData.recipe;
+        if (r0) {
+          var geo0 = null;
+          if (typeof geometryFromRecipeTree === 'function') geo0 = geometryFromRecipeTree(r0);
+          if (geo0) {
+            if (typeof normalizeGeometryBottomOrigin === 'function') normalizeGeometryBottomOrigin(geo0);
+            var pp = selected.position.clone();
+            var pq = selected.quaternion.clone();
+            var ps = selected.scale.clone();
+            if (selected.geometry) selected.geometry.dispose();
+            selected.geometry = geo0;
+            selected.position.copy(pp);
+            selected.quaternion.copy(pq);
+            selected.scale.copy(ps);
+            selected.userData.origExtrudeGeo = geo0.clone();
+            selected.updateMatrixWorld(true);
+            if (selectionBox) updateSelectionVisual();
+          }
+        }
+      } catch (eR) {}
+      window.__baseParamPending = null;
+      window.__baseParamDirty = {};
+      window.__textParamPending = null;
+      window.__textParamDirty = {};
+      updateExtrudeReadout(null, 0);
+      updateDocTitle('已取消套用');
+      toast('已取消並還原');
+      return false;
+    }
+    if (window.__textParamPending) {
+      window.__baseParamPending = window.__baseParamPending || {};
+      var tp2 = window.__textParamPending;
+      if (tp2.cw != null) window.__baseParamPending.x = Number(tp2.cw);
+      if (tp2.ch != null) window.__baseParamPending.y = Number(tp2.ch);
+      if (tp2.t != null) window.__baseParamPending.z = Number(tp2.t);
+    }
+    var result = commitBaseParamsFromPending();
+    window.__textParamDirty = {};
+    window.__textParamPending = null;
+    return result;
+  }
+
+function commitBaseParamsFromPending() {
     if (!selected) { toast('請先選取物件'); return false; }
     var r = selected.userData.recipe;
     if (!r) { toast('此物件無參數可改'); return false; }
@@ -6727,6 +7012,18 @@ var btnMicro = document.getElementById('btnMicroNudge');
       if (pending.x != null) p.w = Math.max(0.1, num('x', p.w));
       if (pending.y != null) p.h = Math.max(0.1, num('y', p.h));
       if (pending.z != null) p.d = Math.max(0.1, num('z', p.d));
+    } else if (shape === 'text') {
+      if (pending.x != null) p.cw = Math.max(0.1, num('x', p.cw || 8));
+      if (pending.y != null) p.ch = Math.max(0.1, num('y', p.ch || 8));
+      if (pending.z != null) p.t = Math.max(0.1, num('z', p.t || 4));
+      if (pending.thread != null) p.slots = Math.max(1, Math.round(num('thread', p.slots || 15)));
+      if (pending.shank != null) p.fill = Math.max(0, Math.min(100, num('shank', p.fill != null ? p.fill : 100)));
+      // 文字內容
+      var tp = window.__textParamPending || {};
+      if (tp.text != null) p.text = String(tp.text);
+      if (tp.cw != null) p.cw = Math.max(0.1, Number(tp.cw) || p.cw);
+      if (tp.ch != null) p.ch = Math.max(0.1, Number(tp.ch) || p.ch);
+      if (tp.t != null) p.t = Math.max(0.1, Number(tp.t) || p.t);
     } else if (shape === 'cylinder' || shape === 'cone') {
       if (pending.x != null) p.db = Math.max(0.1, num('x', p.db || p.d));
       if (pending.y != null) p.h = Math.max(0.1, num('y', p.h));
@@ -6777,6 +7074,9 @@ var btnMicro = document.getElementById('btnMicroNudge');
       if (!geo && (shape === 'box' || shape === 'cube')) geo = new THREE.BoxGeometry(p.w, p.h, p.d);
       if (!geo && shape === 'sphere') geo = new THREE.SphereGeometry(p.d / 2, getSeg(), Math.max(12, (getSeg()/2)|0));
       if (!geo && (shape === 'cylinder' || shape === 'cone')) geo = new THREE.CylinderGeometry((p.dt||p.db)/2, (p.db||p.d)/2, p.h, getSeg());
+      if (!geo && shape === 'text' && typeof buildExtrudedTextGeometry === 'function') {
+        geo = buildExtrudedTextGeometry(p.text || 'A', p.cw || 8, p.ch || 8, p.t || 4, p.slots || 15, p.fill != null ? p.fill : 100);
+      }
       if (!geo && isScrew) {
         geo = (Math.round(p.mode) === 2 || Math.round(p.mode) === 4) ? buildNutGeometry(p) : buildScrewGeometry(p);
       }
@@ -6811,6 +7111,14 @@ var btnMicro = document.getElementById('btnMicroNudge');
       if (selectionBox) updateSelectionVisual();
       if (typeof syncPanelToObject === 'function') syncPanelToObject(selected);
       updateExtrudeReadout(null, 0);
+      var titleBits = [];
+      if (shape === 'text') titleBits.push('文字「' + (p.text || '').slice(0, 12) + '」');
+      else if (isScrew) titleBits.push('螺絲 M' + (p.d || '') + ' L' + (p.L || ''));
+      else titleBits.push(shape || '物件');
+      if (typeof exitExtrudeMode === 'function' && extrudeMode) {
+        try { exitExtrudeMode(); } catch (eX2) {}
+      }
+      updateDocTitle('已套用 ' + titleBits.join(' '));
       toast('已套用原有參數（拉伸已重置）');
       return true;
     } catch (eC) {
@@ -7011,21 +7319,23 @@ function updateExtrudeReadout(axis, dist) {
         toast('已重置 ' + k + ' 至建模原值');
       });
     });
-    // 原有參數：選軸 + ± + 直接輸入
+    // 原有參數：選軸 + 左右統一 ± + 直接輸入
     ro.querySelectorAll('[data-base-select]').forEach(function(btn) {
       btn.addEventListener('click', function(ev) {
         ev.preventDefault();
         window.__baseParamAxis = btn.getAttribute('data-base-select') || 'x';
         updateExtrudeReadout(null, 0);
+        updateDocTitle('選取參數 ' + window.__baseParamAxis);
       });
     });
-    ro.querySelectorAll('[data-base-axis]').forEach(function(btn) {
+    ro.querySelectorAll('[data-base-side]').forEach(function(btn) {
       btn.addEventListener('click', function(ev) {
         ev.preventDefault();
-        var axis = btn.getAttribute('data-base-axis');
-        var dir = parseInt(btn.getAttribute('data-base-dir'), 10) || 1;
-        window.__baseParamAxis = axis;
+        var dir = parseInt(btn.getAttribute('data-base-side'), 10) || 1;
+        var axis = window.__baseParamAxis || 'x';
         applyBaseParamDelta(axis, dir);
+        previewBaseParamsLive();
+        updateDocTitle((dir > 0 ? '+' : '−') + ' ' + axis);
       });
     });
     ro.querySelectorAll('[data-base-input]').forEach(function(inp) {
@@ -7044,6 +7354,8 @@ function updateExtrudeReadout(axis, dist) {
         inp.style.borderColor = '#ffe066';
         inp.style.color = '#ffe066';
         inp.style.fontWeight = '700';
+        previewBaseParamsLive();
+        updateDocTitle('預覽 ' + key + '=' + window.__baseParamPending[key]);
       });
       inp.addEventListener('change', function() {
         var key = inp.getAttribute('data-base-input');
@@ -7055,17 +7367,50 @@ function updateExtrudeReadout(axis, dist) {
         window.__baseParamPending[key] = v;
         window.__baseParamDirty[key] = true;
         inp.value = v.toFixed(1);
+        previewBaseParamsLive();
       });
     });
+    // 文字規格輸入
+    ro.querySelectorAll('[data-text-input]').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        var key = inp.getAttribute('data-text-input');
+        if (!window.__textParamPending) window.__textParamPending = {};
+        if (!window.__textParamDirty) window.__textParamDirty = {};
+        if (key === 'text') {
+          window.__textParamPending.text = inp.value;
+        } else {
+          var v = parseFloat(inp.value);
+          if (!isFinite(v) || v < 0) v = 0;
+          window.__textParamPending[key] = Math.round(v * 10) / 10;
+        }
+        window.__textParamDirty[key] = true;
+        // 同步到 base pending（字寬/高/厚）
+        if (key === 'cw') { window.__baseParamPending = window.__baseParamPending || {}; window.__baseParamPending.x = window.__textParamPending.cw; window.__baseParamDirty = window.__baseParamDirty || {}; window.__baseParamDirty.x = true; }
+        if (key === 'ch') { window.__baseParamPending = window.__baseParamPending || {}; window.__baseParamPending.y = window.__textParamPending.ch; window.__baseParamDirty = window.__baseParamDirty || {}; window.__baseParamDirty.y = true; }
+        if (key === 't') { window.__baseParamPending = window.__baseParamPending || {}; window.__baseParamPending.z = window.__textParamPending.t; window.__baseParamDirty = window.__baseParamDirty || {}; window.__baseParamDirty.z = true; }
+        inp.style.background = '#3b2f00';
+        inp.style.borderColor = '#ffe066';
+        inp.style.color = '#ffe066';
+        inp.style.fontWeight = '700';
+        updateDocTitle('改文字 ' + key);
+        previewBaseParamsLive();
+      });
+    });
+
     var b = document.getElementById('btnExtrudeFacesApply');
     if (b) b.addEventListener('click', function() {
-      // 先套用原有參數（若有改動），再套用拉伸面
       var dirty = window.__baseParamDirty || {};
+      var tdirty = window.__textParamDirty || {};
       var any = false;
       for (var k in dirty) if (dirty[k]) any = true;
-      if (any) commitBaseParamsFromPending();
+      for (var tk in tdirty) if (tdirty[tk]) any = true;
+      if (any) {
+        confirmAndCommitBaseParams();
+      }
       applyExtrudeFacesFromReadout();
+      updateDocTitle('套用完成');
     });
+
     var b2 = document.getElementById('btnExtrudeToggle2');
     if (b2) {
       b2.classList.toggle('primary', !!extrudeMode);
@@ -7191,6 +7536,10 @@ function updateExtrudeReadout(axis, dist) {
     selected.updateMatrixWorld(true);
     if (selectionBox) updateSelectionVisual();
     if (typeof syncPanelToObject === 'function') syncPanelToObject(selected);
+    // 套用後退出拉伸模式
+    if (typeof exitExtrudeMode === 'function' && extrudeMode) {
+      try { exitExtrudeMode(); } catch (eX) {}
+    }
     updateExtrudeReadout(null, 0);
     toast('已套用');
   }
@@ -7740,6 +8089,16 @@ function updateExtrudeReadout(axis, dist) {
     syncMicroUi();
   })();
 
+  (function setupApplyModsBtn() {
+    var btn = document.getElementById('btnApplyMods');
+    if (!btn) return;
+    btn.addEventListener('click', function(ev) {
+      ev.preventDefault();
+      confirmAndCommitBaseParams();
+    });
+  })();
+
+
   (function setupExtrudeUI() {
     var btn = document.getElementById('btnExtrudeToggle');
     if (btn) {
@@ -8033,7 +8392,7 @@ function updateExtrudeReadout(axis, dist) {
       mesh.userData.recipe = {
         kind: 'mesh',
         stlBase64: arrayBufferToBase64(arrayBuffer),
-        color: '#63b8ff',
+        color: randomObjectColor(),
         transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
       };
     } catch (e) {
@@ -8401,7 +8760,7 @@ function updateExtrudeReadout(axis, dist) {
       var geo = buildExtrudedTextGeometry(str, sz, sz, th, Math.max(15, str.length), globalFillDensity);
       if (geo) {
         var mesh = new THREE.Mesh(geo, makeMaterial(0x63b8ff));
-        setRecipe(mesh, { kind: 'prim', shape: 'text', params: { text: str, cw: sz, ch: sz, t: th, slots: Math.max(15, str.length), fill: globalFillDensity }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+        setRecipe(mesh, { kind: 'prim', shape: 'text', params: { text: str, cw: sz, ch: sz, t: th, slots: Math.max(15, str.length), fill: globalFillDensity }, color: defaultColorForShape('text'), transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
         placeObjectAtOriginBottom(mesh);
         addObject(mesh, 'SCAD文字 ' + str.slice(0, 8));
         added++;
@@ -8412,7 +8771,7 @@ function updateExtrudeReadout(axis, dist) {
       var w = parseFloat(m[1]), h = parseFloat(m[2]), d = parseFloat(m[3]);
       var g = new THREE.BoxGeometry(w, h, d);
       var mesh2 = new THREE.Mesh(g, makeMaterial(0x63b8ff));
-      setRecipe(mesh2, { kind: 'prim', shape: 'box', params: { w: w, h: h, d: d }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+      setRecipe(mesh2, { kind: 'prim', shape: 'box', params: { w: w, h: h, d: d }, color: defaultColorForShape('box'), transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
       placeObjectAtOriginBottom(mesh2);
       addObject(mesh2, 'SCAD立方體');
       added++;
@@ -8422,7 +8781,7 @@ function updateExtrudeReadout(axis, dist) {
       var rd = parseFloat(m[1]);
       var g3 = new THREE.SphereGeometry(rd, 32, 24);
       var mesh3 = new THREE.Mesh(g3, makeMaterial(0x63b8ff));
-      setRecipe(mesh3, { kind: 'prim', shape: 'sphere', params: { d: rd * 2 }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+      setRecipe(mesh3, { kind: 'prim', shape: 'sphere', params: { d: rd * 2 }, color: defaultColorForShape('sphere'), transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
       placeObjectAtOriginBottom(mesh3);
       addObject(mesh3, 'SCAD球體');
       added++;
@@ -8432,7 +8791,7 @@ function updateExtrudeReadout(axis, dist) {
       var hh = parseFloat(m[1]), r1 = parseFloat(m[2]), r2 = parseFloat(m[3]);
       var g4 = new THREE.CylinderGeometry(r2, r1, hh, 32);
       var mesh4 = new THREE.Mesh(g4, makeMaterial(0x63b8ff));
-      setRecipe(mesh4, { kind: 'prim', shape: 'cylinder', params: { h: hh, topD: r2 * 2, botD: r1 * 2 }, color: '#63b8ff', transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
+      setRecipe(mesh4, { kind: 'prim', shape: 'cylinder', params: { h: hh, topD: r2 * 2, botD: r1 * 2 }, color: defaultColorForShape('cylinder'), transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 } });
       placeObjectAtOriginBottom(mesh4);
       addObject(mesh4, 'SCAD圓柱');
       added++;
@@ -9835,6 +10194,11 @@ function updateExtrudeReadout(axis, dist) {
       : '單位與模型一致（通常為 mm）。位置移動會吸附 0.1 格。';
     appendColorAndHint(container, cylHint);
 
+    // 預設顏色依形狀
+    var dimC = document.getElementById('dimColor');
+    if (dimC && typeof defaultColorForShape === 'function') {
+      dimC.value = defaultColorForShape(type);
+    }
     var modal = document.getElementById('dimModal');
     if (modal) {
       modal.classList.add('open');
@@ -10417,7 +10781,7 @@ function updateExtrudeReadout(axis, dist) {
       kind: 'extrude',
       points: pts2,
       height: height,
-      color: '#63b8ff',
+      color: randomObjectColor(),
       transform: { p: [0, 0, 0], r: [0, 0, 0], s: 1 }
     });
     placeObjectAtOriginBottom(mesh);
