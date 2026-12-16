@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 修改原有參數</title>
+<title>STL 編輯器 · 實體顯示 · 線段FDM</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -318,6 +318,31 @@
   /* ===================================================== */
   /* 手機 / 平板：面板改為底部抽屜 */
   /* ===================================================== */
+  /* 橫屏：確保工具列可見 */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #toolbar {
+      flex: 0 0 auto;
+      min-height: 42px;
+      max-height: 46px;
+      padding-top: max(4px, env(safe-area-inset-top));
+      padding-bottom: 4px;
+      z-index: 80;
+      position: relative;
+    }
+    #toolbar .btn {
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    #toolbar .btn .label { font-size: 12px; }
+    #toolbar .btn svg { width: 16px; height: 16px; }
+    #view { min-height: 0; flex: 1 1 auto; }
+    #panel {
+      max-height: 48vh;
+      min-height: 28vh;
+    }
+  }
+
   @media (max-width:760px){
     #panel{
       top:auto; left:0; right:0; bottom:0; width:auto;
@@ -1300,8 +1325,14 @@
           <span style="font-size:11px;color:var(--muted);">開啟後全場以線框顯示</span>
         </div>
 
-        <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);">內部填充（FDM・層高 0.2mm）</div>
-        <div id="fillLayerInfo" style="font-size:12px;color:#ffe066;font-weight:600;margin-bottom:6px;">層數：—（請先套用填充）</div>
+        <div style="font-size:12px;font-weight:600;margin:8px 0 6px;color:var(--text);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label class="switch" style="font-weight:600;">
+            <input type="checkbox" id="fdmFillOn"> 模擬FDM填充
+          </label>
+          <span style="font-size:11px;color:var(--muted);font-weight:400;">預設關閉・線段模式（同線框）</span>
+        </div>
+        <div id="fdmFillControls" style="opacity:0.45;pointer-events:none;">
+        <div id="fillLayerInfo" style="font-size:12px;color:#ffe066;font-weight:600;margin-bottom:6px;">層數：—（請先剔選並套用）</div>
         <div id="fillProgressBarWrap" style="display:none;margin-bottom:8px;">
           <div style="height:8px;border-radius:4px;background:#1a2230;overflow:hidden;">
             <div id="fillProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#3b82f6,#60a5fa);transition:width 0.1s;"></div>
@@ -1321,7 +1352,8 @@
           <button type="button" class="btn align-btn fill-den-btn" data-fill="75">75%</button>
           <button type="button" class="btn align-btn fill-den-btn primary" data-fill="100">100%</button>
         </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">實體薄牆填充（非 Line）。三角=等邊三角網；格線=井字格；蜂巢=六角無雙壁。外殼半透明、填充實色。含75%。100%=實心。</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">以線段繪製（同全圖線框），唔再用 0.2mm 實體薄牆，避免爆 RAM。須先剔選「模擬FDM填充」。</div>
+        </div><!-- /fdmFillControls -->
       </section>
 
       <!-- 布林運算 (合併 / 相減) -->
@@ -1460,7 +1492,14 @@
 </div>
 
 <!-- 引入核心庫 (使用 r137 穩定版) -->
-<script src="https://unpkg.com/three@0.137.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.137.0/build/three.min.js">
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') {
+      if (typeof requestRender === 'function') requestRender('visible');
+    }
+  });
+
+</script>
 <script src="https://unpkg.com/three@0.137.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://unpkg.com/three@0.137.0/examples/js/loaders/STLLoader.js"></script>
 <script src="https://unpkg.com/three@0.137.0/examples/js/loaders/FontLoader.js"></script>
@@ -2031,12 +2070,16 @@ var btnEdit = document.getElementById('btnEdit');
     elWireAll.addEventListener('change', function() {
       var on = !!elWireAll.checked;
       objects.forEach(function(obj) {
-        if (!obj || !obj.material) return;
-        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach(function(m) {
-          if (!m) return;
-          m.wireframe = on;
-          m.needsUpdate = true;
+        if (!obj) return;
+        obj.traverse(function(o) {
+          if (!o.isMesh || !o.material) return;
+          if (o.userData && o.userData.isInfill) return;
+          var mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(function(m) {
+            if (!m || !('wireframe' in m)) return;
+            m.wireframe = on;
+            m.needsUpdate = true;
+          });
         });
       });
       // 同步單物件線框勾選
@@ -2213,20 +2256,36 @@ var btnEdit = document.getElementById('btnEdit');
     target.visible = true;
     target.renderOrder = 2;
     target.traverse(function(ch) {
-      if (!ch.isMesh || ch.userData.isInfill) return;
+      if (!ch.isMesh || (ch.userData && ch.userData.isInfill)) return;
       if (ch.material) {
         var mats = Array.isArray(ch.material) ? ch.material : [ch.material];
         mats.forEach(function(mat) {
-          mat.transparent = false;
-          mat.opacity = 1;
-          mat.depthWrite = true;
+          // FDM 時外殼用線框外框，方便睇輪廓
+          mat.transparent = true;
+          mat.opacity = 0.85;
+          mat.depthWrite = false;
           mat.depthTest = true;
-          mat.wireframe = false;
+          mat.wireframe = true;
           mat.side = THREE.DoubleSide;
           mat.needsUpdate = true;
         });
       }
+      // 額外加一層 Edges 外框（更清晰）
+      if (ch.geometry && !ch.userData.__edgeLines) {
+        try {
+          var edges = new THREE.EdgesGeometry(ch.geometry, 30);
+          var eMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+          var eLines = new THREE.LineSegments(edges, eMat);
+          eLines.name = '__shell_edges__';
+          eLines.userData.isShellEdges = true;
+          ch.add(eLines);
+          ch.userData.__edgeLines = eLines;
+        } catch (eE) {}
+      } else if (ch.userData.__edgeLines) {
+        ch.userData.__edgeLines.visible = true;
+      }
     });
+    if (typeof requestRender === 'function') requestRender('shell');
   }
 
   function restoreSolidGeometry(target) {
@@ -2352,8 +2411,9 @@ var btnEdit = document.getElementById('btnEdit');
       layers = 400;
     }
 
-    var geos = [];
-    var pad = Math.max(0.05, wallT * 0.15); // 外框貼近原模
+    // 線段模式（同全圖線框）：唔再生實體 Box；無限段數上限
+    var linePos = [];
+    var pad = Math.max(0.05, wallT * 0.15);
     var xMin = bb.min.x + pad, xMax = bb.max.x - pad;
     var zMin = bb.min.z + pad, zMax = bb.max.z - pad;
 
@@ -2362,18 +2422,18 @@ var btnEdit = document.getElementById('btnEdit');
     }
 
     function addSeg(y, sx, sz, ex, ez, width) {
-      width = width || lineW;
       var segLen = Math.hypot(ex - sx, ez - sz);
       if (segLen < 0.12) return;
-      var mx = (sx + ex) / 2;
-      var mz = (sz + ez) / 2;
-      var ang = Math.atan2(ez - sz, ex - sx);
-      var box = new THREE.BoxGeometry(segLen, layerH, width); // 每層線高 = 層高 0.2mm
-      var mat = new THREE.Matrix4();
-      var q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang);
-      mat.compose(new THREE.Vector3(mx, y, mz), q, new THREE.Vector3(1, 1, 1));
-      box.applyMatrix4(mat);
-      geos.push(box);
+      linePos.push(sx, y, sz, ex, y, ez);
+    }
+
+    function buildLineGeoFromPos() {
+      if (!linePos.length) return null;
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(linePos), 3));
+      g.userData = g.userData || {};
+      g.userData.isLineInfill = true;
+      return g;
     }
 
     function addSegmentsAlongLine(y, x0, z0, x1, z1, width) {
@@ -2523,11 +2583,11 @@ var btnEdit = document.getElementById('btnEdit');
     if (typeof onProgress !== 'function') {
       for (var li = 0; li < layers; li++) {
         fillOneLayer(li);
-        if (geos.length > 28000) break;
+        
       }
-      var merged = mergeBoxList(geos);
+      var merged = buildLineGeoFromPos();
       if (merged) {
-        merged.userData = { fdmLayers: layers, fdmLayerH: layerH, fdmPattern: pattern };
+        merged.userData = { fdmLayers: layers, fdmLayerH: layerH, fdmPattern: pattern, isLineInfill: true };
       }
       return merged;
     }
@@ -2559,14 +2619,14 @@ var btnEdit = document.getElementById('btnEdit');
           if (li < layers) {
             fillOneLayer(li);
             li++;
-            if (geos.length > 28000) li = layers;
+            
           }
           var cur = Math.min(li, layers);
           onProgress(cur, layers);
           // 畫面更新節流：減少 merge 造成卡頓
           if (typeof onBatch === 'function' && cur - lastVis >= VIS_EVERY && cur < layers) {
-            var slice = geos.slice(Math.max(0, geos.length - 80));
-            var part = mergeBoxList(slice, true);
+            // 線段模式：批次預覽用目前全部線（已設上限）
+            var part = buildLineGeoFromPos();
             if (part) onBatch(part, cur, layers);
             lastVis = cur;
           }
@@ -2575,10 +2635,10 @@ var btnEdit = document.getElementById('btnEdit');
           } else {
             var merged = null;
             try {
-              if (geos.length) merged = mergeBoxList(geos);
+              merged = buildLineGeoFromPos();
             } catch (e) { merged = null; }
             if (merged) {
-              merged.userData = { fdmLayers: layers, fdmLayerH: layerH, fdmPattern: pattern };
+              merged.userData = { fdmLayers: layers, fdmLayerH: layerH, fdmPattern: pattern, isLineInfill: true };
             }
             doneCb(merged);
           }
@@ -2646,7 +2706,16 @@ var btnEdit = document.getElementById('btnEdit');
   }
 
   var fillCancelFlag = false;
+  function isFdmFillEnabled() {
+    var el = document.getElementById('fdmFillOn');
+    return !!(el && el.checked);
+  }
+
   function applyFillDensityToAll(pct, pattern) {
+    if (!isFdmFillEnabled()) {
+      toast('請先剔選「模擬FDM填充」');
+      return 0;
+    }
     if (fillBusy) {
       fillCancelFlag = true;
       toast('停止目前填充，改為 ' + pct + '%…');
@@ -2789,12 +2858,19 @@ var btnEdit = document.getElementById('btnEdit');
             depthWrite: false, side: THREE.DoubleSide,
             polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2
           });
-          var infMesh2 = new THREE.Mesh(geoSync, mat2);
+          var lineMat2 = new THREE.LineBasicMaterial({
+            color: 0xffe066, transparent: true, opacity: 0.95,
+            depthWrite: false
+          });
+          var infMesh2 = (geoSync && geoSync.userData && geoSync.userData.isLineInfill)
+            ? new THREE.LineSegments(geoSync, lineMat2)
+            : new THREE.Mesh(geoSync, mat2);
           infMesh2.name = '__infill__';
           infMesh2.userData.isInfill = true;
           infMesh2.scale.set(0.92, 0.98, 0.92);
           item.target.add(infMesh2);
           item.target.userData.infillMesh = infMesh2;
+          if (typeof forceOuterShellVisible === 'function') forceOuterShellVisible(item.target);
         }
         totalDone++;
         nextTarget();
@@ -2807,12 +2883,13 @@ var btnEdit = document.getElementById('btnEdit');
       var outerMat0 = Array.isArray(item.target.material) ? item.target.material[0] : item.target.material;
       if (outerMat0) {
         outerMat0.transparent = true;
-        outerMat0.opacity = 0.35;
+        outerMat0.opacity = 0.85;
         outerMat0.depthWrite = false;
-        outerMat0.wireframe = false;
+        outerMat0.wireframe = true; // FDM 時保留外框
         outerMat0.side = THREE.DoubleSide;
         outerMat0.needsUpdate = true;
       }
+      if (typeof forceOuterShellVisible === 'function') forceOuterShellVisible(item.target);
       item.target.renderOrder = 0;
       item.target.visible = true;
 
@@ -2844,7 +2921,9 @@ var btnEdit = document.getElementById('btnEdit');
             infGroup.remove(ch);
             if (ch.geometry) try { ch.geometry.dispose(); } catch (e) {}
           }
-          var finalMesh = new THREE.Mesh(infGeo, infMat);
+          var finalMesh = (infGeo.userData && infGeo.userData.isLineInfill)
+            ? new THREE.LineSegments(infGeo, new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false }))
+            : new THREE.Mesh(infGeo, infMat);
           finalMesh.userData.isInfill = true;
           infGroup.add(finalMesh);
           item.target.userData.fdmLayers = infGeo.userData && infGeo.userData.fdmLayers;
@@ -2855,21 +2934,31 @@ var btnEdit = document.getElementById('btnEdit');
         var om = Array.isArray(item.target.material) ? item.target.material[0] : item.target.material;
         if (om) {
           om.transparent = true;
-          om.opacity = 0.35;
+          om.opacity = 0.85;
           om.depthWrite = false;
-          om.wireframe = false;
+          om.wireframe = true; // 外框
           om.needsUpdate = true;
         }
+        if (typeof forceOuterShellVisible === 'function') forceOuterShellVisible(item.target);
         item.target.updateMatrixWorld(true);
         totalDone++;
         nextTarget();
       }, function onBatch(partGeo, cur, total) {
-        // 即時加一批線到場景
+        // 即時加一批線到場景（線段模式）
         if (!partGeo) return;
-        var mesh = new THREE.Mesh(partGeo, infMat);
+        // 清舊批次，只保留最新預覽，避免 RAM 暴增
+        while (infGroup.children.length) {
+          var ch0 = infGroup.children[0];
+          infGroup.remove(ch0);
+          if (ch0.geometry) try { ch0.geometry.dispose(); } catch (e0) {}
+        }
+        var mesh = (partGeo.userData && partGeo.userData.isLineInfill)
+          ? new THREE.LineSegments(partGeo, new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, depthWrite: false }))
+          : new THREE.Mesh(partGeo, infMat);
         mesh.userData.isInfill = true;
         infGroup.add(mesh);
         item.target.updateMatrixWorld(true);
+        if (typeof requestRender === 'function') requestRender('fill-batch');
       });
     }
 
@@ -3549,9 +3638,17 @@ var btnMicro = document.getElementById('btnMicroNudge');
       controls.target.set(0, 0, 0);
       // 填充生成時若用家喺度轉視角，就讓出 CPU
       window.__userOrbiting = false;
-      controls.addEventListener('start', function() { window.__userOrbiting = true; });
+      controls.addEventListener('start', function() {
+        window.__userOrbiting = true;
+        if (typeof requestRender === 'function') requestRender('orbit');
+      });
       controls.addEventListener('end', function() {
         window.__userOrbiting = false;
+        if (typeof dampingFramesLeft !== 'undefined') dampingFramesLeft = 45;
+        if (typeof requestRender === 'function') requestRender('orbit');
+      });
+      controls.addEventListener('change', function() {
+        if (typeof requestRender === 'function') requestRender('orbit');
       });
 
       scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.05));
@@ -3633,11 +3730,57 @@ var btnMicro = document.getElementById('btnMicroNudge');
     }
   }
 
+  // -------- 按需渲染（省 GPU）--------
+  var needsRender = true;
+  var renderLoopRunning = false;
+  var dampingFramesLeft = 0;
+  var __previewDebounceTimer = null;
+
+  function requestRender(reason) {
+    needsRender = true;
+    if (reason === 'orbit') dampingFramesLeft = Math.max(dampingFramesLeft, 30);
+    ensureRenderLoop();
+  }
+
+  function ensureRenderLoop() {
+    if (renderLoopRunning) return;
+    renderLoopRunning = true;
+    requestAnimationFrame(renderTick);
+  }
+
+  function renderTick() {
+    renderLoopRunning = false;
+    var orbiting = !!window.__userOrbiting;
+    if (controls) {
+      try { controls.update(); } catch (eC) {}
+    }
+    var shouldDraw = needsRender || orbiting || dampingFramesLeft > 0;
+    if (shouldDraw) {
+      if (selectionBox && selected) {
+        try { updateSelectionVisual(); } catch (eS) {}
+      }
+      if (renderer && scene && camera) {
+        try { renderer.render(scene, camera); } catch (eR) {}
+      }
+      needsRender = false;
+      if (dampingFramesLeft > 0) dampingFramesLeft--;
+    }
+    if (orbiting || dampingFramesLeft > 0 || needsRender) {
+      ensureRenderLoop();
+    }
+  }
+
   function animate() {
-    requestAnimationFrame(animate);
-    if (controls) controls.update();
-    if (selectionBox) updateSelectionVisual();
-    if (renderer && scene && camera) renderer.render(scene, camera);
+    requestRender('animate');
+  }
+
+  function debouncePreviewBaseParams() {
+    if (__previewDebounceTimer) clearTimeout(__previewDebounceTimer);
+    __previewDebounceTimer = setTimeout(function() {
+      __previewDebounceTimer = null;
+      if (typeof previewBaseParamsLive === 'function') previewBaseParamsLive();
+      requestRender('preview');
+    }, 120);
   }
 
   function onResize() {
@@ -3647,8 +3790,10 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (!w || !h) return;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // 限制像素比，減 GPU 負擔
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(w, h, false);
+    if (typeof requestRender === 'function') requestRender('resize');
   }
   if (window.ResizeObserver) new ResizeObserver(onResize).observe(viewport);
   window.addEventListener('resize', onResize);
@@ -4751,10 +4896,73 @@ var btnMicro = document.getElementById('btnMicroNudge');
   }
 
 
-  function makeMaterial(color) {
+  
+  var SHAPE_COLORS = {
+    box: '#4A90D9',
+    cube: '#4A90D9',
+    sphere: '#2ECC71',
+    cylinder: '#9B59B6',
+    cone: '#9B59B6',
+    screw: '#FFD100',
+    nut: '#FFD100',
+    torus: '#E67E22',
+    plane: '#7F8C8D',
+    text: '#F39C12'
+  };
+  var SCREW_YELLOW = '#FFD100';
+
+  function defaultColorForShape(type) {
+    if (!type) return '#4A90D9';
+    var t = String(type).toLowerCase();
+    if (SHAPE_COLORS[t]) return SHAPE_COLORS[t];
+    if (t.indexOf('screw') >= 0 || t.indexOf('nut') >= 0) return SCREW_YELLOW;
+    return '#4A90D9';
+  }
+
+  function randomObjectColor() {
+    var hue = 0;
+    for (var tries = 0; tries < 12; tries++) {
+      hue = Math.floor(Math.random() * 360);
+      if (hue < 40 || hue > 70) break;
+    }
+    var sat = 55 + Math.floor(Math.random() * 30);
+    var light = 45 + Math.floor(Math.random() * 20);
+    return hslToHex(hue, sat, light);
+  }
+
+  function hslToHex(h, s, l) {
+    s /= 100; l /= 100;
+    var c0 = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c0 * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c0 / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c0; g = x; }
+    else if (h < 120) { r = x; g = c0; }
+    else if (h < 180) { g = c0; b = x; }
+    else if (h < 240) { g = x; b = c0; }
+    else if (h < 300) { r = x; b = c0; }
+    else { r = c0; b = x; }
+    function hex(v) {
+      var n = Math.round((v + m) * 255);
+      var s2 = n.toString(16);
+      return s2.length < 2 ? '0' + s2 : s2;
+    }
+    return '#' + hex(r) + hex(g) + hex(b);
+  }
+
+function makeMaterial(color) {
     if (color === undefined) color = 0x63b8ff;
+    var wire = false;
+    try {
+      var el = document.getElementById('wireAll');
+      if (el) wire = !!el.checked;
+    } catch (eW) { wire = false; }
     return new THREE.MeshStandardMaterial({
-      color: color, metalness: 0.18, roughness: 0.55, side: THREE.DoubleSide
+      color: color, metalness: 0.18, roughness: 0.55, side: THREE.DoubleSide,
+      wireframe: wire,
+      opacity: 1,
+      transparent: false,
+      depthWrite: true
     });
   }
 
@@ -5534,6 +5742,20 @@ var btnMicro = document.getElementById('btnMicroNudge');
     if (!scene) { toast('3D 引擎無法啟動'); return; }
 
     obj.userData.name = uniqueObjectName(name || '物件');
+    // 載入時不透明度一律 1（實體）
+    try {
+      obj.traverse(function(o) {
+        if (!o.isMesh || !o.material) return;
+        var ms = Array.isArray(o.material) ? o.material : [o.material];
+        ms.forEach(function(m) {
+          if (!m) return;
+          m.opacity = 1;
+          m.transparent = false;
+          m.depthWrite = true;
+          m.needsUpdate = true;
+        });
+      });
+    } catch (eOp) {}
     objects.push(obj);
     scene.add(obj);
     applyClipToObject(obj);
@@ -6218,6 +6440,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
       });
     });
     if (selected.userData.recipe) selected.userData.recipe.color = color;
+    if (typeof requestRender === 'function') requestRender('material');
   }
 
   function applyClipToObject(obj) {
@@ -6731,7 +6954,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
   
   function updateDocTitle(msg) {
     try {
-      var base = 'STL 編輯器';
+      var base = 'STL 編輯器 · 線框外框 · 線段FDM';
       if (!msg) { document.title = base; return; }
       document.title = base + ' · ' + String(msg).slice(0, 48);
     } catch (eT) {}
@@ -6850,7 +7073,8 @@ function applyBaseParamDelta(axis, dir) {
       var on = b.getAttribute('data-base-select') === axis;
       b.classList.toggle('primary', on);
     });
-    if (typeof previewBaseParamsLive === 'function') previewBaseParamsLive();
+    if (typeof debouncePreviewBaseParams === 'function') debouncePreviewBaseParams();
+    else if (typeof previewBaseParamsLive === 'function') previewBaseParamsLive();
     if (typeof updateDocTitle === 'function') updateDocTitle((dir > 0 ? '+' : '−') + ' ' + axis + '=' + cur);
   }
 
@@ -6945,6 +7169,7 @@ function applyBaseParamDelta(axis, dir) {
       selected.scale.copy(prevS);
       selected.updateMatrixWorld(true);
       if (selectionBox) updateSelectionVisual();
+      if (typeof requestRender === 'function') requestRender('preview');
     } catch (ePrev) {
       console.warn('preview', ePrev);
     }
@@ -7381,7 +7606,8 @@ function updateExtrudeReadout(axis, dist) {
         inp.style.borderColor = '#ffe066';
         inp.style.color = '#ffe066';
         inp.style.fontWeight = '700';
-        previewBaseParamsLive();
+        if (typeof debouncePreviewBaseParams === 'function') debouncePreviewBaseParams();
+        else previewBaseParamsLive();
         updateDocTitle('預覽 ' + key + '=' + window.__baseParamPending[key]);
       });
       inp.addEventListener('change', function() {
@@ -8119,7 +8345,38 @@ function updateExtrudeReadout(axis, dist) {
     syncMicroUi();
   })();
 
-  (function setupApplyModsBtn() {
+  
+  (function setupFdmFillToggle() {
+    var chk = document.getElementById('fdmFillOn');
+    var box = document.getElementById('fdmFillControls');
+    if (!chk) return;
+    function sync() {
+      var on = !!chk.checked;
+      if (box) {
+        box.style.opacity = on ? '1' : '0.45';
+        box.style.pointerEvents = on ? 'auto' : 'none';
+      }
+      if (!on) {
+        // 關閉時清除已有 infill mesh
+        if (typeof objects !== 'undefined' && objects && objects.length) {
+          objects.forEach(function(obj) {
+            if (obj && obj.userData && obj.userData.infillMesh) {
+              try {
+                obj.remove(obj.userData.infillMesh);
+                if (obj.userData.infillMesh.geometry) obj.userData.infillMesh.geometry.dispose();
+                obj.userData.infillMesh = null;
+              } catch (e) {}
+            }
+          });
+        }
+        if (typeof requestRender === 'function') requestRender('fdm-off');
+      }
+    }
+    chk.addEventListener('change', sync);
+    sync();
+  })();
+
+(function setupApplyModsBtn() {
     var btn = document.getElementById('btnApplyMods');
     if (!btn) return;
     btn.addEventListener('click', function(ev) {
@@ -10595,8 +10852,11 @@ function updateExtrudeReadout(axis, dist) {
     geo.computeVertexNormals();
 
     var colorEl = document.getElementById('dimColor');
-    var defaultColor = (type === 'screw') ? '#FFD100' : '#63b8ff'; // 香港車牌黃
+    var defaultColor = (typeof defaultColorForShape === 'function') ? defaultColorForShape(type) : ((type === 'screw') ? '#FFD100' : '#4A90D9');
     var color = colorEl && colorEl.value ? colorEl.value : defaultColor;
+    if (type !== 'screw' && color && String(color).toUpperCase() === '#FFD100') {
+      color = defaultColorForShape(type);
+    }
     if (geo) normalizeGeometryBottomOrigin(geo);
     var mesh = new THREE.Mesh(geo, makeMaterial(color));
 
