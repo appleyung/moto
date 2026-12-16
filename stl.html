@@ -1355,7 +1355,7 @@
           <button type="button" class="btn align-btn fill-den-btn" data-fill="75">75%</button>
           <button type="button" class="btn align-btn fill-den-btn primary" data-fill="100">100%</button>
         </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">以線段繪製（同全圖線框），唔再用 0.2mm 實體薄牆，避免爆 RAM。須先剔選「模擬FDM填充」。</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">線段模式：每層先畫貼邊外牆，再填內部；平分 100 層（可只渲染 20%）。須先剔選「模擬FDM填充」。</div>
         </div><!-- /fdmFillControls -->
       </section>
 
@@ -2400,13 +2400,13 @@ var btnEdit = document.getElementById('btnEdit');
     var y0 = bb.min.y;
     var y1 = bb.max.y;
     var height = y1 - y0;
-    if (height < FDM_LAYER_H * 2) return null;
+    if (height < 1e-4) return null;
 
-    // 徑向內縮（保護外殼曲線），唔影響層高起點
-    var wallT = Math.max(0.6, Math.min(1.5, Math.min(size.x, size.z) * 0.1));
+    // 貼邊策略：外牆貼輪廓；填充只內縮約 1 條線寬
+    // wallT = 外牆取樣格／外框厚度參考；lineW = 路徑線距參考
+    var lineW = 0.4; // 接近典型噴嘴線寬
+    var wallT = Math.max(lineW, Math.min(0.6, Math.min(size.x, size.z) * 0.02));
     var layerH = FDM_LAYER_H;
-    // 線寬約 0.4mm（接近 FDM 擠出線寬）
-    var lineW = 0.5; // 實體薄牆厚度（對應噴嘴擠出寬）
     // 面積密度：單向平行線 coverage ≈ lineW/spacing
     // 三角形三向網約乘 1.5～2（有重疊），目標 fillPct% 實心面積
     // spacing ≈ (lineW * k) / (fillPct/100)
@@ -2430,9 +2430,9 @@ var btnEdit = document.getElementById('btnEdit');
     // 供進度顯示
     var layerMeta = { fullLayers: fullLayers, renderLayers: layers, only20: only20, layerH: layerH };
 
-    // 線段模式（同全圖線框）：唔再生實體 Box；無限段數上限
+    // 線段模式：貼邊外牆 + 內部填充
     var linePos = [];
-    var pad = Math.max(0.05, wallT * 0.15);
+    var pad = 0.02; // 幾乎貼 bbox，實際貼邊靠 inside() 裁切
     var xMin = bb.min.x + pad, xMax = bb.max.x - pad;
     var zMin = bb.min.z + pad, zMax = bb.max.z - pad;
 
@@ -2458,7 +2458,7 @@ var btnEdit = document.getElementById('btnEdit');
     function addSegmentsAlongLine(y, x0, z0, x1, z1, width) {
       var len = Math.hypot(x1 - x0, z1 - z0);
       if (len < 0.01) return;
-      var steps = Math.max(2, Math.ceil(len / 0.55)); // 較疏取樣，加快生成
+      var steps = Math.max(4, Math.ceil(len / 0.35)); // 更密取樣，貼邊更準
       var inRun = false, runS = 0;
       var i, t, px, pz;
       for (i = 0; i <= steps; i++) {
@@ -2480,13 +2480,14 @@ var btnEdit = document.getElementById('btnEdit');
     }
 
     function addPerimeterWalls(y) {
-      var cell = Math.max(0.4, Math.min(wallT * 0.9, spacing * 0.45));
-      var nx = Math.max(4, Math.ceil((xMax - xMin) / cell));
-      var nz = Math.max(4, Math.ceil((zMax - zMin) / cell));
-      if (nx * nz > 8000) {
-        cell *= Math.sqrt((nx * nz) / 8000);
-        nx = Math.max(4, Math.ceil((xMax - xMin) / cell));
-        nz = Math.max(4, Math.ceil((zMax - zMin) / cell));
+      // 更細格點 → 外牆更貼真實截面輪廓
+      var cell = Math.max(0.25, Math.min(0.55, Math.min(size.x, size.z) / 80));
+      var nx = Math.max(8, Math.ceil((xMax - xMin) / cell));
+      var nz = Math.max(8, Math.ceil((zMax - zMin) / cell));
+      if (nx * nz > 20000) {
+        cell *= Math.sqrt((nx * nz) / 20000);
+        nx = Math.max(8, Math.ceil((xMax - xMin) / cell));
+        nz = Math.max(8, Math.ceil((zMax - zMin) / cell));
       }
       var dx = (xMax - xMin) / nx;
       var dz = (zMax - zMin) / nz;
@@ -2516,19 +2517,19 @@ var btnEdit = document.getElementById('btnEdit');
     }
 
     function fillOneLayer(li) {
-      // 由底部第 1 層開始：y = y0 + 0.1, 0.3, 0.5...（層高 0.2）
       var y = y0 + (li + 0.5) * layerH;
       if (y < y0 || y > y1) return;
-      // 徑向內縮避免穿出外殼；唔再跳過底部／頂部層
-      var ix0 = xMin + wallT, ix1 = xMax - wallT;
-      var iz0 = zMin + wallT, iz1 = zMax - wallT;
-      if (ix1 - ix0 < lineW * 2 || iz1 - iz0 < lineW * 2) {
-        // 極窄截面：仍嘗試用更小內縮
-        ix0 = xMin + lineW; ix1 = xMax - lineW;
-        iz0 = zMin + lineW; iz1 = zMax - lineW;
-      }
-      if (ix1 - ix0 < lineW || iz1 - iz0 < lineW) return;
+      // ① 先畫貼邊外牆（貼截面輪廓）
       try { addPerimeterWalls(y); } catch (ePer) {}
+      // ② 填充區只內縮約 1 條線寬，令填充貼近外牆
+      var inset = lineW * 1.05;
+      var ix0 = xMin + inset, ix1 = xMax - inset;
+      var iz0 = zMin + inset, iz1 = zMax - inset;
+      if (ix1 - ix0 < lineW * 2 || iz1 - iz0 < lineW * 2) {
+        ix0 = xMin + lineW * 0.5; ix1 = xMax - lineW * 0.5;
+        iz0 = zMin + lineW * 0.5; iz1 = zMax - lineW * 0.5;
+      }
+      if (ix1 - ix0 < lineW * 0.5 || iz1 - iz0 < lineW * 0.5) return;
       var x, z;
       if (pattern === 'grid') {
         // 網狀 Grid：0° + 90° 實體薄牆交叉 → 俯視正方形井字格
