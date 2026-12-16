@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 穩定建模版</title>
+<title>STL 瀏覽器 · 修改模組數據</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -894,6 +894,30 @@
       pointer-events: none;
     }
     .ex-face-block.is-disabled { opacity: 0.45; }
+  
+    .base-param-row {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      align-items: center; margin: 8px 0 6px;
+    }
+    .base-param-cell {
+      display: flex; align-items: center; gap: 3px;
+      flex: 1 1 30%; min-width: 100px;
+    }
+    .base-param-axis {
+      flex: 1 1 auto; min-height: 32px; padding: 4px 6px;
+      font-size: 12px; font-weight: 600;
+    }
+    .base-param-axis .base-param-lab {
+      display: block; font-size: 10px; font-weight: 400;
+      color: var(--muted); margin-top: 1px;
+    }
+    .base-param-pm { flex: 0 0 28px; min-height: 32px; }
+  
+    #btnEdit.active, #btnGrid.active {
+      background: var(--accent, #3b82f6);
+      border-color: #4b83ff;
+      color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -1799,10 +1823,14 @@ var btnEdit = document.getElementById('btnEdit');
     if (open) { panel.classList.add('open'); } else { panel.classList.remove('open'); }
     panel.setAttribute('aria-hidden', String(!open));
     btnEdit.setAttribute('aria-expanded', String(open));
-    // 不再自動移動相機／畫面，避免每次開編輯都上移
+    if (open) btnEdit.classList.add('active');
+    else btnEdit.classList.remove('active');
   }
   
   btnEdit.addEventListener('click', function() { setPanelOpen(!panel.classList.contains('open')); });
+  try {
+    if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) setPanelOpen(true);
+  } catch (e0) {}
   document.getElementById('panelClose').addEventListener('click', function() { setPanelOpen(false); });
 
   document.getElementById('btnUpload').addEventListener('click', function() { fileInput.click(); });
@@ -5498,11 +5526,19 @@ var btnMicro = document.getElementById('btnMicroNudge');
       );
       if (extrudeScrewState && extrudeScrewState.params) {
         var pp = extrudeScrewState.params;
-        if (!(obj.userData && obj.userData.extrudeDeltas && obj.userData.extrudeDeltas.thread != null)) {
-          extrudeFaceDeltas.thread = (pp.threadLen != null) ? Number(pp.threadLen) : (pp.L || 0);
+        var curTh = (pp.threadLen != null) ? Number(pp.threadLen) : (pp.L || 0);
+        var curSh = (pp.shankLen != null) ? Number(pp.shankLen) : 0;
+        // 0 且未標記 committed → 用建模參數（避免新建顯示 0.0）
+        var ud = obj.userData.extrudeDeltas || {};
+        if (ud.thread != null && (ud._threadCommitted || Number(ud.thread) > 0)) {
+          extrudeFaceDeltas.thread = Number(ud.thread);
+        } else {
+          extrudeFaceDeltas.thread = curTh;
         }
-        if (!(obj.userData && obj.userData.extrudeDeltas && obj.userData.extrudeDeltas.shank != null)) {
-          extrudeFaceDeltas.shank = (pp.shankLen != null) ? Number(pp.shankLen) : 0;
+        if (ud.shank != null && (ud._shankCommitted || Number(ud.shank) > 0 || pp.fullThread === false)) {
+          extrudeFaceDeltas.shank = Number(ud.shank);
+        } else {
+          extrudeFaceDeltas.shank = curSh;
         }
       }
       setTimeout(function() { updateExtrudeReadout(null, 0); }, 0);
@@ -6505,6 +6541,130 @@ var btnMicro = document.getElementById('btnMicroNudge');
   // 累積各面拉伸量（可顯示／之後可改）
   var extrudeFaceDeltas = { xp: 0, xm: 0, yp: 0, ym: 0, zp: 0, zm: 0, shaft: 0, head: 0, thread: 0, shank: 0 };
 
+  
+  // 目前選中嘅原參數軸（X/Y/Z 三選一）
+  window.__baseParamAxis = window.__baseParamAxis || 'x';
+
+  function getObjectBaseSize(obj) {
+    var out = { x: 0, y: 0, z: 0, labelX: 'X', labelY: 'Y', labelZ: 'Z' };
+    if (!obj) return out;
+    var r = obj.userData && obj.userData.recipe;
+    var p = (r && r.params) ? r.params : {};
+    var shape = r && (r.shape || r.kind);
+    if (shape === 'box' || shape === 'cube') {
+      out.x = Number(p.w || p.x || 0); out.y = Number(p.h || p.y || 0); out.z = Number(p.d || p.z || 0);
+      out.labelX = '寬'; out.labelY = '高'; out.labelZ = '深';
+    } else if (shape === 'cylinder' || shape === 'cone') {
+      out.x = Number(p.db || p.d || 0); out.y = Number(p.h || 0); out.z = Number(p.dt || p.db || p.d || 0);
+      out.labelX = '底徑'; out.labelY = '高'; out.labelZ = '頂徑';
+    } else if (shape === 'sphere') {
+      var sd = Number(p.d || 0);
+      out.x = out.y = out.z = sd;
+      out.labelX = out.labelY = out.labelZ = '徑';
+    } else if (shape === 'screw' || (r && r.kind === 'prim' && (p.mode != null || p.pitch != null))) {
+      out.x = Number(p.d || 0);
+      out.y = Number(p.L || ((p.threadLen||0)+(p.shankLen||0)) || 0);
+      out.z = Number(p.headAF || 0);
+      out.labelX = '牙徑'; out.labelY = '長'; out.labelZ = '對邊';
+    } else {
+      // fallback bounding box
+      try {
+        obj.updateMatrixWorld(true);
+        var bb = new THREE.Box3().setFromObject(obj);
+        var sz = bb.getSize(new THREE.Vector3());
+        out.x = Math.round(sz.x * 10) / 10;
+        out.y = Math.round(sz.y * 10) / 10;
+        out.z = Math.round(sz.z * 10) / 10;
+      } catch (e) {}
+    }
+    out.x = Math.round(out.x * 10) / 10;
+    out.y = Math.round(out.y * 10) / 10;
+    out.z = Math.round(out.z * 10) / 10;
+    return out;
+  }
+
+  function buildBaseParamRow(obj) {
+    var s = getObjectBaseSize(obj);
+    var ax = window.__baseParamAxis || 'x';
+    function cell(axis, val, lab) {
+      var on = ax === axis ? ' primary' : '';
+      return '<div class="base-param-cell">' +
+        '<button type="button" class="nudge-btn base-param-pm" data-base-axis="' + axis + '" data-base-dir="-1">−</button>' +
+        '<button type="button" class="btn base-param-axis' + on + '" data-base-select="' + axis + '">' + axis.toUpperCase() + ': ' + val.toFixed(1) + '<span class="base-param-lab">' + lab + '</span></button>' +
+        '<button type="button" class="nudge-btn base-param-pm" data-base-axis="' + axis + '" data-base-dir="1">+</button>' +
+        '</div>';
+    }
+    return '<div class="base-param-row">' +
+      '<div style="font-size:11px;color:var(--muted);margin:4px 0 2px;width:100%;">原有參數（點選軸後 ±；微調整時 ±0.1）</div>' +
+      cell('x', s.x, s.labelX) + cell('y', s.y, s.labelY) + cell('z', s.z, s.labelZ) +
+      '</div>';
+  }
+
+  function applyBaseParamDelta(axis, dir) {
+    if (!selected) return;
+    var step = (window.__microStepOn) ? 0.1 : 1.0;
+    var r = selected.userData.recipe;
+    if (!r) { toast('此物件無參數可改'); return; }
+    if (!r.params) r.params = {};
+    var p = r.params;
+    var shape = r.shape || r.kind;
+    var dlt = dir * step;
+    if (shape === 'box' || shape === 'cube') {
+      if (axis === 'x') p.w = Math.max(0.1, Number(p.w || 10) + dlt);
+      if (axis === 'y') p.h = Math.max(0.1, Number(p.h || 10) + dlt);
+      if (axis === 'z') p.d = Math.max(0.1, Number(p.d || 10) + dlt);
+    } else if (shape === 'cylinder' || shape === 'cone') {
+      if (axis === 'x') p.db = Math.max(0.1, Number(p.db || p.d || 10) + dlt);
+      if (axis === 'y') p.h = Math.max(0.1, Number(p.h || 10) + dlt);
+      if (axis === 'z') p.dt = Math.max(0.1, Number(p.dt || p.db || p.d || 10) + dlt);
+    } else if (shape === 'sphere') {
+      var nd = Math.max(0.1, Number(p.d || 10) + dlt);
+      p.d = nd;
+    } else if (shape === 'screw' || p.pitch != null || p.mode != null) {
+      if (axis === 'x') p.d = Math.max(0.5, Number(p.d || 6) + dlt);
+      if (axis === 'y') {
+        p.L = Math.max(0.5, Number(p.L || 20) + dlt);
+        if (p.fullThread !== false) p.threadLen = p.L;
+      }
+      if (axis === 'z') p.headAF = Math.max(1, Number(p.headAF || 10) + dlt);
+    } else {
+      toast('此形狀暫不支援原參數修改');
+      return;
+    }
+    // 重建幾何
+    try {
+      var geo = null;
+      if (typeof geometryFromRecipeTree === 'function') geo = geometryFromRecipeTree(r);
+      if (!geo && shape === 'box') geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+      if (!geo && shape === 'sphere') geo = new THREE.SphereGeometry(p.d / 2, getSeg(), Math.max(12, (getSeg()/2)|0));
+      if (!geo && (shape === 'cylinder' || shape === 'cone')) geo = new THREE.CylinderGeometry((p.dt||p.db)/2, (p.db||p.d)/2, p.h, getSeg());
+      if (!geo && (shape === 'screw' || p.mode != null)) {
+        geo = (Math.round(p.mode) === 2 || Math.round(p.mode) === 4) ? buildNutGeometry(p) : buildScrewGeometry(p);
+      }
+      if (geo) {
+        if (typeof normalizeGeometryBottomOrigin === 'function') normalizeGeometryBottomOrigin(geo);
+        var prevP = selected.position.clone();
+        var prevQ = selected.quaternion.clone();
+        var prevS = selected.scale.clone();
+        if (selected.geometry) selected.geometry.dispose();
+        selected.geometry = geo;
+        selected.position.copy(prevP);
+        selected.quaternion.copy(prevQ);
+        selected.scale.copy(prevS);
+        selected.userData.origExtrudeGeo = geo.clone();
+        selected.updateMatrixWorld(true);
+        if (selectionBox) updateSelectionVisual();
+        if (isScrewObject(selected)) extrudeScrewState = captureScrewExtrudeState(selected);
+        updateExtrudeReadout(null, 0);
+        toast('已改 ' + axis.toUpperCase() + ' ' + (dlt > 0 ? '+' : '') + dlt);
+      }
+    } catch (eA) {
+      console.warn(eA);
+      toast('修改失敗');
+    }
+  }
+
+
   function updateExtrudeReadout(axis, dist) {
     var base = extrudeDragBaseDeltas || emptyFaceDeltas();
     var ad = Math.abs(dist || 0);
@@ -6614,10 +6774,9 @@ var btnMicro = document.getElementById('btnMicroNudge');
     html += faceRow('xm', 'xp', 'X−', 'X+');
     html += faceRow('ym', 'yp', 'Y−', 'Y+');
     html += faceRow('zm', 'zp', 'Z−', 'Z+');
-    if (isScrewObject(selected) || extrudeScrewState) {
-      html += faceRow('thread', 'shank', '螺紋', '螺杆');
-      html += '<div style="font-size:10px;color:var(--muted);margin:2px 0 4px;grid-column:1/-1;">螺紋／螺杆＝絕對長度；短於原本＝紅，長於原本＝黃</div>';
-    }
+    html += faceRow('thread', 'shank', '螺紋', '螺杆');
+    html += '<div style="font-size:10px;color:var(--muted);margin:2px 0 4px;">螺紋／螺杆＝絕對長度（僅螺絲可改）；短於原本＝紅，長於原本＝黃</div>';
+    html += buildBaseParamRow(selected);
     html += '</div>';
     html += '<div class="row-sm" style="gap:8px;margin-top:4px;">' +
       '<button type="button" class="btn" id="btnExtrudeToggle2" style="flex:0 0 auto;min-height:34px;padding:0 12px;">' +
@@ -6690,6 +6849,23 @@ var btnMicro = document.getElementById('btnMicroNudge');
           if (typeof applyExtrudeFacesFromReadout === 'function') applyExtrudeFacesFromReadout();
         } catch (eR) { console.warn(eR); }
         toast('已重置 ' + k + ' 至建模原值');
+      });
+    });
+    // 原有參數 XYZ：選軸 + ±
+    ro.querySelectorAll('[data-base-select]').forEach(function(btn) {
+      btn.addEventListener('click', function(ev) {
+        ev.preventDefault();
+        window.__baseParamAxis = btn.getAttribute('data-base-select') || 'x';
+        updateExtrudeReadout(null, 0);
+      });
+    });
+    ro.querySelectorAll('[data-base-axis]').forEach(function(btn) {
+      btn.addEventListener('click', function(ev) {
+        ev.preventDefault();
+        var axis = btn.getAttribute('data-base-axis');
+        var dir = parseInt(btn.getAttribute('data-base-dir'), 10) || 1;
+        window.__baseParamAxis = axis;
+        applyBaseParamDelta(axis, dir);
       });
     });
     var b = document.getElementById('btnExtrudeFacesApply');
@@ -6767,6 +6943,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
         // 持久化絕對長度，重選物件唔會歸零
         extrudeFaceDeltas.thread = p.threadLen;
         extrudeFaceDeltas.shank = p.shankLen;
+        extrudeFaceDeltas._threadCommitted = true;
+        extrudeFaceDeltas._shankCommitted = true;
         selected.userData.extrudeDeltas = Object.assign({}, selected.userData.extrudeDeltas || {}, extrudeFaceDeltas);
         // 保持座標：只寫入目前 position 到 recipe
         if (selected.userData.recipe) {
