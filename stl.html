@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 瀏覽器 · 端面延伸</title>
+<title>STL 瀏覽器 · 修改原有參數</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -273,12 +273,15 @@
   .obj-item .obj-del:hover{ background:#4a2a2a; border-color:#7a3a3a; color:#ff9999; }
 
   .panel-foot{
-    flex:0 0 auto; display:flex; flex-wrap:wrap; gap:8px;
-    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    flex:0 0 auto; display:flex; flex-wrap:nowrap; gap:6px;
+    padding:10px 10px calc(10px + env(safe-area-inset-bottom));
     border-top:1px solid var(--line); background:rgba(26,31,39,.9);
   }
-  .panel-foot .btn{ flex:1 1 calc(50% - 8px); min-width:0; padding:0 8px; font-size:13px; }
-  .panel-foot #btnApplyMods { flex: 1 1 100%; }
+  .panel-foot .btn{
+    flex:1 1 0; min-width:0; padding:0 4px;
+    font-size:12px; white-space:nowrap;
+  }
+  .panel-foot #btnApplyMods { flex: 1 1 0; }
 
   /* ---------- 繪製操作條 ---------- */
   #drawBar{
@@ -6758,7 +6761,7 @@ var btnMicro = document.getElementById('btnMicroNudge');
       return '<div class="base-param-cell' + disCls + '">' +
         '<button type="button" class="btn base-param-axis' + on + '" data-base-select="' + it.key + '"' + dis + '>' + it.label + '：</button>' +
         '<input type="number" class="num-input no-spin base-param-inp" data-base-input="' + it.key + '" value="' + cur.toFixed(1) + '" step="0.1" min="0" inputmode="decimal"' + dis + ' style="' + inpStyle + '">' +
-        '<span class="base-param-unit">mm</span>' +
+        '<span class="base-param-unit">' + (it.unit || 'mm') + '</span>' +
         '</div>';
     }
 
@@ -6830,12 +6833,25 @@ function applyBaseParamDelta(axis, dir) {
     if (!window.__baseParamPending) window.__baseParamPending = {};
     if (!window.__baseParamDirty) window.__baseParamDirty = {};
     var cur = window.__baseParamPending[axis];
-    if (cur == null) cur = Number(it.val) || 0;
+    if (cur == null || cur === '') cur = Number(it.val) || 0;
     cur = Math.max(0, Math.round((Number(cur) + dir * step) * 10) / 10);
     window.__baseParamPending[axis] = cur;
     window.__baseParamDirty[axis] = true;
     window.__baseParamAxis = axis;
-    updateExtrudeReadout(null, 0);
+    var inp = document.querySelector('#extrudeReadout [data-base-input="' + axis + '"]');
+    if (inp) {
+      inp.value = cur.toFixed(1);
+      inp.style.background = '#3b2f00';
+      inp.style.borderColor = '#ffe066';
+      inp.style.color = '#ffe066';
+      inp.style.fontWeight = '700';
+    }
+    document.querySelectorAll('#extrudeReadout [data-base-select]').forEach(function(b) {
+      var on = b.getAttribute('data-base-select') === axis;
+      b.classList.toggle('primary', on);
+    });
+    if (typeof previewBaseParamsLive === 'function') previewBaseParamsLive();
+    if (typeof updateDocTitle === 'function') updateDocTitle((dir > 0 ? '+' : '−') + ' ' + axis + '=' + cur);
   }
 
   /** 將 pending 原有參數寫入 recipe 並重建；同時重置上方拉伸 6 面 */
@@ -6903,8 +6919,11 @@ function applyBaseParamDelta(axis, dir) {
         return;
       }
       var geo = null;
+      if (shape === 'text' && typeof buildExtrudedTextGeometry === 'function') {
+        geo = buildExtrudedTextGeometry(p.text || 'A', p.cw || 8, p.ch || 8, p.t || 4, p.slots || 15, p.fill != null ? p.fill : 100);
+      }
       var fake = { kind: 'prim', shape: shape, params: p };
-      if (typeof geometryFromRecipeTree === 'function') geo = geometryFromRecipeTree(fake);
+      if (!geo && typeof geometryFromRecipeTree === 'function') geo = geometryFromRecipeTree(fake);
       if (!geo && (shape === 'box' || shape === 'cube')) geo = new THREE.BoxGeometry(p.w, p.h, p.d);
       if (!geo && shape === 'sphere') geo = new THREE.SphereGeometry(p.d / 2, getSeg(), Math.max(12, (getSeg()/2)|0));
       if (!geo && (shape === 'cylinder' || shape === 'cone')) geo = new THREE.CylinderGeometry((p.dt||p.db)/2, (p.db||p.d)/2, p.h, getSeg());
@@ -7323,19 +7342,27 @@ function updateExtrudeReadout(axis, dist) {
     ro.querySelectorAll('[data-base-select]').forEach(function(btn) {
       btn.addEventListener('click', function(ev) {
         ev.preventDefault();
-        window.__baseParamAxis = btn.getAttribute('data-base-select') || 'x';
+        var key = btn.getAttribute('data-base-select') || 'x';
+        // 再點同一標籤 → 取消選中
+        if (window.__baseParamAxis === key) {
+          window.__baseParamAxis = null;
+        } else {
+          window.__baseParamAxis = key;
+        }
         updateExtrudeReadout(null, 0);
-        updateDocTitle('選取參數 ' + window.__baseParamAxis);
+        updateDocTitle(window.__baseParamAxis ? ('選取參數 ' + window.__baseParamAxis) : '取消選中參數');
       });
     });
     ro.querySelectorAll('[data-base-side]').forEach(function(btn) {
       btn.addEventListener('click', function(ev) {
         ev.preventDefault();
         var dir = parseInt(btn.getAttribute('data-base-side'), 10) || 1;
-        var axis = window.__baseParamAxis || 'x';
+        var axis = window.__baseParamAxis;
+        if (!axis) {
+          toast('請先點選一個參數標籤（如字寬）');
+          return;
+        }
         applyBaseParamDelta(axis, dir);
-        previewBaseParamsLive();
-        updateDocTitle((dir > 0 ? '+' : '−') + ' ' + axis);
       });
     });
     ro.querySelectorAll('[data-base-input]').forEach(function(inp) {
@@ -7405,7 +7432,10 @@ function updateExtrudeReadout(axis, dist) {
       for (var k in dirty) if (dirty[k]) any = true;
       for (var tk in tdirty) if (tdirty[tk]) any = true;
       if (any) {
+        // 只套用原有參數；唔好再跑拉伸重建蓋過
         confirmAndCommitBaseParams();
+        updateDocTitle('套用參數完成');
+        return;
       }
       applyExtrudeFacesFromReadout();
       updateDocTitle('套用完成');
@@ -8094,7 +8124,16 @@ function updateExtrudeReadout(axis, dist) {
     if (!btn) return;
     btn.addEventListener('click', function(ev) {
       ev.preventDefault();
-      confirmAndCommitBaseParams();
+      var dirty = window.__baseParamDirty || {};
+      var tdirty = window.__textParamDirty || {};
+      var any = false;
+      for (var k in dirty) if (dirty[k]) any = true;
+      for (var tk in tdirty) if (tdirty[tk]) any = true;
+      if (any) {
+        confirmAndCommitBaseParams();
+      } else {
+        applyExtrudeFacesFromReadout();
+      }
     });
   })();
 
