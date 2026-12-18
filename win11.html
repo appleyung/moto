@@ -65,6 +65,8 @@ html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Mi
 .window .titlebar .btns button:hover { background:rgba(255,255,255,.15); }
 .window .titlebar .btns button.close:hover { background:#e81123; }
 .window .content { flex:1; overflow:auto; background:#1e1e1e; color:#fff; -webkit-overflow-scrolling:touch; }
+.window .resize-handle { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize; touch-action:none; z-index:10; }
+.window .resize-handle::after { content:''; position:absolute; right:3px; bottom:3px; width:8px; height:8px; border-right:2px solid #666; border-bottom:2px solid #666; }
 
 .context-menu { position:absolute; background:#2d2d2d; border:1px solid #444; border-radius:6px; padding:3px 0; min-width:170px; z-index:500; color:#fff; font-size:var(--win-font); box-shadow:0 4px 20px rgba(0,0,0,.5); }
 .context-menu .item { padding:7px 14px; cursor:pointer; display:flex; align-items:center; gap:6px; }
@@ -108,7 +110,6 @@ html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Mi
 .longterm textarea { flex:1; width:100%; padding:8px; font-family:Consolas,monospace; font-size:12px; background:#fff; color:#000; border:1px solid #ccc; border-radius:4px; resize:none; outline:none; white-space:pre; overflow:auto; user-select:text; -webkit-user-select:text; }
 .longterm .lt-out { flex:1; background:#fff; border:1px solid #ccc; border-radius:4px; padding:8px; font-family:Consolas,monospace; font-size:12px; overflow:auto; white-space:pre-wrap; word-break:break-all; color:#000; }
 
-/* 真瀏覽器 */
 .browser { display:flex; flex-direction:column; height:100%; background:#fff; color:#000; }
 .browser .b-tabs { display:flex; gap:2px; background:#ddd; padding:4px 4px 0; overflow-x:auto; }
 .browser .b-tab { padding:5px 10px; background:#f5f5f5; border-radius:6px 6px 0 0; font-size:11px; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:4px; }
@@ -147,7 +148,7 @@ html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Mi
 .taskmgr h3 { font-size:14px; margin-bottom:8px; }
 .taskmgr .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
 .taskmgr .stat { background:#2d2d2d; border-radius:6px; padding:8px; text-align:center; }
-.taskmgr .stat .val { font-size:16px; font-weight:bold; color:#4cd964; }
+.taskmgr .stat .val { font-size:18px; font-weight:bold; color:#4cd964; }
 .taskmgr .stat .lbl { font-size:10px; color:#aaa; }
 .taskmgr .proc { display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #333; font-size:12px; }
 .taskmgr .proc .meta { font-size:10px; color:#aaa; }
@@ -225,15 +226,15 @@ let cwd = 'C:\\Users\\User';
 let batVars = { USERNAME:'User', COMPUTERNAME:'WIN11', PATH:'C:\\Windows\\System32', OS:'Windows_NT', HOMEDRIVE:'C:', HOMEPATH:'\\Users\\User' };
 
 const apps = {
-  computer:{ name:'我的電腦', icon:'💻', w:520, h:360, render:renderComputer },
-  control:{ name:'控制台', icon:'⚙️', w:420, h:400, render:renderControl },
+  computer:{ name:'我的電腦', icon:'💻', w:520, h:360, render:renderComputer, single:true },
+  control:{ name:'控制台', icon:'⚙️', w:420, h:400, render:renderControl, single:true },
   terminal:{ name:'終端機', icon:'⬛', w:560, h:360, render:renderTerminal },
   longterm:{ name:'長文本終端機', icon:'📝', w:560, h:420, render:renderLongTerm },
   paint:{ name:'小畫家', icon:'🎨', w:600, h:420, render:renderPaint },
   calc:{ name:'小算盤', icon:'🧮', w:280, h:360, render:renderCalc },
   mcalc:{ name:'計數機', icon:'📱', w:340, h:480, render:renderMCalc },
   browser:{ name:'網頁瀏覽器', icon:'🌐', w:640, h:460, render:renderBrowser },
-  taskmgr:{ name:'工作管理員', icon:'📊', w:500, h:440, render:renderTaskMgr }
+  taskmgr:{ name:'工作管理員', icon:'📊', w:500, h:440, render:renderTaskMgr, single:true }
 };
 
 const TZ_LIST = [
@@ -483,44 +484,34 @@ function updateClock() {
 }
 document.getElementById('clock').addEventListener('click', e => { e.stopPropagation(); document.getElementById('tz-panel').classList.toggle('show'); });
 
-/* ========== 視窗管理 ========== */
-function openApp(appId) {
-  const app = apps[appId]; if (!app) return;
-  if (state.openingLock) return;
-  state.openingLock = true;
-  setTimeout(() => state.openingLock = false, 250);
-
-  const instances = state.windows.filter(w => w.appId === appId);
-  if (instances.length >= 3) {
-    focusWindow(instances[instances.length - 1].id);
-    return;
-  }
-  const id = 'win-' + Date.now() + '-' + Math.floor(Math.random()*1000);
+/* ========== 通用建立視窗 (支援移動、最大化、改大小) ========== */
+function createWindow({ id, appId, title, icon, width, height, contentHTML, onRender, closable=true }) {
   const win = document.createElement('div');
   win.className = 'window'; win.id = id;
   const offset = (state.windows.length % 6) * 26;
   const maxW = window.innerWidth - 20, maxH = window.innerHeight - 60;
-  const w = Math.min(app.w, maxW), h = Math.min(app.h, maxH);
+  const w = Math.min(width, maxW), h = Math.min(height, maxH);
   win.style.width = w + 'px'; win.style.height = h + 'px';
   win.style.left = Math.min(50 + offset, window.innerWidth - w - 10) + 'px';
   win.style.top = Math.min(36 + offset, window.innerHeight - h - 50) + 'px';
   win.style.zIndex = ++state.zIndex;
-  const instanceNum = instances.length + 1;
-  const titleSuffix = instanceNum > 1 ? ` #${instanceNum}` : '';
   win.innerHTML = `
     <div class="titlebar">
-      <div class="title"><span>${app.icon}</span><span>${app.name}${titleSuffix}${state.isAdmin ? ' (管理員)' : ''}</span></div>
+      <div class="title"><span>${icon}</span><span>${title}</span></div>
       <div class="btns">
         <button class="min" title="最小化">─</button>
         <button class="max" title="最大化">□</button>
-        <button class="close" title="關閉">✕</button>
+        ${closable ? '<button class="close" title="關閉">✕</button>' : ''}
       </div>
     </div>
     <div class="content"></div>
+    <div class="resize-handle"></div>
   `;
   document.getElementById('desktop').appendChild(win);
-  app.render(win.querySelector('.content'));
-  win.querySelector('.close').addEventListener('click', () => closeWindow(id));
+  const content = win.querySelector('.content');
+  content.innerHTML = contentHTML || '';
+  if (onRender) onRender(content);
+
   win.querySelector('.min').addEventListener('click', () => { win.style.display = 'none'; });
   win.querySelector('.max').addEventListener('click', () => {
     if (win.dataset.max === '1') {
@@ -535,12 +526,15 @@ function openApp(appId) {
       win.dataset.max = '1';
     }
   });
+  if (closable) win.querySelector('.close').addEventListener('click', () => closeWindow(id));
   win.addEventListener('mousedown', () => focusWindow(id));
   win.addEventListener('touchstart', () => focusWindow(id), {passive:true});
 
+  // 拖曳
   let dragging = false, startX, startY, startLeft, startTop;
   const titlebar = win.querySelector('.titlebar');
   const startDrag = (x, y) => {
+    if (win.dataset.max === '1') return;
     dragging = true; startX = x; startY = y;
     startLeft = parseInt(win.style.left); startTop = parseInt(win.style.top);
     focusWindow(id);
@@ -557,10 +551,63 @@ function openApp(appId) {
   document.addEventListener('touchmove', e => { if (!dragging) return; const t = e.touches[0]; moveDrag(t.clientX, t.clientY); }, {passive:true});
   document.addEventListener('touchend', () => dragging = false);
 
-  state.windows.push({ id, appId, pid: Math.floor(1000 + Math.random()*9000), cpu: Math.random()*5, ram: Math.random()*50, gpu: Math.random()*10, disk: Math.random()*5 });
+  // 改大小
+  let resizing = false, resizeStartX, resizeStartY, resizeStartW, resizeStartH;
+  const handle = win.querySelector('.resize-handle');
+  const startResize = (x, y) => {
+    if (win.dataset.max === '1') return;
+    resizing = true; resizeStartX = x; resizeStartY = y;
+    resizeStartW = parseInt(win.style.width); resizeStartH = parseInt(win.style.height);
+  };
+  const moveResize = (x, y) => {
+    if (!resizing) return;
+    const nw = Math.max(240, resizeStartW + x - resizeStartX);
+    const nh = Math.max(160, resizeStartH + y - resizeStartY);
+    win.style.width = nw + 'px'; win.style.height = nh + 'px';
+    // 觸發內容 resize
+    window.dispatchEvent(new Event('resize'));
+  };
+  handle.addEventListener('mousedown', e => { e.stopPropagation(); startResize(e.clientX, e.clientY); });
+  document.addEventListener('mousemove', e => moveResize(e.clientX, e.clientY));
+  document.addEventListener('mouseup', () => resizing = false);
+  handle.addEventListener('touchstart', e => { e.stopPropagation(); const t = e.touches[0]; startResize(t.clientX, t.clientY); }, {passive:true});
+  document.addEventListener('touchmove', e => { if (!resizing) return; const t = e.touches[0]; moveResize(t.clientX, t.clientY); }, {passive:true});
+  document.addEventListener('touchend', () => resizing = false);
+
+  return win;
+}
+
+/* ========== 視窗管理 ========== */
+function openApp(appId) {
+  const app = apps[appId]; if (!app) return;
+  if (state.openingLock) return;
+  state.openingLock = true;
+  setTimeout(() => state.openingLock = false, 250);
+
+  const instances = state.windows.filter(w => w.appId === appId);
+  if (app.single && instances.length >= 1) {
+    focusWindow(instances[0].id);
+    return;
+  }
+  if (instances.length >= 3) {
+    focusWindow(instances[instances.length - 1].id);
+    return;
+  }
+  const id = 'win-' + Date.now() + '-' + Math.floor(Math.random()*1000);
+  const instanceNum = instances.length + 1;
+  const titleSuffix = instanceNum > 1 ? ` #${instanceNum}` : '';
+  const win = createWindow({
+    id, appId,
+    title: `${app.name}${titleSuffix}${state.isAdmin ? ' (管理員)' : ''}`,
+    icon: app.icon,
+    width: app.w, height: app.h,
+    onRender: content => app.render(content)
+  });
+  state.windows.push({ id, appId, pid: Math.floor(1000 + Math.random()*9000), cpu: Math.random()*5, ram: Math.random()*50, gpu: Math.random()*10, disk: 0 });
   addTaskbarApp(id, app, instanceNum);
   focusWindow(id);
 }
+
 function focusWindow(id) {
   const win = document.getElementById(id); if (!win) return;
   win.style.zIndex = ++state.zIndex; win.style.display = 'flex';
@@ -588,7 +635,6 @@ function renumberTaskbar() {
     el.addEventListener('click', () => focusWindow(w.id));
     containers.appendChild(el);
   });
-  // 重新標記 active
   const top = state.windows.reduce((a,b) => {
     const ea = document.getElementById(a.id), eb = document.getElementById(b.id);
     return (parseInt(ea?.style.zIndex||0) > parseInt(eb?.style.zIndex||0)) ? a : b;
@@ -615,11 +661,36 @@ function requestAdmin() {
   }
 }
 
-/* ========== 真實裝置資訊 ========== */
+/* ========== 真實裝置資訊 (含 iPhone/Android RAM 查表) ========== */
+const DEVICE_RAM_TABLE = [
+  [/iPhone 1[5-9] Pro Max|iPhone 1[6-9] Pro Max/, 8],
+  [/iPhone 1[5-9] Pro|iPhone 1[6-9] Pro/, 8],
+  [/iPhone 1[4-9] Plus|iPhone 1[4-9] Pro Max/, 6],
+  [/iPhone 1[4-9]/, 6],
+  [/iPhone 1[2-3]/, 4],
+  [/iPhone 11/, 4],
+  [/iPhone X|iPhone 8|iPhone 7/, 3],
+  [/Pixel [6-9] Pro/, 12],
+  [/Pixel [6-9]/, 8],
+  [/Galaxy S2[3-9] Ultra/, 12],
+  [/Galaxy S2[1-9]/, 8],
+  [/iPad Pro/, 8],
+  [/iPad Air/, 8],
+  [/iPad/, 4]
+];
+function getDeviceRamGB() {
+  if (navigator.deviceMemory) return navigator.deviceMemory;
+  const ua = navigator.userAgent;
+  for (const [re, gb] of DEVICE_RAM_TABLE) {
+    if (re.test(ua)) return gb;
+  }
+  return 4; // 預設
+}
+
 async function getRealDeviceInfo() {
   const info = {
     cores: navigator.hardwareConcurrency || '未知',
-    memory: navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '未知 (瀏覽器限制)',
+    memory: getDeviceRamGB() + ' GB',
     ua: navigator.userAgent,
     platform: navigator.platform || '未知',
     screen: `${screen.width} x ${screen.height}`,
@@ -649,6 +720,7 @@ async function ensureDeviceInfo() {
   return cachedDeviceInfo;
 }
 
+/* ========== 統一系統內容視窗 (可移動、可改大小) ========== */
 async function showSysInfo() {
   const real = await ensureDeviceInfo();
   const ver = WIN_VERSIONS[state.winVersion];
@@ -656,21 +728,11 @@ async function showSysInfo() {
   if (existing) { focusWindow(existing.id); return; }
 
   const id = 'win-sysinfo-' + Date.now();
-  const win = document.createElement('div');
-  win.className = 'window'; win.id = id;
-  win.style.width = '380px'; win.style.height = '440px';
-  win.style.left = '50%'; win.style.top = '50%'; win.style.transform = 'translate(-50%,-50%)';
-  win.style.zIndex = ++state.zIndex;
-  win.innerHTML = `
-    <div class="titlebar">
-      <div class="title">📋 系統內容</div>
-      <div class="btns">
-        <button class="min">─</button>
-        <button class="max">□</button>
-        <button class="close">✕</button>
-      </div>
-    </div>
-    <div class="content">
+  const win = createWindow({
+    id, appId:'sysinfo',
+    title: '系統內容', icon:'📋',
+    width: 380, height: 440,
+    contentHTML: `
       <div class="sysinfo">
         <h3 id="si-title">${ver.name}</h3>
         <div class="row"><span>Windows 版本</span><span>
@@ -691,52 +753,46 @@ async function showSysInfo() {
         <div class="row"><span>解析度設定</span><span>${state.resolution === 'auto' ? '自動' : state.resolution}</span></div>
         <div class="row"><span>時區</span><span>${state.timezone}</span></div>
       </div>
-    </div>
-  `;
-  document.getElementById('desktop').appendChild(win);
-  win.querySelector('.close').addEventListener('click', () => { win.remove(); state.windows = state.windows.filter(w => w.id !== id); renumberTaskbar(); });
-  win.querySelector('.min').addEventListener('click', () => { win.style.display = 'none'; });
-  win.querySelector('.max').addEventListener('click', () => {
-    if (win.dataset.max === '1') {
-      win.style.left = win.dataset.oldLeft; win.style.top = win.dataset.oldTop;
-      win.style.width = win.dataset.oldW; win.style.height = win.dataset.oldH;
-      win.dataset.max = '0';
-    } else {
-      win.dataset.oldLeft = win.style.left; win.dataset.oldTop = win.style.top;
-      win.dataset.oldW = win.style.width; win.dataset.oldH = win.style.height;
-      win.style.left = '0'; win.style.top = '0';
-      win.style.width = '100%'; win.style.height = 'calc(100% - var(--taskbar-h))';
-      win.dataset.max = '1';
+    `,
+    onRender: content => {
+      content.querySelector('#si-ver').addEventListener('change', e => {
+        state.winVersion = e.target.value;
+        const v = WIN_VERSIONS[state.winVersion];
+        content.querySelector('#si-title').textContent = v.name;
+        content.querySelector('#si-build').textContent = v.ver;
+      });
     }
   });
-  win.querySelector('#si-ver').addEventListener('change', e => {
-    state.winVersion = e.target.value;
-    const v = WIN_VERSIONS[state.winVersion];
-    win.querySelector('#si-title').textContent = v.name;
-    win.querySelector('#si-build').textContent = v.ver;
-  });
-  state.windows.push({ id, appId:'sysinfo', pid: Math.floor(1000 + Math.random()*9000), cpu: 1, ram: 20, gpu: 1, disk: 1 });
+  state.windows.push({ id, appId:'sysinfo', pid: Math.floor(1000 + Math.random()*9000), cpu: 1, ram: 20, gpu: 1, disk: 0 });
   addTaskbarApp(id, { name:'系統內容', icon:'📋' }, 1);
   focusWindow(id);
 }
 
-/* ========== 工作管理員 ========== */
+/* ========== 工作管理員 (整數 + 硬碟 0% + 由上至下) ========== */
 function renderTaskMgr(container) {
   const render = () => {
     const procs = state.windows.map(w => ({ ...w, name: apps[w.appId]?.name || '系統內容' }));
-    const cpuUsage = Math.min(99, Math.max(1, (state.windows.length * 5) + (Math.random() * 10)));
-    const memTotal = navigator.deviceMemory || 4;
-    const ramUsed = (procs.length * 0.3 + Math.random() * 1.2).toFixed(2);
-    const ramPct = Math.min(95, Math.round((ramUsed / memTotal) * 100));
-    const gpuUsage = Math.min(99, Math.round(procs.length * 8 + Math.random() * 15));
-    const diskUsage = Math.min(99, Math.round(procs.length * 3 + Math.random() * 10));
+    const memTotal = getDeviceRamGB();
+    // 真實估算
+    let totalCpu = 0, totalRam = 0, totalGpu = 0;
+    procs.forEach(p => {
+      p.cpu = Math.min(30, Math.max(0, p.cpu + (Math.random()*4 - 2)));
+      p.ram = Math.min(800, Math.max(10, p.ram + (Math.random()*20 - 10)));
+      p.gpu = Math.min(20, Math.max(0, p.gpu + (Math.random()*2 - 1)));
+      p.disk = 0;
+      totalCpu += p.cpu; totalRam += p.ram; totalGpu += p.gpu;
+    });
+    const cpuPct = Math.min(99, Math.round(totalCpu));
+    const ramPct = Math.min(99, Math.round(totalRam / (memTotal * 1024) * 100));
+    const gpuPct = Math.min(99, Math.round(totalGpu));
+    const diskPct = 0;
     container.innerHTML = `
       <div class="taskmgr">
         <div class="stats">
-          <div class="stat"><div class="val">${cpuUsage}%</div><div class="lbl">CPU</div></div>
-          <div class="stat"><div class="val">${ramPct}%</div><div class="lbl">RAM (${ramUsed}/${memTotal}GB)</div></div>
-          <div class="stat"><div class="val">${gpuUsage}%</div><div class="lbl">GPU</div></div>
-          <div class="stat"><div class="val">${diskUsage}%</div><div class="lbl">硬碟</div></div>
+          <div class="stat"><div class="val">${cpuPct}%</div><div class="lbl">CPU</div></div>
+          <div class="stat"><div class="val">${ramPct}%</div><div class="lbl">RAM (${(totalRam/1024).toFixed(1)}/${memTotal}GB)</div></div>
+          <div class="stat"><div class="val">${gpuPct}%</div><div class="lbl">GPU</div></div>
+          <div class="stat"><div class="val">${diskPct}%</div><div class="lbl">硬碟</div></div>
         </div>
         <h3>進程 (${procs.length})</h3>
         <div id="proc-list"></div>
@@ -754,7 +810,7 @@ function renderTaskMgr(container) {
       row.innerHTML = `
         <div>
           <div>${apps[p.appId]?.icon || '📋'} ${p.name}${instNum > 1 ? ' #' + instNum : ''} <span style="color:#888;font-size:10px;">PID ${p.pid}</span></div>
-          <div class="meta">CPU ${(p.cpu = Math.min(99, p.cpu + Math.random()*3 - 1.5)).toFixed(1)}% · RAM ${(p.ram = Math.min(500, p.ram + Math.random()*5 - 2.5)).toFixed(0)}MB · GPU ${(p.gpu = Math.min(99, p.gpu + Math.random()*2 - 1)).toFixed(1)}% · 磁碟 ${(p.disk = Math.min(99, p.disk + Math.random()*2 - 1)).toFixed(1)}%</div>
+          <div class="meta">CPU ${Math.round(p.cpu)}% · RAM ${Math.round(p.ram)}MB · GPU ${Math.round(p.gpu)}% · 磁碟 0%</div>
         </div>
         <button>結束工作</button>
       `;
@@ -769,17 +825,14 @@ function renderTaskMgr(container) {
   }, 1000);
 }
 
-/* ========== 我的電腦 ========== */
+/* ========== 我的電腦 (只有 C: 同網路，冇 D:/E:/光碟機) ========== */
 function renderComputer(container) {
   container.innerHTML = `
     <div class="explorer">
       <div class="path">此電腦</div>
       <div class="list">
         <div class="file" data-path="C:">💾 本機磁碟 (C:)</div>
-        <div class="file" data-path="D:">💾 本機磁碟 (D:)</div>
-        <div class="file" data-path="E:">💿 DVD 光碟機 (E:)</div>
         <div class="file" data-path="Network">🌐 網路</div>
-        <div class="file" data-path="Users">👤 使用者</div>
       </div>
     </div>
   `;
@@ -836,10 +889,17 @@ function renderControl(container) {
   if (adminBtn) adminBtn.addEventListener('click', () => { requestAdmin(); container.innerHTML = ''; renderControl(container); });
 }
 
-/* ========== 真網頁瀏覽器 ========== */
+/* ========== 真網頁瀏覽器 (Google 搜尋) ========== */
 function renderBrowser(container) {
   let tabs = [{ title:'新分頁', url:'about:home' }];
   let activeTab = 0;
+  const searchEngines = {
+    google: 'https://www.google.com/search?q=',
+    bing: 'https://www.bing.com/search?q=',
+    duck: 'https://duckduckgo.com/?q='
+  };
+  let engine = 'google';
+
   const renderUI = () => {
     container.innerHTML = `
       <div class="browser">
@@ -849,10 +909,19 @@ function renderBrowser(container) {
           <button id="b-fwd">▶</button>
           <button id="b-refresh">⟳</button>
           <input id="b-url" value="${tabs[activeTab].url === 'about:home' ? '' : tabs[activeTab].url}" placeholder="搜尋或輸入網址">
+          <select id="b-engine" style="font-size:10px;padding:2px;border-radius:4px;">
+            <option value="google">Google</option>
+            <option value="bing">Bing</option>
+            <option value="duck">DuckDuckGo</option>
+          </select>
         </div>
         <div class="b-view" id="b-view"></div>
       </div>
     `;
+    const engineSel = container.querySelector('#b-engine');
+    engineSel.value = engine;
+    engineSel.addEventListener('change', e => { engine = e.target.value; });
+
     const tabsEl = container.querySelector('#b-tabs');
     tabs.forEach((t, i) => {
       const el = document.createElement('div');
@@ -863,9 +932,7 @@ function renderBrowser(container) {
           tabs.splice(i, 1);
           if (activeTab >= tabs.length) activeTab = tabs.length - 1;
           renderUI();
-        } else {
-          activeTab = i; renderUI();
-        }
+        } else { activeTab = i; renderUI(); }
       });
       tabsEl.appendChild(el);
     });
@@ -880,13 +947,13 @@ function renderBrowser(container) {
       view.innerHTML = `
         <div class="b-home">
           <h1>🌐 Microsoft Edge (模擬)</h1>
-          <p>呢個瀏覽器會用 iframe 真正載入網頁（部分網站因 X-Frame-Options 會拒絕嵌入）。</p>
+          <p>輸入關鍵字會自動用所選搜尋引擎搜尋；輸入網址會自動補上 https:// 並用 iframe 載入。</p>
           <p>快速連結：</p>
-          <p>• <a data-url="https://www.example.com">example.com</a></p>
-          <p>• <a data-url="https://www.wikipedia.org">wikipedia.org</a></p>
+          <p>• <a data-url="https://www.google.com">google.com</a></p>
           <p>• <a data-url="https://www.bing.com">bing.com</a></p>
+          <p>• <a data-url="https://www.wikipedia.org">wikipedia.org</a></p>
+          <p>• <a data-url="https://www.example.com">example.com</a></p>
           <p>• <a data-url="https://www.openstreetmap.org">openstreetmap.org</a></p>
-          <p>• <a data-url="https://www.github.com">github.com</a></p>
         </div>
       `;
       view.querySelectorAll('a[data-url]').forEach(a => {
@@ -899,13 +966,12 @@ function renderBrowser(container) {
       view.innerHTML = `
         <iframe id="b-iframe" src="${url}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
         <div id="b-fallback" class="b-msg" style="display:none;">
-          <p>⚠️ 此網站唔允許被嵌入 iframe（X-Frame-Options / CSP 限制）。</p>
+          <p>⚠️ 此網站唔允許被嵌入 iframe（例如 Google、Facebook 等有 X-Frame-Options 限制）。</p>
           <p><button id="b-open-new" style="padding:6px 12px;background:#0078d4;color:#fff;border:none;border-radius:4px;cursor:pointer;">在新視窗開啟</button></p>
         </div>
       `;
       const iframe = view.querySelector('#b-iframe');
       const fallback = view.querySelector('#b-fallback');
-      // 檢查 iframe 是否載入失敗 (約 3 秒)
       let loaded = false;
       iframe.addEventListener('load', () => { loaded = true; });
       setTimeout(() => {
@@ -913,7 +979,7 @@ function renderBrowser(container) {
           iframe.style.display = 'none';
           fallback.style.display = 'block';
         }
-      }, 3000);
+      }, 2500);
       view.querySelector('#b-open-new').addEventListener('click', () => {
         window.open(url, '_blank');
       });
@@ -924,9 +990,20 @@ function renderBrowser(container) {
       if (e.key !== 'Enter') return;
       let val = urlInput.value.trim();
       if (!val) return;
-      if (!/^https?:\/\//.test(val) && !/^about:/.test(val)) val = 'https://' + val;
-      const host = val.replace(/^https?:\/\//, '').split('/')[0];
-      tabs[activeTab] = { title: host, url: val };
+      let finalUrl;
+      if (/^https?:\/\//.test(val)) {
+        finalUrl = val;
+      } else if (/^about:/.test(val)) {
+        finalUrl = val;
+      } else if (/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(val)) {
+        // 似網址
+        finalUrl = 'https://' + val;
+      } else {
+        // 搜尋關鍵字
+        finalUrl = searchEngines[engine] + encodeURIComponent(val);
+      }
+      const host = finalUrl.replace(/^https?:\/\//, '').split('/')[0];
+      tabs[activeTab] = { title: host || '搜尋', url: finalUrl };
       renderUI();
     });
     container.querySelector('#b-refresh').addEventListener('click', () => renderUI());
@@ -958,6 +1035,7 @@ function renderPaint(container) {
   const ctx = canvas.getContext('2d');
   const resize = () => {
     const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
     canvas.width = rect.width; canvas.height = rect.height;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   };
@@ -1106,7 +1184,7 @@ function evalExpr(str) {
   return stack[0];
 }
 
-/* ========== 終端機引擎 (共用) ========== */
+/* ========== 終端機引擎 ========== */
 const terminalHistory = [];
 function addTerminalLine(text) {
   terminalHistory.push(text);
@@ -1136,7 +1214,6 @@ function renderTerminal(container) {
     if (!cmd.trim()) return;
     addTerminalLine(`${cwd}>${cmd}`);
     executeCommand(cmd);
-    // 更新提示符 (cwd 可能改變)
     const promptEl = container.querySelector('.prompt');
     if (promptEl) promptEl.textContent = `${cwd}> `;
   });
@@ -1251,19 +1328,13 @@ function executeLine(line, outputCb) {
     } else {
       newCwd = cwd.endsWith('\\') ? cwd + target : cwd + '\\' + target;
     }
-    // 檢查存在
     if (state.fs[newCwd] || newCwd === 'C:\\') { cwd = newCwd; }
     else {
-      // 嘗試對應目錄
       const base = state.fs[cwd];
       const name = target.replace(/^.*\\/, '');
-      if (base && base[name] && base[name].type === 'dir') {
-        cwd = newCwd;
-      } else {
-        outputCb('系統找不到指定的路徑。');
-      }
+      if (base && base[name] && base[name].type === 'dir') cwd = newCwd;
+      else outputCb('系統找不到指定的路徑。');
     }
-    // 更新所有終端提示符
     document.querySelectorAll('.terminal .prompt').forEach(p => { p.textContent = cwd + '> '; });
     return;
   }
@@ -1364,22 +1435,13 @@ function handleIpconfig(cmd, outputCb) {
     outputCb('   DNS 伺服器 . . . . . . . . . . : 8.8.8.8');
     outputCb('                                     1.1.1.1');
   } else if (lower.includes('/flushdns')) {
-    outputCb('Windows IP 設定');
-    outputCb('');
-    outputCb('已成功清除 DNS 解析快取。');
+    outputCb('Windows IP 設定'); outputCb(''); outputCb('已成功清除 DNS 解析快取。');
   } else if (lower.includes('/release')) {
-    outputCb('Windows IP 設定');
-    outputCb('');
-    outputCb('已釋放介面 Ethernet0 的 IPv4 位址。');
+    outputCb('Windows IP 設定'); outputCb(''); outputCb('已釋放介面 Ethernet0 的 IPv4 位址。');
   } else if (lower.includes('/renew')) {
-    outputCb('Windows IP 設定');
-    outputCb('');
-    outputCb('已更新介面 Ethernet0 的 IPv4 位址。');
+    outputCb('Windows IP 設定'); outputCb(''); outputCb('已更新介面 Ethernet0 的 IPv4 位址。');
   } else if (lower.includes('/displaydns')) {
-    outputCb('Windows IP 設定');
-    outputCb('');
-    outputCb('DNS 解析快取:');
-    outputCb('   example.com - 93.184.216.34');
+    outputCb('Windows IP 設定'); outputCb(''); outputCb('DNS 解析快取:'); outputCb('   example.com - 93.184.216.34');
   } else {
     outputCb('Windows IP 設定');
     outputCb('');
@@ -1491,8 +1553,7 @@ function handleNetsh(cmd, outputCb) {
     outputCb('    所有使用者設定檔     : HomeWiFi');
     outputCb('    所有使用者設定檔     : OfficeWiFi');
   } else if (lower.includes('advfirewall')) {
-    outputCb('Windows 防火牆設定:');
-    outputCb('    狀態: 開啟');
+    outputCb('Windows 防火牆設定:'); outputCb('    狀態: 開啟');
   } else outputCb('netsh 指令語法: netsh interface ip show config | netsh interface set ... | netsh wlan show profiles | netsh advfirewall');
 }
 function handlePowercfg(cmd, outputCb) {
@@ -1521,26 +1582,27 @@ function openWallpaperDialog() {
   input.click();
 }
 function openResolutionDialog() {
-  const win = document.createElement('div');
-  win.className = 'window'; win.style.width = '260px'; win.style.height = '170px';
-  win.style.left = '50%'; win.style.top = '50%'; win.style.transform = 'translate(-50%,-50%)';
-  win.style.zIndex = ++state.zIndex;
-  win.innerHTML = `
-    <div class="titlebar"><div class="title">📐 解像度設定</div><div class="btns"><button class="close">✕</button></div></div>
-    <div class="content" style="padding:10px;">
-      <select id="res-sel" style="width:100%;padding:6px;background:#333;color:#fff;border:1px solid #444;border-radius:4px;font-size:12px;">
-        <option value="auto">自動</option>
-        <option value="1920x1080">1920 x 1080</option>
-        <option value="1366x768">1366 x 768</option>
-        <option value="1280x720">1280 x 720</option>
-        <option value="1024x768">1024 x 768</option>
-      </select>
-      <button id="res-apply" style="margin-top:8px;padding:6px 12px;background:#0078d4;color:#fff;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">套用</button>
-    </div>
-  `;
-  document.getElementById('desktop').appendChild(win);
-  win.querySelector('.close').addEventListener('click', () => win.remove());
-  win.querySelector('#res-apply').addEventListener('click', () => { const val = win.querySelector('#res-sel').value; state.resolution = val; applyResolution(val); win.remove(); });
+  const win = createWindow({
+    id: 'res-' + Date.now(), appId:'res',
+    title:'📐 解像度設定', icon:'📐',
+    width: 260, height: 170,
+    contentHTML: `
+      <div style="padding:10px;">
+        <select id="res-sel" style="width:100%;padding:6px;background:#333;color:#fff;border:1px solid #444;border-radius:4px;font-size:12px;">
+          <option value="auto">自動</option>
+          <option value="1920x1080">1920 x 1080</option>
+          <option value="1366x768">1366 x 768</option>
+          <option value="1280x720">1280 x 720</option>
+          <option value="1024x768">1024 x 768</option>
+        </select>
+        <button id="res-apply" style="margin-top:8px;padding:6px 12px;background:#0078d4;color:#fff;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">套用</button>
+      </div>
+    `,
+    onRender: content => {
+      content.querySelector('#res-apply').addEventListener('click', () => { const val = content.querySelector('#res-sel').value; state.resolution = val; applyResolution(val); closeWindow(win.id); });
+    }
+  });
+  win.dataset.temp = '1';
 }
 function applyResolution(val) {
   if (val === 'auto') {
