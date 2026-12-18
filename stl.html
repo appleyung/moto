@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1f27" />
-<title>STL 編輯器 · 實體顯示 · 線段FDM</title>
+<title>STL 編輯器 · FDM填滿</title>
 <style>
   :root{
     --bg:#14171c; --line:#2e3644; --btn:#2a323d; --btn-hover:#354052;
@@ -1085,6 +1085,13 @@
       </svg>
       <span class="label">網格</span>
     </button>
+    <button id="btnNoOverlap" class="btn" type="button" aria-label="防重疊排列" aria-pressed="false" title="重新排列重疊物件；開啟後新建物件避免重疊">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6h7v7H4z"/><path d="M13 11h7v7h-7z"/><path d="M9 9l6 6"/>
+      </svg>
+      <span class="label">防重疊</span>
+    </button>
+
 
     <button id="btnExportTop" class="btn primary" type="button" aria-label="匯出">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1143,7 +1150,13 @@
 
       <!-- 位置：左 − ｜ 滑桿 ｜ 右 + -->
       <section class="group">
-        <div class="col-title">位置（0.1 吸附，±250）</div>
+        <div class="col-title">位置（0.1 吸附，±250）· 基準為物件原點 0,0,0</div>
+        <div class="row-sm" style="margin-bottom:6px;">
+          <label class="switch" style="font-weight:600;">
+            <input type="checkbox" id="magneticSnap"> 磁吸對齊
+          </label>
+          <span style="font-size:11px;color:var(--muted);">邊緣／中心接近 0.3 時自動拍齊</span>
+        </div>
         <div class="row-sm" id="nudgeRow">
           <button type="button" class="nudge-btn" data-axis="x" data-dir="-1" style="flex:0 0 40px;">X−</button>
           <label class="k">X</label>
@@ -1330,9 +1343,14 @@
             <input type="checkbox" id="fdmFillOn"> 模擬FDM填充
           </label>
           <span style="font-size:11px;color:var(--muted);font-weight:400;">線段模式</span>
-          <label class="switch" style="font-weight:600;margin-left:auto;">
-            <input type="checkbox" id="fdmRender20" checked> 只渲染20%
-          </label>
+          <div style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+            <label class="switch" style="font-weight:600;">
+              <input type="checkbox" id="fdmRender5" checked> 只渲染5%
+            </label>
+            <label class="switch" style="font-weight:600;">
+              <input type="checkbox" id="fdmRender20"> 只渲染20%
+            </label>
+          </div>
         </div>
         <div id="fdmFillControls" style="opacity:0.45;pointer-events:none;">
         <div id="fillLayerInfo" style="font-size:12px;color:#ffe066;font-weight:600;margin-bottom:6px;">層數：—（請先剔選並套用）</div>
@@ -1348,7 +1366,7 @@
           <button type="button" class="btn align-btn fill-pat-btn" data-pattern="hex">蜂巢</button>
         </div>
         <div class="align-btns" id="fillDensityRow">
-          <button type="button" class="btn align-btn fill-den-btn" data-fill="5">5%</button>
+          <button type="button" class="btn align-btn fill-den-btn primary" data-fill="5">5%</button>
           <button type="button" class="btn align-btn fill-den-btn" data-fill="15">15%</button>
           <button type="button" class="btn align-btn fill-den-btn" data-fill="30">30%</button>
           <button type="button" class="btn align-btn fill-den-btn" data-fill="50">50%</button>
@@ -2068,6 +2086,25 @@ var btnEdit = document.getElementById('btnEdit');
   });
   var elWire = document.getElementById('wire');
   if (elWire) elWire.addEventListener('change', applyMaterial);
+
+  (function setupNoOverlapBtn() {
+    var btn = document.getElementById('btnNoOverlap');
+    if (!btn) return;
+    btn.addEventListener('click', function() {
+      noOverlapMode = !noOverlapMode;
+      btn.classList.toggle('active', noOverlapMode);
+      btn.setAttribute('aria-pressed', String(noOverlapMode));
+      if (noOverlapMode) {
+        rearrangeNonOverlapping();
+        toast('防重疊：已開啟（新建物件會自動避位）');
+      } else {
+        clearSnapLabels();
+        toast('防重疊：已關閉');
+      }
+      if (typeof requestRender === 'function') requestRender('no-overlap');
+    });
+  })();
+
   var elWireAll = document.getElementById('wireAll');
   if (elWireAll) {
     elWireAll.addEventListener('change', function() {
@@ -2416,19 +2453,18 @@ var btnEdit = document.getElementById('btnEdit');
     var spacing = lineW / dens;
     spacing = Math.max(lineW * 1.05, Math.min(10.0, spacing));
 
-    // 平分 100 層（唔再用 0.2mm 固定層高）
+    // 平分 100 層；可只渲染 5%（5層）或 20%（20層）
     var fullLayers = 100;
-    layerH = height / fullLayers;
-    var only20 = false;
+    var renderPctMode = 100;
     try {
-      var el20 = document.getElementById('fdmRender20');
-      only20 = !!(el20 && el20.checked);
-    } catch (e20) { only20 = false; }
-    // 只渲染 20% → 20 層（仍均勻分佈成個高度）
-    var layers = only20 ? 20 : fullLayers;
-    if (only20) layerH = height / layers;
-    // 供進度顯示
-    var layerMeta = { fullLayers: fullLayers, renderLayers: layers, only20: only20, layerH: layerH };
+      if (document.getElementById('fdmRender5') && document.getElementById('fdmRender5').checked) renderPctMode = 5;
+      else if (document.getElementById('fdmRender20') && document.getElementById('fdmRender20').checked) renderPctMode = 20;
+    } catch (e20) { renderPctMode = 100; }
+    var layers = renderPctMode === 5 ? 5 : (renderPctMode === 20 ? 20 : fullLayers);
+    layerH = height / layers;
+    var only20 = (renderPctMode === 20);
+    var only5 = (renderPctMode === 5);
+    var layerMeta = { fullLayers: fullLayers, renderLayers: layers, only20: only20, only5: only5, layerH: layerH };
 
     // 線段模式：貼邊外牆 + 內部填充
     var linePos = [];
@@ -2830,6 +2866,14 @@ var btnEdit = document.getElementById('btnEdit');
 
     var ti = 0;
     var totalDone = 0;
+    // 全場總層數進度（例如 2 件 × 100 層 = 200）
+    var layersPerObj = 100;
+    try {
+      if (document.getElementById('fdmRender5') && document.getElementById('fdmRender5').checked) layersPerObj = 5;
+      else if (document.getElementById('fdmRender20') && document.getElementById('fdmRender20').checked) layersPerObj = 20;
+    } catch (eL) {}
+    var globalTotalLayers = Math.max(1, targets.length * layersPerObj);
+    var globalLayerOffset = 0;
 
     function nextTarget() {
       if (ti >= targets.length) {
@@ -2839,15 +2883,16 @@ var btnEdit = document.getElementById('btnEdit');
         if (document.getElementById('clipOn') && document.getElementById('clipOn').checked) applyClipAll();
         var info = document.getElementById('fillLayerInfo');
         var txt = document.getElementById('fillProgressText');
-        // 只保留一行進度
         if (info) { info.style.display = 'none'; info.textContent = ''; }
         if (txt) {
-          txt.textContent = pct + '% · ' + pattern + ' · 完成（' + totalDone + ' 件）';
+          txt.textContent = pct + '% · ' + pattern + ' · 完成 ' + globalTotalLayers + '/' + globalTotalLayers + '（' + totalDone + ' 件）';
         }
         toast('填充完成：' + totalDone + ' 個物件 · ' + pct + '% · ' + pattern);
         hideFillProgressSoon();
+        if (typeof requestRender === 'function') requestRender('fill-done');
         return;
       }
+      globalLayerOffset = ti * layersPerObj;
       var item = targets[ti++];
       if (item.text) {
         var p = (item.obj.userData.recipe && item.obj.userData.recipe.params) || {};
@@ -2865,7 +2910,7 @@ var btnEdit = document.getElementById('btnEdit');
 
       var solid = item.target.userData._solidGeo;
       var job = buildInteriorInfillOnly(solid, pct, pattern, function(cur, total) {
-        showFillProgress(cur, total, pct, pattern);
+        showFillProgress(globalLayerOffset + cur, globalTotalLayers, pct, pattern);
       });
 
       if (!job || !job.run) {
@@ -2930,7 +2975,7 @@ var btnEdit = document.getElementById('btnEdit');
       item.target.add(infGroup);
       item.target.userData.infillMesh = infGroup;
 
-      showFillProgress(0, job.layers, pct, pattern);
+      showFillProgress(globalLayerOffset, globalTotalLayers, pct, pattern);
 
       job.run(function(infGeo) {
         // 完成：可選擇合併（而家已有分批 mesh，保留 group 即可）
@@ -4150,6 +4195,8 @@ var btnMicro = document.getElementById('btnMicroNudge');
           selected.position.copy(dragStartPos);
           selected.position[dragAxis] = snap01(dragStartPos[dragAxis] + delta);
           selected.updateMatrixWorld(true);
+          applyMagneticSnap(selected, dragAxis);
+          resolveNoOverlapMove(selected, dragAxis);
           if (selectionBox) updateSelectionVisual();
           syncPanelToObject(selected);
           syncRecipeTransform(selected);
@@ -4823,7 +4870,12 @@ var btnMicro = document.getElementById('btnMicroNudge');
       setGlobalSeg(v);
       if (curEl) curEl.textContent = '現在＝' + GLOBAL_SEG + ' 段';
       toast('全圖圓周分段：' + GLOBAL_SEG + '（重繪中）');
-      setTimeout(function() { rebuildAllParametricMeshes(); }, 20);
+      setTimeout(function() {
+        rebuildAllParametricMeshes();
+        if (typeof requestRender === 'function') requestRender('seg');
+        // 多刷一幀確保畫面更新
+        setTimeout(function() { if (typeof requestRender === 'function') requestRender('seg'); }, 40);
+      }, 20);
     }
     function applySeg() {
       syncFromSlider();
@@ -5779,6 +5831,10 @@ function makeMaterial(color) {
     objects.push(obj);
     scene.add(obj);
     applyClipToObject(obj);
+    if (noOverlapMode && typeof findFreePositionFor === 'function') {
+      findFreePositionFor(obj);
+      if (typeof syncRecipeTransform === 'function') syncRecipeTransform(obj);
+    }
     refreshObjectList();
     selectObject(obj);
     updateHint();
@@ -5827,6 +5883,10 @@ function makeMaterial(color) {
       if (ch.type === 'BoxHelper' || ch.isBoxHelper) {
         if (typeof ch.setFromObject === 'function') ch.setFromObject(selected);
         else if (typeof ch.update === 'function') ch.update();
+      }
+      if (ch.name === '__originAxes') {
+        ch.position.copy(selected.position);
+        ch.visible = true;
       }
     });
 
@@ -5916,6 +5976,14 @@ function makeMaterial(color) {
       boxHelper.renderOrder = 999;
       boxHelper.raycast = function() {};
       selectionBox.add(boxHelper);
+
+      // 物件原點 0,0,0 軸（跟 position，唔係包圍盒中心）
+      var originAxes = new THREE.AxesHelper(25);
+      originAxes.name = '__originAxes';
+      originAxes.raycast = function() {};
+      originAxes.renderOrder = 1000;
+      originAxes.position.copy(obj.position);
+      selectionBox.add(originAxes);
 
       // 包圍盒 8 個角點標記
       obj.updateMatrixWorld(true);
@@ -6353,14 +6421,251 @@ function makeMaterial(color) {
     return new THREE.Box3().setFromObject(obj);
   }
 
+  var noOverlapMode = false;
+  var SNAP_THRESH = 0.3;
+  var snapLabelSprites = [];
+
+  function isMagneticSnapOn() {
+    var el = document.getElementById('magneticSnap');
+    return !!(el && el.checked);
+  }
+
+  function getWorldBox(obj) {
+    if (!obj) return new THREE.Box3();
+    obj.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(obj);
+  }
+
+  function boxesOverlap(a, b, eps) {
+    eps = eps == null ? 0.05 : eps;
+    return a.min.x < b.max.x - eps && a.max.x > b.min.x + eps &&
+           a.min.y < b.max.y - eps && a.max.y > b.min.y + eps &&
+           a.min.z < b.max.z - eps && a.max.z > b.min.z + eps;
+  }
+
+  function clearSnapLabels() {
+    if (!scene) return;
+    snapLabelSprites.forEach(function(sp) {
+      try { scene.remove(sp); if (sp.material && sp.material.map) sp.material.map.dispose(); if (sp.material) sp.material.dispose(); } catch (e) {}
+    });
+    snapLabelSprites = [];
+  }
+
+  function makeSnapLabel(text, pos) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 64;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#ffe066';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 32);
+    var tex = new THREE.CanvasTexture(canvas);
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    var sp = new THREE.Sprite(mat);
+    sp.scale.set(18, 4.5, 1);
+    sp.position.copy(pos);
+    sp.position.y += 6;
+    sp.renderOrder = 1000;
+    scene.add(sp);
+    snapLabelSprites.push(sp);
+    return sp;
+  }
+
+  function applyMagneticSnap(obj, axisLock) {
+    if (!obj || !isMagneticSnapOn()) { clearSnapLabels(); return null; }
+    var boxA = getWorldBox(obj);
+    if (boxA.isEmpty()) return null;
+    var best = null; // { score, dx, dy, dz, name, kind }
+    var hits = [];
+    objects.forEach(function(other) {
+      if (!other || other === obj) return;
+      var boxB = getWorldBox(other);
+      if (boxB.isEmpty()) return;
+      var name = (other.userData && other.userData.name) || '物件';
+      var axC = (boxA.min.x + boxA.max.x) * 0.5;
+      var ayC = (boxA.min.y + boxA.max.y) * 0.5;
+      var azC = (boxA.min.z + boxA.max.z) * 0.5;
+      var bxC = (boxB.min.x + boxB.max.x) * 0.5;
+      var byC = (boxB.min.y + boxB.max.y) * 0.5;
+      var bzC = (boxB.min.z + boxB.max.z) * 0.5;
+      var candidates = [];
+      if (!axisLock || axisLock === 'x') {
+        candidates.push({ axis: 'x', d: boxB.min.x - boxA.max.x, kind: 'X+→X−' });
+        candidates.push({ axis: 'x', d: boxB.max.x - boxA.min.x, kind: 'X−→X+' });
+        candidates.push({ axis: 'x', d: boxB.min.x - boxA.min.x, kind: 'X−→X−' });
+        candidates.push({ axis: 'x', d: boxB.max.x - boxA.max.x, kind: 'X+→X+' });
+        candidates.push({ axis: 'x', d: bxC - axC, kind: 'X中→X中' });
+      }
+      if (!axisLock || axisLock === 'y') {
+        candidates.push({ axis: 'y', d: boxB.min.y - boxA.max.y, kind: 'Y+→Y−' });
+        candidates.push({ axis: 'y', d: boxB.max.y - boxA.min.y, kind: 'Y−→Y+' });
+        candidates.push({ axis: 'y', d: boxB.min.y - boxA.min.y, kind: 'Y−→Y−' });
+        candidates.push({ axis: 'y', d: boxB.max.y - boxA.max.y, kind: 'Y+→Y+' });
+        candidates.push({ axis: 'y', d: byC - ayC, kind: 'Y中→Y中' });
+      }
+      if (!axisLock || axisLock === 'z') {
+        candidates.push({ axis: 'z', d: boxB.min.z - boxA.max.z, kind: 'Z+→Z−' });
+        candidates.push({ axis: 'z', d: boxB.max.z - boxA.min.z, kind: 'Z−→Z+' });
+        candidates.push({ axis: 'z', d: boxB.min.z - boxA.min.z, kind: 'Z−→Z−' });
+        candidates.push({ axis: 'z', d: boxB.max.z - boxA.max.z, kind: 'Z+→Z+' });
+        candidates.push({ axis: 'z', d: bzC - azC, kind: 'Z中→Z中' });
+      }
+      candidates.forEach(function(cnd) {
+        var ad = Math.abs(cnd.d);
+        if (ad <= SNAP_THRESH) {
+          hits.push({ other: other, name: name, kind: cnd.kind, axis: cnd.axis, d: cnd.d, score: ad });
+        }
+      });
+    });
+    hits.sort(function(a, b) { return a.score - b.score; });
+    clearSnapLabels();
+    if (!hits.length) return null;
+    // 每軸取最佳一次
+    var applied = { x: 0, y: 0, z: 0 };
+    var usedAxis = {};
+    var labels = [];
+    hits.forEach(function(h) {
+      if (usedAxis[h.axis]) return;
+      usedAxis[h.axis] = true;
+      applied[h.axis] = h.d;
+      labels.push(h);
+    });
+    if (Math.abs(applied.x) > 1e-9) obj.position.x = snap01(obj.position.x + applied.x);
+    if (Math.abs(applied.y) > 1e-9) obj.position.y = snap01(obj.position.y + applied.y);
+    if (Math.abs(applied.z) > 1e-9) obj.position.z = snap01(obj.position.z + applied.z);
+    obj.updateMatrixWorld(true);
+    labels.forEach(function(h) {
+      var bb = getWorldBox(h.other);
+      var p = bb.getCenter(new THREE.Vector3());
+      makeSnapLabel('對齊：' + h.name + '（' + h.kind + '）', p);
+    });
+    if (typeof requestRender === 'function') requestRender('snap');
+    return labels;
+  }
+
+  function rearrangeNonOverlapping() {
+    if (!objects.length) { toast('沒有物件'); return; }
+    var gap = 2;
+    var maxRowW = 120; // 一排最大寬度，滿則換下一排（+Z）
+    var cursorX = 0;
+    var cursorZ = 0;
+    var rowDepth = 0;
+    objects.forEach(function(obj) {
+      obj.updateMatrixWorld(true);
+      var box = getWorldBox(obj);
+      if (box.isEmpty()) return;
+      var size = box.getSize(new THREE.Vector3());
+      // 換行
+      if (cursorX > 0 && cursorX + size.x > maxRowW) {
+        cursorX = 0;
+        cursorZ += rowDepth + gap;
+        rowDepth = 0;
+      }
+      // 底部 Y=0、X 由 cursor、Z 由 cursor
+      var dx = cursorX - box.min.x;
+      var dy = 0 - box.min.y;
+      var dz = cursorZ - box.min.z;
+      obj.position.x = snap01(obj.position.x + dx);
+      obj.position.y = snap01(obj.position.y + dy);
+      obj.position.z = snap01(obj.position.z + dz);
+      obj.updateMatrixWorld(true);
+      syncRecipeTransform(obj);
+      box = getWorldBox(obj);
+      size = box.getSize(new THREE.Vector3());
+      cursorX = box.max.x + gap;
+      if (size.z > rowDepth) rowDepth = size.z;
+    });
+    if (selected) {
+      syncPanelToObject(selected);
+      updateSelectionVisual();
+    }
+    if (typeof requestRender === 'function') requestRender('no-overlap');
+    toast('已重新排列（多排・底部 Y=0・共 ' + objects.length + ' 件）');
+  }
+
+  function findFreePositionFor(obj) {
+    if (!obj || !noOverlapMode) return;
+    var gap = 2;
+    var maxRowW = 120;
+    var tries = 0;
+    // 先貼地
+    obj.updateMatrixWorld(true);
+    var box0 = getWorldBox(obj);
+    if (!box0.isEmpty()) {
+      obj.position.y = snap01(obj.position.y - box0.min.y);
+    }
+    while (tries < 120) {
+      obj.updateMatrixWorld(true);
+      var box = getWorldBox(obj);
+      var hit = false;
+      for (var i = 0; i < objects.length; i++) {
+        if (objects[i] === obj) continue;
+        if (boxesOverlap(box, getWorldBox(objects[i]), 0.05)) { hit = true; break; }
+      }
+      if (!hit) return;
+      var size = box.getSize(new THREE.Vector3());
+      // 沿 +X，滿排則 +Z 換行並 X 歸 0 附近
+      if (box.max.x > maxRowW) {
+        obj.position.x = snap01(obj.position.x - box.min.x);
+        obj.position.z = snap01(obj.position.z + size.z + gap);
+      } else {
+        obj.position.x = snap01(obj.position.x + Math.max(size.x, 5) + gap);
+      }
+      // 保持底部 Y=0
+      obj.updateMatrixWorld(true);
+      var b2 = getWorldBox(obj);
+      if (!b2.isEmpty()) obj.position.y = snap01(obj.position.y - b2.min.y);
+      tries++;
+    }
+  }
+
+  /** 防重疊移動：唔可穿過，最多齊邊；要去另一側需拖過整件 */
+  function resolveNoOverlapMove(obj, axis) {
+    if (!obj || !noOverlapMode) return;
+    axis = axis || null;
+    obj.updateMatrixWorld(true);
+    var boxA = getWorldBox(obj);
+    if (boxA.isEmpty()) return;
+    for (var i = 0; i < objects.length; i++) {
+      var other = objects[i];
+      if (!other || other === obj) continue;
+      var boxB = getWorldBox(other);
+      if (boxB.isEmpty() || !boxesOverlap(boxA, boxB, 0.02)) continue;
+      var axes = axis ? [axis] : ['x', 'y', 'z'];
+      axes.forEach(function(ax) {
+        var aMin = boxA.min[ax], aMax = boxA.max[ax];
+        var bMin = boxB.min[ax], bMax = boxB.max[ax];
+        var aC = (aMin + aMax) * 0.5, bC = (bMin + bMax) * 0.5;
+        // 以中心判斷在左側定右側，推到齊邊（唔穿過）
+        if (aC <= bC) {
+          obj.position[ax] = snap01(obj.position[ax] + (bMin - aMax));
+        } else {
+          obj.position[ax] = snap01(obj.position[ax] + (bMax - aMin));
+        }
+      });
+      obj.updateMatrixWorld(true);
+      boxA = getWorldBox(obj);
+    }
+  }
+
   function applyPositionDelta(obj, dx, dy, dz) {
     obj.position.x = snap01(obj.position.x + dx);
     obj.position.y = snap01(obj.position.y + dy);
     obj.position.z = snap01(obj.position.z + dz);
     obj.updateMatrixWorld(true);
+    var lock = null;
+    if (dx && !dy && !dz) lock = 'x';
+    else if (dy && !dx && !dz) lock = 'y';
+    else if (dz && !dx && !dy) lock = 'z';
+    applyMagneticSnap(obj, lock);
+    resolveNoOverlapMove(obj, lock);
     if (selectionBox && selected === obj) updateSelectionVisual();
     if (selected === obj) syncPanelToObject(obj);
     syncRecipeTransform(obj);
+    if (typeof requestRender === 'function') requestRender('pos');
   }
 
   function alignToOrigin() {
@@ -6611,11 +6916,20 @@ function makeMaterial(color) {
     if (sc) sc.value = 0;
     var scN = document.getElementById('scaleNum');
     if (scN) scN.value = "1.00";
-    
     syncing = false;
-    applyTransform();
-    fitView();
-    toast('已重置變換');
+    // 原點對齊世界 0,0,0（唔係包圍盒中心）
+    if (selected.geometry && typeof normalizeGeometryBottomOrigin === 'function') {
+      try { normalizeGeometryBottomOrigin(selected.geometry); } catch (eN) {}
+    }
+    selected.position.set(0, 0, 0);
+    selected.rotation.set(0, 0, 0);
+    selected.scale.set(1, 1, 1);
+    selected.updateMatrixWorld(true);
+    if (typeof syncRecipeTransform === 'function') syncRecipeTransform(selected);
+    if (typeof syncPanelToObject === 'function') syncPanelToObject(selected);
+    if (typeof updateSelectionVisual === 'function') updateSelectionVisual();
+    if (typeof requestRender === 'function') requestRender('reset');
+    toast('已重置：物件原點 → 0,0,0');
   }
 
   // ---------------- 布林運算 ----------------
@@ -8369,7 +8683,23 @@ function updateExtrudeReadout(axis, dist) {
   (function setupFdmFillToggle() {
     var chk = document.getElementById('fdmFillOn');
     var box = document.getElementById('fdmFillControls');
+    var el5 = document.getElementById('fdmRender5');
+    var el20 = document.getElementById('fdmRender20');
     if (!chk) return;
+    // 5% / 20% 互斥
+    function bindExclusive(a, b) {
+      if (!a || !b) return;
+      a.addEventListener('change', function() {
+        if (a.checked) b.checked = false;
+      });
+      b.addEventListener('change', function() {
+        if (b.checked) a.checked = false;
+      });
+    }
+    bindExclusive(el5, el20);
+    // 預設只渲染 5%
+    if (el5 && el20) { el5.checked = true; el20.checked = false; }
+
     function sync() {
       var on = !!chk.checked;
       if (box) {
@@ -8377,7 +8707,6 @@ function updateExtrudeReadout(axis, dist) {
         box.style.pointerEvents = on ? 'auto' : 'none';
       }
       if (!on) {
-        // 關閉時清除已有 infill mesh
         if (typeof objects !== 'undefined' && objects && objects.length) {
           objects.forEach(function(obj) {
             if (obj && obj.userData && obj.userData.infillMesh) {
@@ -8390,6 +8719,19 @@ function updateExtrudeReadout(axis, dist) {
           });
         }
         if (typeof requestRender === 'function') requestRender('fdm-off');
+      } else {
+        // 開啟即渲染，預設 5% 密度 + 只渲染5% 層
+        if (el5) el5.checked = true;
+        if (el20) el20.checked = false;
+        var row = document.getElementById('fillDensityRow');
+        if (row) {
+          row.querySelectorAll('.fill-den-btn').forEach(function(b) {
+            b.classList.toggle('primary', b.getAttribute('data-fill') === '5');
+          });
+        }
+        if (typeof applyFillDensityToAll === 'function') {
+          setTimeout(function() { applyFillDensityToAll(5, globalFillPattern || 'tri'); }, 50);
+        }
       }
     }
     chk.addEventListener('change', sync);
