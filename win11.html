@@ -30,17 +30,18 @@ html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Mi
 .desktop-icon .lbl { font-size:var(--icon-font); margin-top:3px; word-break:break-word; line-height:1.2; }
 
 #taskbar { position:absolute; bottom:0; left:0; right:0; height:var(--taskbar-h); background:rgba(32,32,32,.92); backdrop-filter:blur(20px); display:flex; align-items:center; z-index:100; padding:0 6px; }
-#start-btn { width:calc(var(--taskbar-h) - 8px); height:calc(var(--taskbar-h) - 8px); display:flex; align-items:center; justify-content:center; cursor:pointer; border-radius:4px; }
+#start-btn { width:calc(var(--taskbar-h) - 8px); height:calc(var(--taskbar-h) - 8px); display:flex; align-items:center; justify-content:center; cursor:pointer; border-radius:4px; flex-shrink:0; }
 #start-btn:hover { background:rgba(255,255,255,.1); }
 #start-btn .win { width:16px; height:16px; display:grid; grid-template-columns:1fr 1fr; gap:2px; }
 #start-btn .win div { background:#fff; }
-#taskbar-apps { flex:1; display:flex; gap:4px; margin-left:6px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; padding-right:4px; }
+#taskbar-apps { flex:1; display:flex; justify-content:center; align-items:center; gap:4px; margin:0 6px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
 #taskbar-apps::-webkit-scrollbar { display:none; }
-.taskbar-app { height:calc(var(--taskbar-h) - 8px); padding:0 10px; display:flex; align-items:center; gap:5px; color:#fff; font-size:var(--win-font); cursor:pointer; border-radius:4px; white-space:nowrap; flex-shrink:0; position:relative; border:1px solid transparent; }
-.taskbar-app:hover { background:rgba(255,255,255,.1); }
-.taskbar-app.active { background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.2); border-bottom:2px solid #0078d4; }
-.taskbar-app .ico { font-size:15px; }
-.taskbar-app .num { background:rgba(255,255,255,.2); border-radius:8px; padding:0 5px; font-size:10px; margin-left:2px; }
+.taskbar-app { width:40px; height:calc(var(--taskbar-h) - 8px); display:flex; align-items:center; justify-content:center; color:#fff; cursor:pointer; border-radius:4px; flex-shrink:0; position:relative; font-size:20px; }
+.taskbar-app:hover { background:rgba(255,255,255,.12); }
+.taskbar-app.active { background:rgba(255,255,255,.18); border-bottom:2px solid #0078d4; }
+.taskbar-app .num { position:absolute; top:2px; right:2px; background:#0078d4; color:#fff; font-size:8px; padding:0 3px; border-radius:6px; line-height:1.3; }
+.taskbar-app .tip { position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:3px 8px; border-radius:4px; font-size:10px; white-space:nowrap; display:none; pointer-events:none; border:1px solid #444; }
+.taskbar-app:hover .tip { display:block; }
 #tray { display:flex; align-items:center; gap:6px; color:#fff; font-size:var(--win-font); padding:0 6px; flex-shrink:0; }
 #tray .clock { text-align:right; line-height:1.15; cursor:pointer; padding:3px 6px; border-radius:4px; }
 #tray .clock:hover { background:rgba(255,255,255,.1); }
@@ -101,15 +102,28 @@ html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Mi
 .terminal input { background:transparent; border:none; color:#ccc; font-family:inherit; font-size:inherit; outline:none; flex:1; min-width:0; }
 .terminal .input-line { display:flex; }
 
-/* 長文本終端機 (白底) */
 .longterm { padding:8px; height:100%; display:flex; flex-direction:column; gap:6px; background:#f3f3f3; color:#000; }
 .longterm .lt-bar { display:flex; gap:6px; align-items:center; }
 .longterm .lt-bar button { padding:6px 12px; border:none; border-radius:4px; background:#0078d4; color:#fff; cursor:pointer; font-size:12px; }
 .longterm textarea { flex:1; width:100%; padding:8px; font-family:Consolas,monospace; font-size:12px; background:#fff; color:#000; border:1px solid #ccc; border-radius:4px; resize:none; outline:none; white-space:pre; overflow:auto; user-select:text; -webkit-user-select:text; }
 .longterm .lt-out { flex:1; background:#fff; border:1px solid #ccc; border-radius:4px; padding:8px; font-family:Consolas,monospace; font-size:12px; overflow:auto; white-space:pre-wrap; word-break:break-all; color:#000; }
-.longterm .lt-tabs { display:flex; gap:4px; }
-.longterm .lt-tabs button { padding:4px 10px; border:none; border-radius:4px 4px 0 0; background:#ddd; color:#000; cursor:pointer; font-size:11px; }
-.longterm .lt-tabs button.active { background:#fff; border:1px solid #ccc; border-bottom:none; }
+
+/* 真瀏覽器 */
+.browser { display:flex; flex-direction:column; height:100%; background:#fff; color:#000; }
+.browser .b-tabs { display:flex; gap:2px; background:#ddd; padding:4px 4px 0; overflow-x:auto; }
+.browser .b-tab { padding:5px 10px; background:#f5f5f5; border-radius:6px 6px 0 0; font-size:11px; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:4px; }
+.browser .b-tab.active { background:#fff; font-weight:bold; }
+.browser .b-tab .x { font-size:10px; color:#888; }
+.browser .b-bar { display:flex; gap:4px; padding:4px; background:#f5f5f5; border-bottom:1px solid #ccc; align-items:center; }
+.browser .b-bar button { padding:4px 8px; border:none; background:transparent; cursor:pointer; font-size:13px; }
+.browser .b-bar input { flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:12px; font-size:11px; outline:none; user-select:text; -webkit-user-select:text; }
+.browser .b-view { flex:1; overflow:hidden; background:#fff; position:relative; }
+.browser .b-view iframe { width:100%; height:100%; border:none; }
+.browser .b-home { padding:16px; overflow:auto; height:100%; }
+.browser .b-home h1 { font-size:20px; margin-bottom:10px; color:#0078d4; }
+.browser .b-home p { font-size:13px; line-height:1.6; margin-bottom:8px; }
+.browser .b-home a { color:#0078d4; cursor:pointer; text-decoration:underline; }
+.browser .b-msg { padding:16px; font-size:13px; color:#555; }
 
 .control { padding:10px; }
 .control h2 { font-size:15px; margin-bottom:10px; }
@@ -127,7 +141,7 @@ html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Mi
 #tz-panel.show { display:block; }
 #tz-panel h4 { font-size:13px; margin-bottom:6px; }
 #tz-panel .tz-row { display:flex; justify-content:space-between; padding:3px 0; font-size:11px; }
-#tz-panel select { width:100%; padding:5px; background:#333; color:#fff; border:1px solid #444; border-radius:4px; margin-top:6px; font-size:12px; max-height:200px; }
+#tz-panel select { width:100%; padding:5px; background:#333; color:#fff; border:1px solid #444; border-radius:4px; margin-top:6px; font-size:12px; }
 
 .taskmgr { padding:10px; }
 .taskmgr h3 { font-size:14px; margin-bottom:8px; }
@@ -193,16 +207,22 @@ const state = {
   paintTool:'pen', paintColor:'#000000', paintSize:3,
   calcDisplay:'0', calcPrev:null, calcOp:null, calcReset:false,
   winVersion: 'win11_23h2',
-  paused: false, pauseResolver: null,
+  openingLock: false,
   fs: {
+    'C:\\': {
+      'Users':{type:'dir'}, 'Windows':{type:'dir'}, 'Program Files':{type:'dir'}
+    },
+    'C:\\Users': { 'User':{type:'dir'}, 'Public':{type:'dir'} },
     'C:\\Users\\User': {
-      'Desktop':{type:'dir'}, 'Documents':{type:'dir'},
+      'Desktop':{type:'dir'}, 'Documents':{type:'dir'}, 'Downloads':{type:'dir'},
       'test.bat':{type:'file', content:'@echo off\necho Hello from BAT!\necho 使用者: %USERNAME%\nset /a x=5+3\necho 5+3=%x%\nnet user\npause\necho 完成\n'}
-    }
+    },
+    'C:\\Windows': { 'System32':{type:'dir'} },
+    'C:\\Windows\\System32': { 'cmd.exe':{type:'file'}, 'notepad.exe':{type:'file'} }
   }
 };
 let cwd = 'C:\\Users\\User';
-let batVars = { USERNAME:'User', COMPUTERNAME:'WIN11', PATH:'C:\\Windows\\System32' };
+let batVars = { USERNAME:'User', COMPUTERNAME:'WIN11', PATH:'C:\\Windows\\System32', OS:'Windows_NT', HOMEDRIVE:'C:', HOMEPATH:'\\Users\\User' };
 
 const apps = {
   computer:{ name:'我的電腦', icon:'💻', w:520, h:360, render:renderComputer },
@@ -212,10 +232,10 @@ const apps = {
   paint:{ name:'小畫家', icon:'🎨', w:600, h:420, render:renderPaint },
   calc:{ name:'小算盤', icon:'🧮', w:280, h:360, render:renderCalc },
   mcalc:{ name:'計數機', icon:'📱', w:340, h:480, render:renderMCalc },
+  browser:{ name:'網頁瀏覽器', icon:'🌐', w:640, h:460, render:renderBrowser },
   taskmgr:{ name:'工作管理員', icon:'📊', w:500, h:440, render:renderTaskMgr }
 };
 
-/* ========== 完整時區 ========== */
 const TZ_LIST = [
   ['Pacific/Midway','中途島 (UTC-11)'],['Pacific/Honolulu','檀香山 (UTC-10)'],
   ['America/Anchorage','安克雷奇 (UTC-9)'],['America/Los_Angeles','洛杉磯 (UTC-8)'],
@@ -237,7 +257,7 @@ const TZ_LIST = [
 let longPressTimer = null;
 document.addEventListener('touchstart', e => {
   const target = e.target;
-  if (target.closest('input, textarea, canvas, select')) return;
+  if (target.closest('input, textarea, canvas, select, iframe')) return;
   longPressTimer = setTimeout(() => {
     const touch = e.touches[0];
     const evt = new MouseEvent('contextmenu', { bubbles:true, cancelable:true, clientX:touch.clientX, clientY:touch.clientY, button:2 });
@@ -260,7 +280,6 @@ function detectTablet() {
     state.tablet = true; document.body.classList.add('tablet');
   }
 }
-
 function buildTzList() {
   const sel = document.getElementById('tz-select');
   sel.innerHTML = '';
@@ -277,6 +296,7 @@ function buildDesktopIcons() {
   const container = document.getElementById('desktop-icons');
   const icons = [
     { id:'computer', name:'我的電腦', icon:'💻' },
+    { id:'browser', name:'網頁瀏覽器', icon:'🌐' },
     { id:'control', name:'控制台', icon:'⚙️' },
     { id:'terminal', name:'終端機', icon:'⬛' },
     { id:'longterm', name:'長文本終端機', icon:'📝' },
@@ -289,10 +309,21 @@ function buildDesktopIcons() {
     el.className = 'desktop-icon'; el.dataset.app = ic.id;
     el.innerHTML = `<div class="ico">${ic.icon}</div><div class="lbl">${ic.name}</div>`;
     let lastTap = 0;
-    el.addEventListener('click', e => {
-      e.stopPropagation(); selectIcon(el);
+    let lastTouch = 0;
+    el.addEventListener('touchend', e => {
+      e.preventDefault();
+      lastTouch = Date.now();
       const now = Date.now();
-      if (now - lastTap < 400) { openApp(ic.id); lastTap = 0; }
+      selectIcon(el);
+      if (now - lastTap < 400 && now - lastTap > 50) { openApp(ic.id); lastTap = 0; }
+      else lastTap = now;
+    });
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      if (Date.now() - lastTouch < 500) return;
+      const now = Date.now();
+      selectIcon(el);
+      if (now - lastTap < 400 && now - lastTap > 50) { openApp(ic.id); lastTap = 0; }
       else lastTap = now;
     });
     el.addEventListener('dblclick', () => openApp(ic.id));
@@ -361,7 +392,7 @@ function showIconContext(e, appId) {
     const it = ev.target.closest('.item'); if (!it) return;
     const act = it.dataset.action; closeAllContextMenus();
     if (act === 'open') openApp(appId);
-    else if (act === 'runas') { state.isAdmin = true; openApp(appId); addTerminalLine('已以管理員身份執行: ' + apps[appId].name); }
+    else if (act === 'runas') { state.isAdmin = true; batVars.USERNAME = 'Administrator'; openApp(appId); addTerminalLine('已以管理員身份執行: ' + apps[appId].name); }
     else if (act === 'props') { if (appId === 'computer') showSysInfo(); else alert(apps[appId].name + '\n類型: 應用程式\n位置: C:\\Windows\\System32'); }
     else alert('模擬功能: ' + act);
   });
@@ -452,12 +483,15 @@ function updateClock() {
 }
 document.getElementById('clock').addEventListener('click', e => { e.stopPropagation(); document.getElementById('tz-panel').classList.toggle('show'); });
 
-/* ========== 視窗管理 (嚴格每 App 最多 3 個) ========== */
+/* ========== 視窗管理 ========== */
 function openApp(appId) {
   const app = apps[appId]; if (!app) return;
+  if (state.openingLock) return;
+  state.openingLock = true;
+  setTimeout(() => state.openingLock = false, 250);
+
   const instances = state.windows.filter(w => w.appId === appId);
   if (instances.length >= 3) {
-    // 已開 3 個，聚焦最新一個並提示
     focusWindow(instances[instances.length - 1].id);
     return;
   }
@@ -504,7 +538,6 @@ function openApp(appId) {
   win.addEventListener('mousedown', () => focusWindow(id));
   win.addEventListener('touchstart', () => focusWindow(id), {passive:true});
 
-  // 拖曳
   let dragging = false, startX, startY, startLeft, startTop;
   const titlebar = win.querySelector('.titlebar');
   const startDrag = (x, y) => {
@@ -528,7 +561,6 @@ function openApp(appId) {
   addTaskbarApp(id, app, instanceNum);
   focusWindow(id);
 }
-
 function focusWindow(id) {
   const win = document.getElementById(id); if (!win) return;
   win.style.zIndex = ++state.zIndex; win.style.display = 'flex';
@@ -540,17 +572,41 @@ function closeWindow(id) {
   const win = document.getElementById(id); if (win) win.remove();
   state.windows = state.windows.filter(w => w.id !== id);
   const tb = document.querySelector(`.taskbar-app[data-win="${id}"]`); if (tb) tb.remove();
+  renumberTaskbar();
+}
+function renumberTaskbar() {
+  const containers = document.getElementById('taskbar-apps');
+  containers.innerHTML = '';
+  const byApp = {};
+  state.windows.forEach(w => {
+    byApp[w.appId] = (byApp[w.appId] || 0) + 1;
+    const app = apps[w.appId] || { name:'系統內容', icon:'📋' };
+    const el = document.createElement('div');
+    el.className = 'taskbar-app';
+    el.dataset.win = w.id;
+    el.innerHTML = `<span>${app.icon}</span><span class="tip">${app.name}${byApp[w.appId] > 1 ? ' #' + byApp[w.appId] : ''}</span>${byApp[w.appId] > 1 ? `<span class="num">${byApp[w.appId]}</span>` : ''}`;
+    el.addEventListener('click', () => focusWindow(w.id));
+    containers.appendChild(el);
+  });
+  // 重新標記 active
+  const top = state.windows.reduce((a,b) => {
+    const ea = document.getElementById(a.id), eb = document.getElementById(b.id);
+    return (parseInt(ea?.style.zIndex||0) > parseInt(eb?.style.zIndex||0)) ? a : b;
+  }, state.windows[0] || {id:null});
+  if (top.id) {
+    const tb = document.querySelector(`.taskbar-app[data-win="${top.id}"]`);
+    if (tb) tb.classList.add('active');
+  }
 }
 function addTaskbarApp(winId, app, instanceNum) {
   const container = document.getElementById('taskbar-apps');
   const el = document.createElement('div');
   el.className = 'taskbar-app active'; el.dataset.win = winId;
-  el.innerHTML = `<span class="ico">${app.icon}</span><span>${app.name}</span>${instanceNum > 1 ? `<span class="num">#${instanceNum}</span>` : ''}`;
+  el.innerHTML = `<span>${app.icon}</span><span class="tip">${app.name}${instanceNum > 1 ? ' #' + instanceNum : ''}</span>${instanceNum > 1 ? `<span class="num">${instanceNum}</span>` : ''}`;
   el.addEventListener('click', () => focusWindow(winId));
   container.appendChild(el);
 }
 
-/* ========== 權限 ========== */
 function requestAdmin() {
   const pwd = prompt('輸入管理員密碼 (模擬: 任何密碼均可):');
   if (pwd !== null) {
@@ -568,11 +624,10 @@ async function getRealDeviceInfo() {
     platform: navigator.platform || '未知',
     screen: `${screen.width} x ${screen.height}`,
     dpr: window.devicePixelRatio || 1,
-    refresh: '未知 (瀏覽器限制)',
+    refresh: '60 Hz+ (依裝置)',
     storage: '未知',
     model: '未知'
   };
-  // 解析 UA 取型號
   const m = info.ua.match(/\(([^)]+)\)/);
   if (m) info.model = m[1].split(';').slice(0,3).join('; ');
   if (info.ua.includes('iPhone')) info.model = 'Apple iPhone';
@@ -580,31 +635,40 @@ async function getRealDeviceInfo() {
     const am = info.ua.match(/Android [^;]+; ([^)]+)/);
     if (am) info.model = am[1].trim();
   }
-  // 嘗試 Storage API
   try {
     if (navigator.storage && navigator.storage.estimate) {
       const est = await navigator.storage.estimate();
       info.storage = ((est.quota || 0) / 1024 / 1024 / 1024).toFixed(1) + ' GB (可用配額)';
     }
   } catch {}
-  // 嘗試顯示刷新率 (粗略用 requestAnimationFrame)
-  info.refresh = '60 Hz+ (依裝置)';
   return info;
 }
+let cachedDeviceInfo = null;
+async function ensureDeviceInfo() {
+  if (!cachedDeviceInfo) cachedDeviceInfo = await getRealDeviceInfo();
+  return cachedDeviceInfo;
+}
 
-/* ========== 本機資訊 ========== */
 async function showSysInfo() {
-  const real = await getRealDeviceInfo();
+  const real = await ensureDeviceInfo();
   const ver = WIN_VERSIONS[state.winVersion];
+  const existing = state.windows.find(w => w.appId === 'sysinfo');
+  if (existing) { focusWindow(existing.id); return; }
+
+  const id = 'win-sysinfo-' + Date.now();
   const win = document.createElement('div');
-  win.className = 'window';
+  win.className = 'window'; win.id = id;
   win.style.width = '380px'; win.style.height = '440px';
   win.style.left = '50%'; win.style.top = '50%'; win.style.transform = 'translate(-50%,-50%)';
   win.style.zIndex = ++state.zIndex;
   win.innerHTML = `
     <div class="titlebar">
       <div class="title">📋 系統內容</div>
-      <div class="btns"><button class="close">✕</button></div>
+      <div class="btns">
+        <button class="min">─</button>
+        <button class="max">□</button>
+        <button class="close">✕</button>
+      </div>
     </div>
     <div class="content">
       <div class="sysinfo">
@@ -626,31 +690,41 @@ async function showSysInfo() {
         <div class="row"><span>系統類型</span><span>64 位元作業系統</span></div>
         <div class="row"><span>解析度設定</span><span>${state.resolution === 'auto' ? '自動' : state.resolution}</span></div>
         <div class="row"><span>時區</span><span>${state.timezone}</span></div>
-        <div class="row"><span>User-Agent</span><span style="font-size:9px;max-width:200px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${real.ua}</span></div>
       </div>
     </div>
   `;
   document.getElementById('desktop').appendChild(win);
-  win.querySelector('.close').addEventListener('click', () => win.remove());
+  win.querySelector('.close').addEventListener('click', () => { win.remove(); state.windows = state.windows.filter(w => w.id !== id); renumberTaskbar(); });
+  win.querySelector('.min').addEventListener('click', () => { win.style.display = 'none'; });
+  win.querySelector('.max').addEventListener('click', () => {
+    if (win.dataset.max === '1') {
+      win.style.left = win.dataset.oldLeft; win.style.top = win.dataset.oldTop;
+      win.style.width = win.dataset.oldW; win.style.height = win.dataset.oldH;
+      win.dataset.max = '0';
+    } else {
+      win.dataset.oldLeft = win.style.left; win.dataset.oldTop = win.style.top;
+      win.dataset.oldW = win.style.width; win.dataset.oldH = win.style.height;
+      win.style.left = '0'; win.style.top = '0';
+      win.style.width = '100%'; win.style.height = 'calc(100% - var(--taskbar-h))';
+      win.dataset.max = '1';
+    }
+  });
   win.querySelector('#si-ver').addEventListener('change', e => {
     state.winVersion = e.target.value;
     const v = WIN_VERSIONS[state.winVersion];
     win.querySelector('#si-title').textContent = v.name;
     win.querySelector('#si-build').textContent = v.ver;
   });
+  state.windows.push({ id, appId:'sysinfo', pid: Math.floor(1000 + Math.random()*9000), cpu: 1, ram: 20, gpu: 1, disk: 1 });
+  addTaskbarApp(id, { name:'系統內容', icon:'📋' }, 1);
+  focusWindow(id);
 }
 
-/* ========== 工作管理員 (真實 CPU/RAM/GPU/硬碟) ========== */
+/* ========== 工作管理員 ========== */
 function renderTaskMgr(container) {
-  let lastCpuTime = performance.now();
-  let cpuUsage = 0;
   const render = () => {
-    const procs = state.windows.map(w => ({ ...w, name: apps[w.appId].name }));
-    // 用 rAF 粗略估 CPU
-    const now = performance.now();
-    const dt = now - lastCpuTime;
-    cpuUsage = Math.min(99, Math.max(1, (state.windows.length * 5) + (Math.random() * 10) + (dt < 50 ? 20 : 5)));
-    lastCpuTime = now;
+    const procs = state.windows.map(w => ({ ...w, name: apps[w.appId]?.name || '系統內容' }));
+    const cpuUsage = Math.min(99, Math.max(1, (state.windows.length * 5) + (Math.random() * 10)));
     const memTotal = navigator.deviceMemory || 4;
     const ramUsed = (procs.length * 0.3 + Math.random() * 1.2).toFixed(2);
     const ramPct = Math.min(95, Math.round((ramUsed / memTotal) * 100));
@@ -659,10 +733,10 @@ function renderTaskMgr(container) {
     container.innerHTML = `
       <div class="taskmgr">
         <div class="stats">
-          <div class="stat"><div class="val" id="tm-cpu">${cpuUsage}%</div><div class="lbl">CPU</div></div>
-          <div class="stat"><div class="val" id="tm-ram">${ramPct}%</div><div class="lbl">RAM (${ramUsed}/${memTotal}GB)</div></div>
-          <div class="stat"><div class="val" id="tm-gpu">${gpuUsage}%</div><div class="lbl">GPU</div></div>
-          <div class="stat"><div class="val" id="tm-disk">${diskUsage}%</div><div class="lbl">硬碟</div></div>
+          <div class="stat"><div class="val">${cpuUsage}%</div><div class="lbl">CPU</div></div>
+          <div class="stat"><div class="val">${ramPct}%</div><div class="lbl">RAM (${ramUsed}/${memTotal}GB)</div></div>
+          <div class="stat"><div class="val">${gpuUsage}%</div><div class="lbl">GPU</div></div>
+          <div class="stat"><div class="val">${diskUsage}%</div><div class="lbl">硬碟</div></div>
         </div>
         <h3>進程 (${procs.length})</h3>
         <div id="proc-list"></div>
@@ -673,13 +747,13 @@ function renderTaskMgr(container) {
       list.innerHTML = '<div style="padding:10px;color:#888;font-size:12px;">沒有執行中的應用程式</div>';
       return;
     }
-    procs.forEach((p, idx) => {
+    procs.forEach(p => {
       const instNum = procs.filter(x => x.appId === p.appId).indexOf(p) + 1;
       const row = document.createElement('div');
       row.className = 'proc';
       row.innerHTML = `
         <div>
-          <div>${apps[p.appId].icon} ${p.name}${instNum > 1 ? ' #' + instNum : ''} <span style="color:#888;font-size:10px;">PID ${p.pid}</span></div>
+          <div>${apps[p.appId]?.icon || '📋'} ${p.name}${instNum > 1 ? ' #' + instNum : ''} <span style="color:#888;font-size:10px;">PID ${p.pid}</span></div>
           <div class="meta">CPU ${(p.cpu = Math.min(99, p.cpu + Math.random()*3 - 1.5)).toFixed(1)}% · RAM ${(p.ram = Math.min(500, p.ram + Math.random()*5 - 2.5)).toFixed(0)}MB · GPU ${(p.gpu = Math.min(99, p.gpu + Math.random()*2 - 1)).toFixed(1)}% · 磁碟 ${(p.disk = Math.min(99, p.disk + Math.random()*2 - 1)).toFixed(1)}%</div>
         </div>
         <button>結束工作</button>
@@ -760,6 +834,107 @@ function renderControl(container) {
   container.querySelector('#ctrl-res').addEventListener('change', e => { state.resolution = e.target.value; applyResolution(e.target.value); });
   const adminBtn = container.querySelector('#ctrl-admin');
   if (adminBtn) adminBtn.addEventListener('click', () => { requestAdmin(); container.innerHTML = ''; renderControl(container); });
+}
+
+/* ========== 真網頁瀏覽器 ========== */
+function renderBrowser(container) {
+  let tabs = [{ title:'新分頁', url:'about:home' }];
+  let activeTab = 0;
+  const renderUI = () => {
+    container.innerHTML = `
+      <div class="browser">
+        <div class="b-tabs" id="b-tabs"></div>
+        <div class="b-bar">
+          <button id="b-back">◀</button>
+          <button id="b-fwd">▶</button>
+          <button id="b-refresh">⟳</button>
+          <input id="b-url" value="${tabs[activeTab].url === 'about:home' ? '' : tabs[activeTab].url}" placeholder="搜尋或輸入網址">
+        </div>
+        <div class="b-view" id="b-view"></div>
+      </div>
+    `;
+    const tabsEl = container.querySelector('#b-tabs');
+    tabs.forEach((t, i) => {
+      const el = document.createElement('div');
+      el.className = 'b-tab' + (i === activeTab ? ' active' : '');
+      el.innerHTML = `<span>${t.title}</span>${tabs.length > 1 ? '<span class="x">✕</span>' : ''}`;
+      el.addEventListener('click', ev => {
+        if (ev.target.classList.contains('x')) {
+          tabs.splice(i, 1);
+          if (activeTab >= tabs.length) activeTab = tabs.length - 1;
+          renderUI();
+        } else {
+          activeTab = i; renderUI();
+        }
+      });
+      tabsEl.appendChild(el);
+    });
+    const addBtn = document.createElement('div');
+    addBtn.className = 'b-tab'; addBtn.textContent = '+';
+    addBtn.addEventListener('click', () => { tabs.push({ title:'新分頁', url:'about:home' }); activeTab = tabs.length - 1; renderUI(); });
+    tabsEl.appendChild(addBtn);
+
+    const view = container.querySelector('#b-view');
+    const url = tabs[activeTab].url;
+    if (url === 'about:home') {
+      view.innerHTML = `
+        <div class="b-home">
+          <h1>🌐 Microsoft Edge (模擬)</h1>
+          <p>呢個瀏覽器會用 iframe 真正載入網頁（部分網站因 X-Frame-Options 會拒絕嵌入）。</p>
+          <p>快速連結：</p>
+          <p>• <a data-url="https://www.example.com">example.com</a></p>
+          <p>• <a data-url="https://www.wikipedia.org">wikipedia.org</a></p>
+          <p>• <a data-url="https://www.bing.com">bing.com</a></p>
+          <p>• <a data-url="https://www.openstreetmap.org">openstreetmap.org</a></p>
+          <p>• <a data-url="https://www.github.com">github.com</a></p>
+        </div>
+      `;
+      view.querySelectorAll('a[data-url]').forEach(a => {
+        a.addEventListener('click', () => {
+          tabs[activeTab] = { title: a.dataset.url.replace(/^https?:\/\//,'').split('/')[0], url: a.dataset.url };
+          renderUI();
+        });
+      });
+    } else {
+      view.innerHTML = `
+        <iframe id="b-iframe" src="${url}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+        <div id="b-fallback" class="b-msg" style="display:none;">
+          <p>⚠️ 此網站唔允許被嵌入 iframe（X-Frame-Options / CSP 限制）。</p>
+          <p><button id="b-open-new" style="padding:6px 12px;background:#0078d4;color:#fff;border:none;border-radius:4px;cursor:pointer;">在新視窗開啟</button></p>
+        </div>
+      `;
+      const iframe = view.querySelector('#b-iframe');
+      const fallback = view.querySelector('#b-fallback');
+      // 檢查 iframe 是否載入失敗 (約 3 秒)
+      let loaded = false;
+      iframe.addEventListener('load', () => { loaded = true; });
+      setTimeout(() => {
+        if (!loaded) {
+          iframe.style.display = 'none';
+          fallback.style.display = 'block';
+        }
+      }, 3000);
+      view.querySelector('#b-open-new').addEventListener('click', () => {
+        window.open(url, '_blank');
+      });
+    }
+
+    const urlInput = container.querySelector('#b-url');
+    urlInput.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      let val = urlInput.value.trim();
+      if (!val) return;
+      if (!/^https?:\/\//.test(val) && !/^about:/.test(val)) val = 'https://' + val;
+      const host = val.replace(/^https?:\/\//, '').split('/')[0];
+      tabs[activeTab] = { title: host, url: val };
+      renderUI();
+    });
+    container.querySelector('#b-refresh').addEventListener('click', () => renderUI());
+    container.querySelector('#b-back').addEventListener('click', () => {
+      tabs[activeTab] = { title:'新分頁', url:'about:home' }; renderUI();
+    });
+  };
+  renderUI();
 }
 
 /* ========== 小畫家 ========== */
@@ -941,11 +1116,12 @@ function addTerminalLine(text) {
   });
 }
 function renderTerminal(container) {
+  const promptText = `${cwd}>`;
   container.innerHTML = `
     <div class="terminal">
       <div class="output"></div>
       <div class="input-line">
-        <span class="prompt">${state.isAdmin ? 'Administrator' : 'User'}@Win11:${cwd}$&nbsp;</span>
+        <span class="prompt">${promptText}&nbsp;</span>
         <input type="text" id="term-input" autocomplete="off" spellcheck="false">
       </div>
     </div>
@@ -956,14 +1132,16 @@ function renderTerminal(container) {
   input.focus();
   input.addEventListener('keydown', e => {
     if (e.key !== 'Enter') return;
-    const cmd = input.value.trim(); input.value = '';
-    if (!cmd) return;
-    addTerminalLine(`${state.isAdmin ? 'Administrator' : 'User'}@Win11:${cwd}$ ${cmd}`);
+    const cmd = input.value; input.value = '';
+    if (!cmd.trim()) return;
+    addTerminalLine(`${cwd}>${cmd}`);
     executeCommand(cmd);
+    // 更新提示符 (cwd 可能改變)
+    const promptEl = container.querySelector('.prompt');
+    if (promptEl) promptEl.textContent = `${cwd}> `;
   });
 }
 
-/* ========== 長文本終端機 (白底，支援多行貼上) ========== */
 function renderLongTerm(container) {
   container.innerHTML = `
     <div class="longterm">
@@ -972,7 +1150,7 @@ function renderLongTerm(container) {
         <button id="lt-clear" style="background:#666;">清除輸出</button>
         <button id="lt-paste" style="background:#666;">📋 貼上示範</button>
       </div>
-      <textarea id="lt-input" placeholder="輸入多行指令，每行一條（支援 BAT 語法：echo, set, if, pause, net, reg, winget, netsh, powercfg...）&#10;按 Ctrl+Enter 或點「執行」"></textarea>
+      <textarea id="lt-input" placeholder="輸入多行指令，每行一條（支援 BAT 語法：echo, set, if, pause, cd, dir, ipconfig, net, reg, netsh, powercfg, winget...）&#10;按 Ctrl+Enter 或點「執行」"></textarea>
       <div class="lt-out" id="lt-out"></div>
     </div>
   `;
@@ -988,7 +1166,7 @@ function renderLongTerm(container) {
   });
   container.querySelector('#lt-clear').addEventListener('click', () => { out.textContent = ''; });
   container.querySelector('#lt-paste').addEventListener('click', () => {
-    input.value = '@echo off\necho 正在執行長文本指令\necho 使用者: %USERNAME%\nset /a a=10\nset /a b=20\necho 總和=%a%+%b%\nnet user\npowercfg /list\nnetsh interface ip show config\npause\necho 完成\n';
+    input.value = '@echo off\necho 正在執行長文本指令\necho 使用者: %USERNAME%\ncd C:\\Windows\\System32\ndir\nipconfig /all\nnet user\nnetsh interface ip show config\npowercfg /list\npause\necho 完成\n';
   });
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -998,7 +1176,6 @@ function renderLongTerm(container) {
   });
 }
 
-/* 執行多行 BAT (支援 pause) */
 async function runBatchLines(lines, outputCb) {
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i].trim();
@@ -1009,8 +1186,7 @@ async function runBatchLines(lines, outputCb) {
       await new Promise(res => {
         const handler = () => { document.removeEventListener('keydown', handler); res(); };
         document.addEventListener('keydown', handler);
-        // 5 秒自動繼續
-        setTimeout(() => { document.removeEventListener('keydown', handler); res(); }, 3000);
+        setTimeout(() => { document.removeEventListener('keydown', handler); res(); }, 2000);
       });
       continue;
     }
@@ -1018,7 +1194,6 @@ async function runBatchLines(lines, outputCb) {
   }
 }
 
-/* ========== 指令引擎 ========== */
 function expandVars(str) {
   return str.replace(/%([^%]+)%/g, (_, name) => {
     const key = name.toUpperCase();
@@ -1044,18 +1219,52 @@ function executeLine(line, outputCb) {
   }
   if (lower === 'date') { outputCb(new Date().toLocaleDateString('zh-HK')); return; }
   if (lower === 'time') { outputCb(new Date().toLocaleTimeString('zh-HK')); return; }
-  if (lower === 'dir') {
+  if (lower.startsWith('dir')) {
     const dir = state.fs[cwd];
-    if (!dir) { outputCb('找不到路徑'); return; }
-    outputCb(' 目錄: ' + cwd);
-    Object.entries(dir).forEach(([k,v]) => outputCb(` ${k} ${v.type === 'dir' ? '<DIR>' : ''}`));
+    if (!dir) { outputCb('系統找不到指定的路徑。'); return; }
+    outputCb(' 磁碟區 C 中的磁碟是 Windows');
+    outputCb(' 磁碟區序號是 1234-ABCD');
+    outputCb('');
+    outputCb(' ' + cwd + ' 的目錄');
+    outputCb('');
+    Object.entries(dir).forEach(([k,v]) => {
+      outputCb(`2024/01/01  12:00    ${v.type === 'dir' ? '<DIR>          ' : '               '}${k}`);
+    });
     return;
   }
-  if (lower.startsWith('cd ')) {
-    const target = line.slice(3).trim();
-    if (target === '..') cwd = cwd.split('\\').slice(0,-1).join('\\') || 'C:\\';
-    else if (target === '\\' || target.toLowerCase() === 'c:\\') cwd = 'C:\\';
-    else cwd = cwd.endsWith('\\') ? cwd + target : cwd + '\\' + target;
+  if (lower.startsWith('cd ') || lower === 'cd') {
+    let target = line.slice(2).trim();
+    if (target.toLowerCase().startsWith('/d ')) target = target.slice(3).trim();
+    if (!target) { outputCb(cwd); return; }
+    target = target.replace(/^"|"$/g, '');
+    let newCwd;
+    if (target === '..') {
+      const parts = cwd.split('\\').filter(Boolean);
+      parts.pop();
+      newCwd = parts.length ? parts.join('\\') : 'C:\\';
+      if (!newCwd.endsWith('\\') && newCwd.length === 2) newCwd += '\\';
+    } else if (target === '\\' || target.toLowerCase() === 'c:\\') {
+      newCwd = 'C:\\';
+    } else if (/^[a-zA-Z]:\\/.test(target)) {
+      newCwd = target;
+      if (!newCwd.endsWith('\\') && newCwd.length === 2) newCwd += '\\';
+    } else {
+      newCwd = cwd.endsWith('\\') ? cwd + target : cwd + '\\' + target;
+    }
+    // 檢查存在
+    if (state.fs[newCwd] || newCwd === 'C:\\') { cwd = newCwd; }
+    else {
+      // 嘗試對應目錄
+      const base = state.fs[cwd];
+      const name = target.replace(/^.*\\/, '');
+      if (base && base[name] && base[name].type === 'dir') {
+        cwd = newCwd;
+      } else {
+        outputCb('系統找不到指定的路徑。');
+      }
+    }
+    // 更新所有終端提示符
+    document.querySelectorAll('.terminal .prompt').forEach(p => { p.textContent = cwd + '> '; });
     return;
   }
   if (lower.startsWith('echo ')) { outputCb(line.slice(5)); return; }
@@ -1111,19 +1320,11 @@ function executeLine(line, outputCb) {
   if (lower.startsWith('runas ')) {
     state.isAdmin = true; batVars.USERNAME = 'Administrator';
     outputCb('已提升為管理員權限');
-    document.querySelectorAll('.prompt').forEach(p => { p.textContent = 'Administrator@Win11:' + cwd + '$ '; });
     return;
   }
-  if (lower.startsWith('ipconfig')) {
-    outputCb('Windows IP 設定');
-    outputCb('乙太網路適配器 Ethernet0:');
-    outputCb('   IPv4 位址: 192.168.1.100');
-    outputCb('   子網路遮罩: 255.255.255.0');
-    outputCb('   預設閘道: 192.168.1.1');
-    return;
-  }
+  if (lower.startsWith('ipconfig')) { handleIpconfig(line, outputCb); return; }
   if (lower === 'exit') { outputCb('正在登出...'); return; }
-  if (lower === 'help') { outputCb('可用指令: dir, cd, echo, set, set /a, if, call, goto, net, reg, winget, msiexec, netsh, powercfg, powershell, start, runas, ipconfig, cls, ver, date, time, exit'); return; }
+  if (lower === 'help') { outputCb('可用指令: dir, cd, echo, set, set /a, if, call, goto, ipconfig, net, reg, netsh, powercfg, winget, msiexec, powershell, start, runas, cls, ver, date, time, exit'); return; }
   const batMatch = line.match(/^(\S+\.bat)$/i);
   if (batMatch) {
     const file = batMatch[1];
@@ -1144,6 +1345,49 @@ function executeCommand(cmd) {
     const p = parts[i].trim();
     if (p === '&&' || p === '||' || !p) continue;
     executeLine(p, outputCb);
+  }
+}
+
+function handleIpconfig(cmd, outputCb) {
+  const lower = cmd.toLowerCase();
+  if (lower.includes('/all')) {
+    outputCb('Windows IP 設定');
+    outputCb('');
+    outputCb('   主機名稱 . . . . . . . . . . . . : WIN11');
+    outputCb('   IPv4 位址 . . . . . . . . . . . : 192.168.1.100');
+    outputCb('   子網路遮罩 . . . . . . . . . . : 255.255.255.0');
+    outputCb('   預設閘道 . . . . . . . . . . . : 192.168.1.1');
+    outputCb('');
+    outputCb('乙太網路適配器 Ethernet0:');
+    outputCb('   實體位址 . . . . . . . . . . . : 00-15-5D-01-02-03');
+    outputCb('   DHCP 已啟用 . . . . . . . . . : 是');
+    outputCb('   DNS 伺服器 . . . . . . . . . . : 8.8.8.8');
+    outputCb('                                     1.1.1.1');
+  } else if (lower.includes('/flushdns')) {
+    outputCb('Windows IP 設定');
+    outputCb('');
+    outputCb('已成功清除 DNS 解析快取。');
+  } else if (lower.includes('/release')) {
+    outputCb('Windows IP 設定');
+    outputCb('');
+    outputCb('已釋放介面 Ethernet0 的 IPv4 位址。');
+  } else if (lower.includes('/renew')) {
+    outputCb('Windows IP 設定');
+    outputCb('');
+    outputCb('已更新介面 Ethernet0 的 IPv4 位址。');
+  } else if (lower.includes('/displaydns')) {
+    outputCb('Windows IP 設定');
+    outputCb('');
+    outputCb('DNS 解析快取:');
+    outputCb('   example.com - 93.184.216.34');
+  } else {
+    outputCb('Windows IP 設定');
+    outputCb('');
+    outputCb('乙太網路適配器 Ethernet0:');
+    outputCb('   連線特定 DNS 後置字元 . . . . . :');
+    outputCb('   IPv4 位址 . . . . . . . . . . . : 192.168.1.100');
+    outputCb('   子網路遮罩 . . . . . . . . . . : 255.255.255.0');
+    outputCb('   預設閘道 . . . . . . . . . . . : 192.168.1.1');
   }
 }
 
@@ -1187,8 +1431,16 @@ function handleNetCommand(cmd, outputCb) {
     outputCb('共用名稱 資源                      備註');
     outputCb('-------------------------------------------------------------------------------');
     outputCb('Users    C:\\Users');
+  } else if (lower === 'net view') {
+    outputCb('伺服器名稱            備註');
+    outputCb('-------------------------------------------------------------------------------');
+    outputCb('\\\\WIN11');
+  } else if (lower === 'net statistics workstation') {
+    outputCb('工作站統計資料');
+    outputCb('  已接收位元組: 123456');
+    outputCb('  已傳送位元組: 654321');
   } else {
-    outputCb('NET 指令語法: net user | net localgroup administrators | net start | net stop | net share');
+    outputCb('NET 指令語法: net user | net localgroup | net start | net stop | net share | net view | net statistics');
   }
 }
 
@@ -1211,21 +1463,17 @@ function handleWinget(cmd, outputCb) {
   const lower = cmd.toLowerCase();
   if (lower.includes('install')) {
     if (!state.isAdmin) { outputCb('錯誤: 需要管理員權限才能安裝應用程式。'); return; }
-    outputCb('正在安裝套件...');
-    outputCb('已成功安裝。');
+    outputCb('正在安裝套件...'); outputCb('已成功安裝。');
   } else if (lower.includes('list')) {
     outputCb('名稱                     識別碼');
     outputCb('----------------------------------------');
     outputCb('Microsoft Paint          Microsoft.Paint');
     outputCb('Windows Terminal         Microsoft.WindowsTerminal');
-  } else {
-    outputCb('winget 指令語法: winget install <套件> | winget list');
-  }
+  } else outputCb('winget 指令語法: winget install <套件> | winget list');
 }
 function handleMsiexec(cmd, outputCb) {
   if (!state.isAdmin) { outputCb('錯誤: 需要管理員權限。'); return; }
-  outputCb('正在執行 Windows Installer...');
-  outputCb('安裝完成。');
+  outputCb('正在執行 Windows Installer...'); outputCb('安裝完成。');
 }
 function handleNetsh(cmd, outputCb) {
   const lower = cmd.toLowerCase();
@@ -1235,12 +1483,17 @@ function handleNetsh(cmd, outputCb) {
     outputCb('   IP 位址: 192.168.1.100');
     outputCb('   子網路遮罩: 255.255.255.0');
     outputCb('   預設閘道: 192.168.1.1');
-  } else if (lower.includes('interface set') || lower.includes('wlan')) {
+  } else if (lower.includes('interface set')) {
     if (!state.isAdmin) { outputCb('錯誤: 需要管理員權限。'); return; }
     outputCb('已套用網絡卡設定。');
-  } else {
-    outputCb('netsh 指令語法: netsh interface ip show config | netsh interface set ...');
-  }
+  } else if (lower.includes('wlan show profiles')) {
+    outputCb('介面 Wi-Fi 的設定檔:');
+    outputCb('    所有使用者設定檔     : HomeWiFi');
+    outputCb('    所有使用者設定檔     : OfficeWiFi');
+  } else if (lower.includes('advfirewall')) {
+    outputCb('Windows 防火牆設定:');
+    outputCb('    狀態: 開啟');
+  } else outputCb('netsh 指令語法: netsh interface ip show config | netsh interface set ... | netsh wlan show profiles | netsh advfirewall');
 }
 function handlePowercfg(cmd, outputCb) {
   const lower = cmd.toLowerCase();
@@ -1252,9 +1505,9 @@ function handlePowercfg(cmd, outputCb) {
   } else if (lower.includes('/setactive')) {
     if (!state.isAdmin) { outputCb('錯誤: 需要管理員權限。'); return; }
     outputCb('電源配置已切換。');
-  } else {
-    outputCb('powercfg 指令語法: powercfg /list | powercfg /setactive <GUID>');
-  }
+  } else if (lower.includes('/energy')) {
+    outputCb('能源效率診斷開始...');
+  } else outputCb('powercfg 指令語法: powercfg /list | powercfg /setactive <GUID>');
 }
 
 /* ========== 桌布/解像度 ========== */
