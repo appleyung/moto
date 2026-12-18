@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Windows 11 模擬器</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Microsoft JhengHei",sans-serif; user-select:none; }
+#screen { position:fixed; inset:0; background:#000; overflow:hidden; }
+
+/* 開機畫面 */
+#boot { position:absolute; inset:0; background:#000; z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .8s; }
+#boot.hide { opacity:0; pointer-events:none; }
+#boot .logo { width:80px; height:80px; display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:30px; }
+#boot .logo div { background:#0078d4; }
+#boot .spinner { width:40px; height:40px; border:4px solid #333; border-top-color:#0078d4; border-radius:50%; animation:spin 1s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+#boot .txt { color:#fff; margin-top:20px; font-size:14px; }
+
+/* 桌面 */
+#desktop { position:absolute; inset:0; background-size:cover; background-position:center; background-color:#0078d4; }
+#desktop-icons { position:absolute; top:10px; left:10px; display:flex; flex-direction:column; gap:8px; z-index:10; }
+.desktop-icon { width:90px; padding:6px; text-align:center; color:#fff; cursor:pointer; border-radius:4px; text-shadow:0 1px 3px rgba(0,0,0,.8); }
+.desktop-icon:hover { background:rgba(255,255,255,.15); }
+.desktop-icon.selected { background:rgba(0,120,212,.5); }
+.desktop-icon .ico { font-size:36px; line-height:1; }
+.desktop-icon .lbl { font-size:12px; margin-top:4px; word-break:break-word; }
+
+/* 工具列 */
+#taskbar { position:absolute; bottom:0; left:0; right:0; height:48px; background:rgba(32,32,32,.92); backdrop-filter:blur(20px); display:flex; align-items:center; z-index:100; padding:0 8px; }
+#start-btn { width:40px; height:40px; display:flex; align-items:center; justify-content:center; cursor:pointer; border-radius:4px; }
+#start-btn:hover { background:rgba(255,255,255,.1); }
+#start-btn .win { width:20px; height:20px; display:grid; grid-template-columns:1fr 1fr; gap:2px; }
+#start-btn .win div { background:#fff; }
+#taskbar-apps { flex:1; display:flex; gap:4px; margin-left:8px; overflow:hidden; }
+.taskbar-app { height:40px; padding:0 12px; display:flex; align-items:center; gap:6px; color:#fff; font-size:12px; cursor:pointer; border-radius:4px; }
+.taskbar-app:hover { background:rgba(255,255,255,.1); }
+.taskbar-app.active { background:rgba(255,255,255,.15); border-bottom:2px solid #0078d4; }
+.taskbar-app .ico { font-size:18px; }
+#tray { display:flex; align-items:center; gap:10px; color:#fff; font-size:12px; padding:0 8px; }
+#tray .clock { text-align:right; line-height:1.2; cursor:pointer; padding:4px 8px; border-radius:4px; }
+#tray .clock:hover { background:rgba(255,255,255,.1); }
+#tray .icons { display:flex; gap:8px; font-size:14px; }
+
+/* 開始功能表 */
+#start-menu { position:absolute; bottom:56px; left:50%; transform:translateX(-50%) translateY(20px); width:min(600px,95vw); height:min(600px,70vh); background:rgba(40,40,40,.95); backdrop-filter:blur(30px); border-radius:8px; z-index:200; display:none; flex-direction:column; padding:20px; color:#fff; box-shadow:0 8px 40px rgba(0,0,0,.5); }
+#start-menu.show { display:flex; transform:translateX(-50%) translateY(0); }
+#start-menu h3 { font-size:14px; margin-bottom:12px; }
+#start-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.start-item { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 6px; border-radius:6px; cursor:pointer; font-size:11px; text-align:center; }
+.start-item:hover { background:rgba(255,255,255,.1); }
+.start-item .ico { font-size:28px; }
+
+/* 視窗 */
+.window { position:absolute; background:#1e1e1e; border:1px solid #333; border-radius:8px; box-shadow:0 8px 40px rgba(0,0,0,.6); display:flex; flex-direction:column; overflow:hidden; min-width:300px; min-height:200px; }
+.window .titlebar { height:36px; background:#2d2d2d; display:flex; align-items:center; padding:0 8px; color:#fff; font-size:13px; cursor:move; flex-shrink:0; }
+.window .titlebar .title { flex:1; display:flex; align-items:center; gap:6px; overflow:hidden; white-space:nowrap; }
+.window .titlebar .btns { display:flex; gap:4px; }
+.window .titlebar .btns button { width:28px; height:28px; border:none; background:transparent; color:#fff; cursor:pointer; border-radius:4px; font-size:14px; }
+.window .titlebar .btns button:hover { background:rgba(255,255,255,.15); }
+.window .titlebar .btns button.close:hover { background:#e81123; }
+.window .content { flex:1; overflow:auto; background:#1e1e1e; color:#fff; }
+
+/* 桌面右鍵選單 */
+.context-menu { position:absolute; background:#2d2d2d; border:1px solid #444; border-radius:6px; padding:4px 0; min-width:200px; z-index:500; color:#fff; font-size:13px; box-shadow:0 4px 20px rgba(0,0,0,.5); }
+.context-menu .item { padding:8px 16px; cursor:pointer; display:flex; align-items:center; gap:8px; }
+.context-menu .item:hover { background:#0078d4; }
+.context-menu .sep { height:1px; background:#444; margin:4px 0; }
+
+/* 小算盤 */
+.calc { padding:12px; }
+.calc .display { background:#111; padding:16px; text-align:right; font-size:28px; border-radius:4px; margin-bottom:10px; min-height:60px; word-break:break-all; }
+.calc .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.calc .keys button { padding:16px; font-size:18px; border:none; border-radius:4px; background:#333; color:#fff; cursor:pointer; }
+.calc .keys button:hover { background:#444; }
+.calc .keys button.op { background:#0078d4; }
+.calc .keys button.eq { background:#0078d4; }
+
+/* 小畫家 */
+.paint { display:flex; flex-direction:column; height:100%; }
+.paint .toolbar { display:flex; gap:6px; padding:6px; background:#2d2d2d; flex-wrap:wrap; }
+.paint .toolbar button { padding:6px 10px; border:none; border-radius:4px; background:#333; color:#fff; cursor:pointer; font-size:12px; }
+.paint .toolbar button.active { background:#0078d4; }
+.paint .toolbar input[type=color] { width:32px; height:32px; border:none; background:none; }
+.paint .toolbar input[type=range] { width:80px; }
+.paint canvas { flex:1; background:#fff; cursor:crosshair; touch-action:none; }
+
+/* 指令台 */
+.terminal { padding:10px; font-family:Consolas,monospace; font-size:13px; background:#0c0c0c; color:#ccc; height:100%; overflow:auto; }
+.terminal .line { white-space:pre-wrap; word-break:break-all; }
+.terminal .prompt { color:#16c60c; }
+.terminal input { background:transparent; border:none; color:#ccc; font-family:inherit; font-size:inherit; outline:none; flex:1; }
+.terminal .input-line { display:flex; }
+
+/* 控制台 */
+.control { padding:12px; }
+.control h2 { font-size:18px; margin-bottom:12px; }
+.control .group { margin-bottom:16px; }
+.control .group label { display:block; font-size:12px; margin-bottom:4px; color:#aaa; }
+.control .group select, .control .group input[type=range] { width:100%; padding:6px; background:#333; color:#fff; border:1px solid #444; border-radius:4px; }
+.control .group input[type=file] { color:#fff; }
+
+/* 檔案總管 */
+.explorer { padding:10px; }
+.explorer .path { font-size:12px; color:#aaa; margin-bottom:8px; }
+.explorer .list { display:flex; flex-direction:column; gap:4px; }
+.explorer .file { padding:6px 10px; border-radius:4px; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:13px; }
+.explorer .file:hover { background:#333; }
+
+/* 平板模式 */
+body.tablet .desktop-icon { width:110px; }
+body.tablet .desktop-icon .ico { font-size:44px; }
+body.tablet #taskbar { height:56px; }
+body.tablet .taskbar-app { height:48px; }
+
+/* 時區面板 */
+#tz-panel { position:absolute; bottom:56px; right:8px; background:#2d2d2d; border:1px solid #444; border-radius:8px; padding:16px; color:#fff; z-index:300; display:none; min-width:280px; }
+#tz-panel.show { display:block; }
+#tz-panel h4 { font-size:14px; margin-bottom:8px; }
+#tz-panel .tz-row { display:flex; justify-content:space-between; padding:4px 0; font-size:12px; }
+#tz-panel select { width:100%; padding:6px; background:#333; color:#fff; border:1px solid #444; border-radius:4px; margin-top:8px; }
+
+@media (max-width:768px) {
+  .window { min-width:280px; min-height:180px; }
+  #start-menu { width:95vw; height:70vh; }
+  #start-grid { grid-template-columns:repeat(3,1fr); }
+}
+</style>
+</head>
+<body>
+<div id="screen">
+  <!-- 開機 -->
+  <div id="boot">
+    <div class="logo"><div></div><div></div><div></div><div></div></div>
+    <div class="spinner"></div>
+    <div class="txt">正在啟動 Windows 11...</div>
+  </div>
+
+  <!-- 桌面 -->
+  <div id="desktop">
+    <div id="desktop-icons"></div>
+  </div>
+
+  <!-- 工具列 -->
+  <div id="taskbar">
+    <div id="start-btn"><div class="win"><div></div><div></div><div></div><div></div></div></div>
+    <div id="taskbar-apps"></div>
+    <div id="tray">
+      <div class="icons">🔊 📶 🔋</div>
+      <div class="clock" id="clock"><div id="clock-time">--:--</div><div id="clock-date">----/--/--</div></div>
+    </div>
+  </div>
+
+  <!-- 開始功能表 -->
+  <div id="start-menu">
+    <h3>已釘選</h3>
+    <div id="start-grid"></div>
+  </div>
+
+  <!-- 時區面板 -->
+  <div id="tz-panel">
+    <h4>時間與時區</h4>
+    <div class="tz-row"><span>目前時間</span><span id="tz-time">--:--</span></div>
+    <div class="tz-row"><span>日期</span><span id="tz-date">----/--/--</span></div>
+    <select id="tz-select">
+      <option value="Asia/Hong_Kong">香港 (UTC+8)</option>
+      <option value="Asia/Taipei">台北 (UTC+8)</option>
+      <option value="Asia/Tokyo">東京 (UTC+9)</option>
+      <option value="Asia/Shanghai">上海 (UTC+8)</option>
+      <option value="America/New_York">紐約 (UTC-5)</option>
+      <option value="Europe/London">倫敦 (UTC+0)</option>
+    </select>
+  </div>
+</div>
+
+<script>
+/* ========== 全域狀態 ========== */
+const state = {
+  isAdmin: false,
+  wallpaper: '#0078d4',
+  resolution: 'auto',
+  timezone: 'Asia/Hong_Kong',
+  windows: [],
+  zIndex: 10,
+  selectedIcon: null,
+  tablet: false,
+  paintTool: 'pen',
+  paintColor: '#000000',
+  paintSize: 3,
+  calcDisplay: '0',
+  calcPrev: null,
+  calcOp: null,
+  calcReset: false
+};
+
+const apps = {
+  computer: { name:'我的電腦', icon:'💻', w:600, h:400, render: renderComputer },
+  control: { name:'控制台', icon:'⚙️', w:500, h:450, render: renderControl },
+  terminal: { name:'指令台', icon:'⬛', w:600, h:400, render: renderTerminal },
+  paint: { name:'小畫家', icon:'🎨', w:700, h:500, render: renderPaint },
+  calc: { name:'小算盤', icon:'🧮', w:320, h:420, render: renderCalc }
+};
+
+/* ========== 開機 ========== */
+window.addEventListener('load', () => {
+  detectTablet();
+  buildDesktopIcons();
+  buildStartMenu();
+  updateClock();
+  setInterval(updateClock, 1000);
+  setTimeout(() => {
+    document.getElementById('boot').classList.add('hide');
+  }, 2500);
+});
+
+function detectTablet() {
+  if (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768) {
+    state.tablet = true;
+    document.body.classList.add('tablet');
+  }
+}
+
+/* ========== 桌面圖示 ========== */
+function buildDesktopIcons() {
+  const container = document.getElementById('desktop-icons');
+  const icons = [
+    { id:'computer', name:'我的電腦', icon:'💻' },
+    { id:'control', name:'控制台', icon:'⚙️' },
+    { id:'terminal', name:'指令台', icon:'⬛' },
+    { id:'paint', name:'小畫家', icon:'🎨' },
+    { id:'calc', name:'小算盤', icon:'🧮' }
+  ];
+  icons.forEach(ic => {
+    const el = document.createElement('div');
+    el.className = 'desktop-icon';
+    el.dataset.app = ic.id;
+    el.innerHTML = `<div class="ico">${ic.icon}</div><div class="lbl">${ic.name}</div>`;
+    el.addEventListener('click', e => { e.stopPropagation(); selectIcon(el); });
+    el.addEventListener('dblclick', () => openApp(ic.id));
+    el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); showIconContext(e, ic.id); });
+    // 觸控雙擊
+    let lastTap = 0;
+    el.addEventListener('touchend', e => {
+      const now = Date.now();
+      if (now - lastTap < 300) { openApp(ic.id); e.preventDefault(); }
+      lastTap = now;
+    });
+    container.appendChild(el);
+  });
+}
+
+function selectIcon(el) {
+  document.querySelectorAll('.desktop-icon').forEach(i => i.classList.remove('selected'));
+  el.classList.add('selected');
+  state.selectedIcon = el.dataset.app;
+}
+
+/* ========== 桌面右鍵 (Win10 風格) ========== */
+document.getElementById('desktop').addEventListener('contextmenu', e => {
+  if (e.target.closest('.window')) return;
+  e.preventDefault();
+  closeAllContextMenus();
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 220) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 300) + 'px';
+  menu.innerHTML = `
+    <div class="item" data-action="refresh">🔄 重新整理</div>
+    <div class="sep"></div>
+    <div class="item" data-action="wallpaper">🖼️ 自訂桌布</div>
+    <div class="item" data-action="resolution">📐 解像度</div>
+    <div class="sep"></div>
+    <div class="item" data-action="new">📁 新增</div>
+    <div class="item" data-action="personalize">🎨 個人化</div>
+    <div class="sep"></div>
+    <div class="item" data-action="admin">🛡️ 以管理員身份執行</div>
+    <div class="item" data-action="display">🖥️ 顯示設定</div>
+  `;
+  menu.addEventListener('click', handleDesktopMenu);
+  document.body.appendChild(menu);
+});
+
+function handleDesktopMenu(e) {
+  const item = e.target.closest('.item');
+  if (!item) return;
+  const action = item.dataset.action;
+  closeAllContextMenus();
+  switch(action) {
+    case 'refresh': location.reload(); break;
+    case 'wallpaper': openWallpaperDialog(); break;
+    case 'resolution': openResolutionDialog(); break;
+    case 'admin': requestAdmin(); break;
+    case 'personalize': openApp('control'); break;
+    case 'display': openApp('control'); break;
+    case 'new': alert('新增項目 (模擬)'); break;
+  }
+}
+
+/* 圖示右鍵 (Win10 風格) */
+function showIconContext(e, appId) {
+  closeAllContextMenus();
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 220) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 200) + 'px';
+  menu.innerHTML = `
+    <div class="item" data-action="open">📂 開啟</div>
+    <div class="item" data-action="runas">🛡️ 以管理員身份執行</div>
+    <div class="sep"></div>
+    <div class="item" data-action="pin">📌 釘選到開始</div>
+    <div class="item" data-action="rename">✏️ 重新命名</div>
+    <div class="sep"></div>
+    <div class="item" data-action="delete">🗑️ 刪除</div>
+    <div class="item" data-action="props">📋 內容</div>
+  `;
+  menu.addEventListener('click', ev => {
+    const it = ev.target.closest('.item');
+    if (!it) return;
+    const act = it.dataset.action;
+    closeAllContextMenus();
+    if (act === 'open') openApp(appId);
+    else if (act === 'runas') { state.isAdmin = true; openApp(appId); addTerminalLine('已以管理員身份執行: ' + apps[appId].name); }
+    else if (act === 'props') alert(apps[appId].name + '\n類型: 應用程式\n位置: C:\\Windows\\System32');
+    else alert('模擬功能: ' + act);
+  });
+  document.body.appendChild(menu);
+}
+
+function closeAllContextMenus() {
+  document.querySelectorAll('.context-menu').forEach(m => m.remove());
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.context-menu')) closeAllContextMenus();
+  if (!e.target.closest('#start-menu') && !e.target.closest('#start-btn')) {
+    document.getElementById('start-menu').classList.remove('show');
+  }
+  if (!e.target.closest('#tz-panel') && !e.target.closest('#clock')) {
+    document.getElementById('tz-panel').classList.remove('show');
+  }
+});
+
+/* ========== 開始功能表 ========== */
+function buildStartMenu() {
+  const grid = document.getElementById('start-grid');
+  Object.entries(apps).forEach(([id, app]) => {
+    const el = document.createElement('div');
+    el.className = 'start-item';
+    el.innerHTML = `<div class="ico">${app.icon}</div><div>${app.name}</div>`;
+    el.addEventListener('click', () => { openApp(id); document.getElementById('start-menu').classList.remove('show'); });
+    grid.appendChild(el);
+  });
+}
+
+document.getElementById('start-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('start-menu').classList.toggle('show');
+});
+
+/* ========== 時鐘/時區 ========== */
+function updateClock() {
+  const now = new Date();
+  const tz = state.timezone;
+  const fmt = new Intl.DateTimeFormat('zh-HK', { timeZone: tz, hour:'2-digit', minute:'2-digit', hour12:false });
+  const dfmt = new Intl.DateTimeFormat('zh-HK', { timeZone: tz, year:'numeric', month:'2-digit', day:'2-digit' });
+  const t = fmt.format(now), d = dfmt.format(now);
+  document.getElementById('clock-time').textContent = t;
+  document.getElementById('clock-date').textContent = d;
+  document.getElementById('tz-time').textContent = t;
+  document.getElementById('tz-date').textContent = d;
+}
+
+document.getElementById('clock').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('tz-panel').classList.toggle('show');
+});
+
+document.getElementById('tz-select').addEventListener('change', e => {
+  state.timezone = e.target.value;
+  updateClock();
+});
+
+/* ========== 視窗管理 ========== */
+function openApp(appId) {
+  const app = apps[appId];
+  if (!app) return;
+  // 檢查是否已開啟
+  const existing = state.windows.find(w => w.appId === appId);
+  if (existing) { focusWindow(existing.id); return; }
+
+  const id = 'win-' + Date.now();
+  const win = document.createElement('div');
+  win.className = 'window';
+  win.id = id;
+  const offset = state.windows.length * 30;
+  const maxW = window.innerWidth - 40, maxH = window.innerHeight - 100;
+  const w = Math.min(app.w, maxW), h = Math.min(app.h, maxH);
+  win.style.width = w + 'px';
+  win.style.height = h + 'px';
+  win.style.left = Math.min(60 + offset, window.innerWidth - w - 10) + 'px';
+  win.style.top = Math.min(40 + offset, window.innerHeight - h - 60) + 'px';
+  win.style.zIndex = ++state.zIndex;
+
+  win.innerHTML = `
+    <div class="titlebar">
+      <div class="title"><span>${app.icon}</span><span>${app.name}${state.isAdmin ? ' (管理員)' : ''}</span></div>
+      <div class="btns">
+        <button class="min" title="最小化">─</button>
+        <button class="max" title="最大化">□</button>
+        <button class="close" title="關閉">✕</button>
+      </div>
+    </div>
+    <div class="content"></div>
+  `;
+
+  document.getElementById('desktop').appendChild(win);
+  app.render(win.querySelector('.content'));
+
+  // 事件
+  win.querySelector('.close').addEventListener('click', () => closeWindow(id));
+  win.querySelector('.min').addEventListener('click', () => { win.style.display = 'none'; });
+  win.querySelector('.max').addEventListener('click', () => {
+    if (win.dataset.max === '1') {
+      win.style.left = win.dataset.oldLeft; win.style.top = win.dataset.oldTop;
+      win.style.width = win.dataset.oldW; win.style.height = win.dataset.oldH;
+      win.dataset.max = '0';
+    } else {
+      win.dataset.oldLeft = win.style.left; win.dataset.oldTop = win.style.top;
+      win.dataset.oldW = win.style.width; win.dataset.oldH = win.style.height;
+      win.style.left = '0'; win.style.top = '0';
+      win.style.width = '100%'; win.style.height = 'calc(100% - 48px)';
+      win.dataset.max = '1';
+    }
+  });
+  win.addEventListener('mousedown', () => focusWindow(id));
+
+  // 拖曳
+  let dragging = false, startX, startY, startLeft, startTop;
+  const titlebar = win.querySelector('.titlebar');
+  titlebar.addEventListener('mousedown', e => {
+    if (e.target.closest('button')) return;
+    dragging = true;
+    startX = e.clientX; startY = e.clientY;
+    startLeft = parseInt(win.style.left); startTop = parseInt(win.style.top);
+    focusWindow(id);
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    win.style.left = Math.max(0, startLeft + e.clientX - startX) + 'px';
+    win.style.top = Math.max(0, startTop + e.clientY - startY) + 'px';
+  });
+  document.addEventListener('mouseup', () => dragging = false);
+
+  // 觸控拖曳
+  titlebar.addEventListener('touchstart', e => {
+    if (e.target.closest('button')) return;
+    const t = e.touches[0];
+    dragging = true;
+    startX = t.clientX; startY = t.clientY;
+    startLeft = parseInt(win.style.left); startTop = parseInt(win.style.top);
+    focusWindow(id);
+  }, {passive:true});
+  document.addEventListener('touchmove', e => {
+    if (!dragging) return;
+    const t = e.touches[0];
+    win.style.left = Math.max(0, startLeft + t.clientX - startX) + 'px';
+    win.style.top = Math.max(0, startTop + t.clientY - startY) + 'px';
+  }, {passive:true});
+  document.addEventListener('touchend', () => dragging = false);
+
+  state.windows.push({ id, appId });
+  addTaskbarApp(id, app);
+  focusWindow(id);
+}
+
+function focusWindow(id) {
+  const win = document.getElementById(id);
+  if (!win) return;
+  win.style.zIndex = ++state.zIndex;
+  win.style.display = 'flex';
+  document.querySelectorAll('.taskbar-app').forEach(a => a.classList.remove('active'));
+  const tb = document.querySelector(`.taskbar-app[data-win="${id}"]`);
+  if (tb) tb.classList.add('active');
+}
+
+function closeWindow(id) {
+  const win = document.getElementById(id);
+  if (win) win.remove();
+  state.windows = state.windows.filter(w => w.id !== id);
+  const tb = document.querySelector(`.taskbar-app[data-win="${id}"]`);
+  if (tb) tb.remove();
+}
+
+function addTaskbarApp(winId, app) {
+  const container = document.getElementById('taskbar-apps');
+  const el = document.createElement('div');
+  el.className = 'taskbar-app active';
+  el.dataset.win = winId;
+  el.innerHTML = `<span class="ico">${app.icon}</span><span>${app.name}</span>`;
+  el.addEventListener('click', () => focusWindow(winId));
+  container.appendChild(el);
+}
+
+/* ========== 提升權限 ========== */
+function requestAdmin() {
+  const pwd = prompt('輸入管理員密碼 (模擬: 任何密碼均可):');
+  if (pwd !== null) {
+    state.isAdmin = true;
+    alert('已提升為 Administrator 權限');
+  }
+}
+
+/* ========== 我的電腦 ========== */
+function renderComputer(container) {
+  container.innerHTML = `
+    <div class="explorer">
+      <div class="path">此電腦</div>
+      <div class="list">
+        <div class="file" data-path="C:">💾 本機磁碟 (C:)</div>
+        <div class="file" data-path="D:">💾 本機磁碟 (D:)</div>
+        <div class="file" data-path="E:">💿 DVD 光碟機 (E:)</div>
+        <div class="file" data-path="Network">🌐 網路</div>
+        <div class="file" data-path="Users">👤 使用者</div>
+      </div>
+    </div>
+  `;
+  container.querySelectorAll('.file').forEach(f => {
+    f.addEventListener('click', () => alert('開啟: ' + f.dataset.path + ' (模擬)'));
+  });
+}
+
+/* ========== 控制台 ========== */
+function renderControl(container) {
+  container.innerHTML = `
+    <div class="control">
+      <h2>系統設定</h2>
+      <div class="group">
+        <label>桌布顏色</label>
+        <input type="color" id="ctrl-wallpaper" value="${state.wallpaper}">
+      </div>
+      <div class="group">
+        <label>解像度</label>
+        <select id="ctrl-res">
+          <option value="auto">自動 (視窗大小)</option>
+          <option value="1920x1080">1920 x 1080</option>
+          <option value="1366x768">1366 x 768</option>
+          <option value="1280x720">1280 x 720</option>
+          <option value="1024x768">1024 x 768</option>
+        </select>
+      </div>
+      <div class="group">
+        <label>使用者</label>
+        <div style="font-size:13px;color:#fff;">${state.isAdmin ? 'Administrator (管理員)' : 'User (一般使用者)'}</div>
+        ${!state.isAdmin ? '<button id="ctrl-admin" style="margin-top:6px;padding:6px 12px;background:#0078d4;color:#fff;border:none;border-radius:4px;cursor:pointer;">提升為管理員</button>' : ''}
+      </div>
+      <div class="group">
+        <label>時區</label>
+        <div style="font-size:13px;color:#fff;">${state.timezone}</div>
+      </div>
+    </div>
+  `;
+  container.querySelector('#ctrl-wallpaper').addEventListener('input', e => {
+    state.wallpaper = e.target.value;
+    document.getElementById('desktop').style.background = state.wallpaper;
+  });
+  container.querySelector('#ctrl-res').addEventListener('change', e => {
+    state.resolution = e.target.value;
+    applyResolution(e.target.value);
+  });
+  const adminBtn = container.querySelector('#ctrl-admin');
+  if (adminBtn) adminBtn.addEventListener('click', () => {
+    requestAdmin();
+    container.innerHTML = '';
+    renderControl(container);
+  });
+}
+
+/* ========== 小畫家 ========== */
+function renderPaint(container) {
+  container.innerHTML = `
+    <div class="paint">
+      <div class="toolbar">
+        <button data-tool="pen" class="active">✏️ 筆</button>
+        <button data-tool="eraser">🧽 擦膠</button>
+        <button data-tool="line">📏 直線</button>
+        <button data-tool="rect">▭ 矩形</button>
+        <button data-tool="clear">🗑️ 清除</button>
+        <input type="color" id="paint-color" value="${state.paintColor}">
+        <input type="range" id="paint-size" min="1" max="20" value="${state.paintSize}">
+      </div>
+      <canvas id="paint-canvas"></canvas>
+    </div>
+  `;
+  const canvas = container.querySelector('#paint-canvas');
+  const ctx = canvas.getContext('2d');
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width; canvas.height = rect.height;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  };
+  setTimeout(resize, 50);
+  window.addEventListener('resize', resize);
+
+  let drawing = false, startX, startY, snapshot;
+  const getPos = e => {
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+  };
+  const start = e => {
+    e.preventDefault();
+    drawing = true;
+    const p = getPos(e);
+    startX = p.x; startY = p.y;
+    snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    if (state.paintTool === 'pen' || state.paintTool === 'eraser') {
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    }
+  };
+  const move = e => {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = getPos(e);
+    ctx.lineWidth = state.paintSize;
+    ctx.lineCap = 'round';
+    if (state.paintTool === 'pen') {
+      ctx.strokeStyle = state.paintColor;
+      ctx.lineTo(p.x, p.y); ctx.stroke();
+    } else if (state.paintTool === 'eraser') {
+      ctx.strokeStyle = '#fff';
+      ctx.lineTo(p.x, p.y); ctx.stroke();
+    } else if (state.paintTool === 'line') {
+      ctx.putImageData(snapshot, 0, 0);
+      ctx.beginPath(); ctx.strokeStyle = state.paintColor;
+      ctx.moveTo(startX, startY); ctx.lineTo(p.x, p.y); ctx.stroke();
+    } else if (state.paintTool === 'rect') {
+      ctx.putImageData(snapshot, 0, 0);
+      ctx.strokeStyle = state.paintColor;
+      ctx.strokeRect(startX, startY, p.x - startX, p.y - startY);
+    }
+  };
+  const end = () => { drawing = false; };
+
+  canvas.addEventListener('mousedown', start);
+  canvas.addEventListener('mousemove', move);
+  canvas.addEventListener('mouseup', end);
+  canvas.addEventListener('touchstart', start, {passive:false});
+  canvas.addEventListener('touchmove', move, {passive:false});
+  canvas.addEventListener('touchend', end);
+
+  container.querySelectorAll('.toolbar button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tool = btn.dataset.tool;
+      if (tool === 'clear') {
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      state.paintTool = tool;
+      container.querySelectorAll('.toolbar button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+  container.querySelector('#paint-color').addEventListener('input', e => state.paintColor = e.target.value);
+  container.querySelector('#paint-size').addEventListener('input', e => state.paintSize = parseInt(e.target.value));
+}
+
+/* ========== 小算盤 ========== */
+function renderCalc(container) {
+  const update = () => {
+    const disp = container.querySelector('.display');
+    if (disp) disp.textContent = state.calcDisplay;
+  };
+  container.innerHTML = `
+    <div class="calc">
+      <div class="display">${state.calcDisplay}</div>
+      <div class="keys">
+        <button data-k="C">C</button><button data-k="±">±</button><button data-k="%">%</button><button data-k="/" class="op">÷</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*" class="op">×</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="-" class="op">−</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+" class="op">+</button>
+        <button data-k="0" style="grid-column:span 2">0</button><button data-k=".">.</button><button data-k="=" class="eq">=</button>
+      </div>
+    </div>
+  `;
+  container.querySelectorAll('.keys button').forEach(btn => {
+    btn.addEventListener('click', () => handleCalc(btn.dataset.k, update));
+  });
+}
+function handleCalc(k, update) {
+  if (k === 'C') { state.calcDisplay = '0'; state.calcPrev = null; state.calcOp = null; state.calcReset = true; }
+  else if (k === '±') { state.calcDisplay = String(-parseFloat(state.calcDisplay)); }
+  else if (k === '%') { state.calcDisplay = String(parseFloat(state.calcDisplay) / 100); }
+  else if (['+','-','*','/'].includes(k)) {
+    state.calcPrev = parseFloat(state.calcDisplay);
+    state.calcOp = k;
+    state.calcReset = true;
+  } else if (k === '=') {
+    if (state.calcOp && state.calcPrev !== null) {
+      const cur = parseFloat(state.calcDisplay);
+      let res;
+      if (state.calcOp === '+') res = state.calcPrev + cur;
+      else if (state.calcOp === '-') res = state.calcPrev - cur;
+      else if (state.calcOp === '*') res = state.calcPrev * cur;
+      else if (state.calcOp === '/') res = cur === 0 ? 'Error' : state.calcPrev / cur;
+      state.calcDisplay = String(res);
+      state.calcOp = null; state.calcPrev = null; state.calcReset = true;
+    }
+  } else {
+    if (state.calcReset) { state.calcDisplay = k; state.calcReset = false; }
+    else {
+      state.calcDisplay = state.calcDisplay === '0' ? k : state.calcDisplay + k;
+    }
+  }
+  update();
+}
+
+/* ========== 指令台 ========== */
+const terminalHistory = [];
+function addTerminalLine(text) {
+  terminalHistory.push(text);
+  document.querySelectorAll('.terminal .output').forEach(out => {
+    const div = document.createElement('div');
+    div.className = 'line';
+    div.textContent = text;
+    out.appendChild(div);
+    out.scrollTop = out.scrollHeight;
+  });
+}
+function renderTerminal(container) {
+  container.innerHTML = `
+    <div class="terminal">
+      <div class="output"></div>
+      <div class="input-line">
+        <span class="prompt">${state.isAdmin ? 'Administrator' : 'User'}@Win11:~$&nbsp;</span>
+        <input type="text" id="term-input" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+  `;
+  const input = container.querySelector('#term-input');
+  const output = container.querySelector('.output');
+  terminalHistory.forEach(line => {
+    const div = document.createElement('div');
+    div.className = 'line';
+    div.textContent = line;
+    output.appendChild(div);
+  });
+  input.focus();
+  input.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const cmd = input.value.trim();
+    input.value = '';
+    if (!cmd) return;
+    addTerminalLine(`${state.isAdmin ? 'Administrator' : 'User'}@Win11:~$ ${cmd}`);
+    executeCommand(cmd);
+  });
+}
+
+function executeCommand(cmd) {
+  const lower = cmd.toLowerCase();
+  if (lower === 'help') {
+    addTerminalLine('可用指令: dir, cd, echo, whoami, ipconfig, cls, ver, date, time, reg, powershell, start, exit');
+  } else if (lower === 'whoami') {
+    addTerminalLine(state.isAdmin ? 'win11\\administrator' : 'win11\\user');
+  } else if (lower === 'dir') {
+    addTerminalLine(' 磁碟區 C 中的磁碟是 Windows');
+    addTerminalLine(' 目錄: C:\\Users\\' + (state.isAdmin ? 'Administrator' : 'User'));
+    addTerminalLine('2024/01/01  12:00    <DIR>          Desktop');
+    addTerminalLine('2024/01/01  12:00    <DIR>          Documents');
+    addTerminalLine('2024/01/01  12:00    <DIR>          Downloads');
+  } else if (lower === 'ipconfig') {
+    addTerminalLine('Windows IP 設定');
+    addTerminalLine('乙太網路適配器 Ethernet0:');
+    addTerminalLine('   IPv4 位址: 192.168.1.100');
+    addTerminalLine('   子網路遮罩: 255.255.255.0');
+    addTerminalLine('   預設閘道: 192.168.1.1');
+  } else if (lower === 'cls') {
+    document.querySelectorAll('.terminal .output').forEach(o => o.innerHTML = '');
+    terminalHistory.length = 0;
+  } else if (lower === 'ver') {
+    addTerminalLine('Microsoft Windows [版本 10.0.22631.3085]');
+  } else if (lower === 'date') {
+    addTerminalLine(new Date().toLocaleDateString('zh-HK'));
+  } else if (lower === 'time') {
+    addTerminalLine(new Date().toLocaleTimeString('zh-HK'));
+  } else if (lower.startsWith('echo ')) {
+    addTerminalLine(cmd.slice(5));
+  } else if (lower.startsWith('cd ')) {
+    addTerminalLine('目前目錄: ' + cmd.slice(3));
+  } else if (lower.startsWith('reg ')) {
+    handleRegCommand(cmd);
+  } else if (lower.startsWith('powershell')) {
+    addTerminalLine('Windows PowerShell');
+    addTerminalLine('Copyright (C) Microsoft Corporation. 保留所有權利。');
+    addTerminalLine('嘗試新的跨平台 PowerShell https://aka.ms/pscore6');
+    addTerminalLine('PS C:\\Users\\' + (state.isAdmin ? 'Administrator' : 'User') + '>');
+  } else if (lower.startsWith('start ')) {
+    const appName = cmd.slice(6).toLowerCase();
+    if (appName.includes('calc')) openApp('calc');
+    else if (appName.includes('mspaint') || appName.includes('paint')) openApp('paint');
+    else if (appName.includes('cmd') || appName.includes('terminal')) openApp('terminal');
+    else addTerminalLine('找不到應用程式: ' + appName);
+  } else if (lower === 'exit') {
+    addTerminalLine('正在登出...');
+  } else if (lower.startsWith('runas ')) {
+    state.isAdmin = true;
+    addTerminalLine('已提升為管理員權限');
+    // 更新提示
+    document.querySelectorAll('.prompt').forEach(p => {
+      p.textContent = 'Administrator@Win11:~$ ';
+    });
+  } else {
+    addTerminalLine(`'${cmd}' 不是內部或外部命令、可執行的程式或批次檔。`);
+  }
+}
+
+function handleRegCommand(cmd) {
+  const lower = cmd.toLowerCase();
+  if (lower.startsWith('reg query')) {
+    addTerminalLine('HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion');
+    addTerminalLine('    ProductName    REG_SZ    Windows 11 Pro');
+    addTerminalLine('    CurrentVersion    REG_SZ    6.3');
+    addTerminalLine('    DisplayVersion    REG_SZ    23H2');
+  } else if (lower.startsWith('reg add')) {
+    if (state.isAdmin) addTerminalLine('操作成功完成。');
+    else addTerminalLine('錯誤: 存取被拒。請以管理員身份執行。');
+  } else if (lower.startsWith('reg delete')) {
+    if (state.isAdmin) addTerminalLine('操作成功完成。');
+    else addTerminalLine('錯誤: 存取被拒。請以管理員身份執行。');
+  } else {
+    addTerminalLine('REG 指令語法: reg query/add/delete <機碼>');
+  }
+}
+
+/* ========== 桌布/解像度對話框 ========== */
+function openWallpaperDialog() {
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.value = state.wallpaper;
+  input.style.position = 'fixed';
+  input.style.left = '-9999px';
+  document.body.appendChild(input);
+  input.addEventListener('input', () => {
+    state.wallpaper = input.value;
+    document.getElementById('desktop').style.background = state.wallpaper;
+  });
+  input.addEventListener('change', () => {
+    document.body.removeChild(input);
+    alert('桌布已更新');
+  });
+  input.click();
+}
+
+function openResolutionDialog() {
+  const win = document.createElement('div');
+  win.className = 'window';
+  win.style.width = '300px'; win.style.height = '200px';
+  win.style.left = '50%'; win.style.top = '50%';
+  win.style.transform = 'translate(-50%,-50%)';
+  win.style.zIndex = ++state.zIndex;
+  win.innerHTML = `
+    <div class="titlebar">
+      <div class="title">📐 解像度設定</div>
+      <div class="btns"><button class="close">✕</button></div>
+    </div>
+    <div class="content" style="padding:12px;">
+      <select id="res-sel" style="width:100%;padding:8px;background:#333;color:#fff;border:1px solid #444;border-radius:4px;">
+        <option value="auto">自動</option>
+        <option value="1920x1080">1920 x 1080</option>
+        <option value="1366x768">1366 x 768</option>
+        <option value="1280x720">1280 x 720</option>
+        <option value="1024x768">1024 x 768</option>
+      </select>
+      <button id="res-apply" style="margin-top:10px;padding:8px 16px;background:#0078d4;color:#fff;border:none;border-radius:4px;cursor:pointer;width:100%;">套用</button>
+    </div>
+  `;
+  document.getElementById('desktop').appendChild(win);
+  win.querySelector('.close').addEventListener('click', () => win.remove());
+  win.querySelector('#res-apply').addEventListener('click', () => {
+    const val = win.querySelector('#res-sel').value;
+    state.resolution = val;
+    applyResolution(val);
+    win.remove();
+  });
+}
+
+function applyResolution(val) {
+  if (val === 'auto') {
+    document.getElementById('screen').style.transform = '';
+    document.getElementById('screen').style.width = '100%';
+    document.getElementById('screen').style.height = '100%';
+  } else {
+    const [w, h] = val.split('x').map(Number);
+    const scaleX = window.innerWidth / w;
+    const scaleY = window.innerHeight / h;
+    const scale = Math.min(scaleX, scaleY);
+    document.getElementById('screen').style.transform = `scale(${scale})`;
+    document.getElementById('screen').style.transformOrigin = 'top left';
+    document.getElementById('screen').style.width = w + 'px';
+    document.getElementById('screen').style.height = h + 'px';
+  }
+}
+</script>
+</body>
+</html>
