@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>APPLE // SPATIAL OS — Apple 的空間作品集</title>
+<title>APPLE // SPATIAL OS</title>
 <script src="./folders.js"></script>
 <style>
 :root{--bg:#060a18;--c1:#00f0ff;--c2:#a855f7;--t:#ffffff;--d:#cbd5e1}
@@ -113,7 +113,12 @@ function buildVisual(item){
     return box;
 }
 
-function go(n){location.href=location.protocol==='file:'?'./'+n+'/index.html':'./'+n+'/'}
+function go(item){
+    const file=item.entry||'index.html';
+    const isIndex=file.toLowerCase()==='index.html';
+    location.href=(location.protocol==='file:'||!isIndex)?'./'+encodeURIComponent(item.name)+'/'+encodeURIComponent(file):'./'+encodeURIComponent(item.name)+'/';
+}
+
 function setAuto(s){autoSpin=s;autoBtn.textContent=autoSpin?'ORBIT: ON':'ORBIT: OFF';autoBtn.classList.toggle('paused',!autoSpin)}
 autoBtn.onclick=()=>{targetAngle=null;setAuto(!autoSpin)};
 function stepTo(dir){if(!list.length)return;vel=0;const sd=360/list.length,b=targetAngle!==null?targetAngle:angle;targetAngle=Math.round(b/sd)*sd+dir*sd}
@@ -121,7 +126,7 @@ function focusIndex(i){if(!list.length)return;vel=0;const sd=360/list.length;let
 
 function init(raw){
     const arr=Array.isArray(raw)?raw:[];
-    list=arr.map(x=>typeof x==='string'?{name:x,icon:''}:x);
+    list=arr.map(x=>typeof x==='string'?{name:x,icon:'',entry:'index.html'}:x);
     stg.querySelectorAll('.orb').forEach(o=>o.remove());dts.innerHTML='';
     if(!list.length){hnt.textContent='未偵測到資料夾，請先執行更新目錄.bat';return}
     list.forEach((item,i)=>{
@@ -129,7 +134,7 @@ function init(raw){
         o.style.setProperty('--theme',th.c);o.style.setProperty('--glow',th.g);
         o.append(el('div','orb-tag','SECTOR '+String(i+1).padStart(2,'0')),buildVisual(item),el('div','orb-title',item.name),el('div','orb-go','直接進入 →'));
         o.onmouseenter=()=>hoverPause=true;o.onmouseleave=()=>hoverPause=false;
-        o.onclick=()=>go(item.name);stg.appendChild(o);
+        o.onclick=()=>go(item);stg.appendChild(o);
         const d=el('div','di');d.onclick=()=>focusIndex(i);dts.appendChild(d);
     });
 }
