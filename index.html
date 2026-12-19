@@ -1,191 +1,168 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-HK">
 <head>
-
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>零件圖 PDF → EPC 模式 (手機安裝可用)</title>
-<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<link rel="stylesheet" href="style.css?v=20261125offline1">
-
-<!-- 下面都是在入手機安裝檔使用的 -->
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#ffffff">
-<!-- iOS 全螢幕模式（等同 display: standalone） -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<!-- iOS 狀態列樣式 -->
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<!-- iOS 主畫面圖示（iOS 用 apple-touch-icon，不吃 manifest 的 icons） -->
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AETHER // 空間星軌系統</title>
+<script src="./folders.js"></script>
+<style>
+:root{--bg:#060a18;--c1:#00f0ff;--c2:#a855f7;--t:#ffffff;--d:#cbd5e1}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;overscroll-behavior-x:none;overscroll-behavior-y:none;touch-action:none;background-color:#060a18 !important;color:#ffffff !important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei",sans-serif}
+.bg{position:absolute;inset:0;background:radial-gradient(circle at 25% 20%,rgba(0,240,255,.35),transparent 48%),radial-gradient(circle at 78% 25%,rgba(168,85,247,.35),transparent 50%),radial-gradient(circle at 50% 85%,rgba(59,130,246,.35),transparent 55%),radial-gradient(rgba(255,255,255,.14) 1px,transparent 1px);background-size:100% 100%,100% 100%,100% 100%,28px 28px;pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:center;max-width:1120px;width:100%;margin:0 auto;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;font-size:.95rem;font-weight:800;letter-spacing:2.5px;color:#fff;text-shadow:0 0 18px rgba(0,240,255,.5)}
+.dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 0 15px var(--c1)}
+.hud-r{display:flex;align-items:center;gap:12px}
+.watch{display:flex;align-items:center;gap:12px;background:rgba(20,28,58,.85);border:1px solid rgba(0,240,255,.4);padding:6px 16px 6px 8px;border-radius:99px;backdrop-filter:blur(20px)}
+.dial{position:relative;width:42px;height:42px;border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,.25),rgba(10,15,35,.95));border:2px solid var(--c1);box-shadow:0 0 15px rgba(0,240,255,.45)}
+.dial::after{content:"";position:absolute;top:50%;left:50%;width:5px;height:5px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);z-index:5}
+.tk{position:absolute;inset:2px;border-radius:50%;background:repeating-conic-gradient(from -1deg,rgba(255,255,255,.75) 0 2deg,transparent 2deg 30deg);-webkit-mask:radial-gradient(circle,transparent 68%,black 70%);mask:radial-gradient(circle,transparent 68%,black 70%)}
+.hand{position:absolute;bottom:50%;left:50%;transform-origin:bottom center;border-radius:99px}
+.hh{width:2.5px;height:10px;margin-left:-1.25px;background:#fff;z-index:2}
+.mh{width:2px;height:14px;margin-left:-1px;background:#e2e8f0;z-index:3}
+.sh{width:1.5px;height:17px;margin-left:-.75px;background:var(--c1);box-shadow:0 0 8px var(--c1);z-index:4}
+.tzi{display:flex;flex-direction:column;line-height:1.2;font-family:monospace}
+.tzn{font-size:.66rem;color:var(--c1);font-weight:700}
+.tzd{font-size:.86rem;color:#fff;font-weight:800}
+.pill{font-family:monospace;font-size:.8rem;font-weight:700;color:#fff;background:linear-gradient(135deg,rgba(0,240,255,.25),rgba(168,85,247,.25));border:1px solid rgba(255,255,255,.3);padding:8px 14px;border-radius:99px}
+.stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;perspective:1200px}
+.orbit-ring{position:absolute;width:min(680px,90vw);height:min(250px,33dvh);border-radius:50%;border:1.5px solid rgba(0,240,255,.26);box-shadow:0 0 50px rgba(0,240,255,.12),inset 0 0 50px rgba(168,85,247,.14);pointer-events:none}
+.orbit-ring-2{position:absolute;width:min(540px,74vw);height:min(190px,25dvh);border-radius:50%;border:1px dashed rgba(168,85,247,.32);pointer-events:none}
+.orbit-core{position:absolute;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,.32),rgba(168,85,247,.12) 50%,transparent 75%);filter:blur(12px);pointer-events:none}
+.orb{position:absolute;width:min(220px,54vw);height:min(272px,40dvh);border-radius:54px;background:linear-gradient(160deg,rgba(48,66,125,.88),rgba(16,22,48,.95));border:1.5px solid rgba(255,255,255,.25);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 20px;box-shadow:0 24px 55px rgba(0,0,0,.65),inset 0 1px 1px rgba(255,255,255,.35);cursor:pointer;will-change:transform,opacity;transition:border-color .3s,box-shadow .3s}
+.orb:hover,.orb.front{border-color:var(--theme,var(--c1));box-shadow:0 28px 65px rgba(0,0,0,.75),0 0 48px var(--glow,rgba(0,240,255,.55)),inset 0 1px 2px rgba(255,255,255,.5)}
+.orb-tag{font-family:monospace;font-size:.66rem;font-weight:700;letter-spacing:1.4px;color:var(--theme,var(--c1));background:rgba(255,255,255,.08);padding:4px 12px;border-radius:99px}
+.orb-ico{position:relative;width:82px;height:82px;border-radius:28px;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.2),rgba(255,255,255,.05));border:1.5px solid rgba(255,255,255,.24);display:grid;place-items:center;color:var(--theme,var(--c1));box-shadow:0 10px 25px rgba(0,0,0,.35);overflow:hidden;transition:.3s}
+.orb.front .orb-ico,.orb:hover .orb-ico{border-color:var(--theme,var(--c1));box-shadow:0 0 32px var(--glow,rgba(0,240,255,.65));transform:scale(1.07)}
+.orb-img{width:62px;height:62px;object-fit:contain;border-radius:18px;opacity:.84;filter:drop-shadow(0 4px 12px rgba(0,0,0,.45));transition:.3s}
+.orb.front .orb-img,.orb:hover .orb-img{opacity:.95;transform:scale(1.05)}
+.orb-txt-ico{font-family:monospace;font-size:1.15rem;font-weight:800;letter-spacing:1px}
+.orb-title{font-size:1.5rem;font-weight:800;letter-spacing:-.3px;word-break:break-all;text-align:center;color:#ffffff !important;text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.orb-go{width:100%;text-align:center;font-size:.8rem;font-weight:700;padding:10px 14px;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;transition:.25s}
+.orb.front .orb-go,.orb:hover .orb-go{background:linear-gradient(90deg,var(--theme,var(--c1)),#fff);color:#050816;box-shadow:0 6px 18px var(--glow,rgba(0,240,255,.45))}
+.snav{position:fixed;top:50%;transform:translateY(-50%);z-index:30;width:48px;height:48px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);background:rgba(28,38,72,.85);backdrop-filter:blur(16px);color:#fff;cursor:pointer;font-size:1.5rem;display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,.45);transition:.2s}
+.snav:hover{border-color:var(--c1);background:var(--c1);color:#050816}
+#prev{left:16px}#next{right:16px}
+.bot{display:flex;flex-direction:column;align-items:center;gap:10px}
+.dock{display:flex;align-items:center;gap:12px;background:rgba(20,28,58,.85);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.22);padding:8px 16px;border-radius:99px}
+.dots{display:flex;gap:8px;align-items:center}
+.di{width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.3);transition:.3s;cursor:pointer}
+.di.on{width:24px;background:var(--c1);box-shadow:0 0 12px var(--c1)}
+.abtn{font-family:monospace;font-size:.72rem;font-weight:800;padding:4px 10px;border-radius:99px;border:1px solid var(--c1);background:var(--c1);color:#050816;cursor:pointer;transition:.2s}
+.abtn.paused{background:rgba(255,255,255,.08);color:var(--d);border-color:rgba(255,255,255,.25)}
+.hint{font-size:.78rem;color:var(--d);text-align:center}
+@media(max-width:520px){.brand span:last-child{display:none}.snav{width:38px;height:38px;font-size:1.2rem}#prev{left:8px}#next{right:8px}.orb{padding:16px 14px;border-radius:44px}.orb-ico{width:64px;height:64px;border-radius:22px}.orb-img{width:48px;height:48px}.orb-title{font-size:1.25rem}}
+</style>
 </head>
 <body>
-<div id="dragOverlay">
-  <div class="icon">📥</div>
-  <div>放開以載入 PDF 檔案</div>
+<div class="bg"></div>
+<button class="snav" id="prev">‹</button>
+<button class="snav" id="next">›</button>
+<div class="app">
+    <div class="top">
+        <div class="brand"><span class="dot"></span><span>AETHER // ORBIT</span></div>
+        <div class="hud-r">
+            <div class="watch">
+                <div class="dial"><div class="tk"></div><div class="hand hh" id="hh"></div><div class="hand mh" id="mh"></div><div class="hand sh" id="sh"></div></div>
+                <div class="tzi"><span class="tzn" id="tzn">LOCAL</span><span class="tzd" id="tzd">00:00:00</span></div>
+            </div>
+            <div class="pill" id="cnt">00 / 00</div>
+        </div>
+    </div>
+    <div class="stage" id="stg">
+        <div class="orbit-ring"></div>
+        <div class="orbit-ring-2"></div>
+        <div class="orbit-core"></div>
+    </div>
+    <div class="bot">
+        <div class="dock">
+            <div class="dots" id="dts"></div>
+            <button class="abtn" id="auto">ORBIT: ON</button>
+        </div>
+        <div class="hint" id="hnt">點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換</div>
+    </div>
 </div>
+<script>
+const $=id=>document.getElementById(id),stg=$('stg'),dts=$('dts'),cnt=$('cnt'),hnt=$('hnt'),autoBtn=$('auto'),hh=$('hh'),mh=$('mh'),sh=$('sh'),tzn=$('tzn'),tzd=$('tzd');
+let list=[],angle=0,vel=0,targetAngle=null,autoSpin=true,hoverPause=false,tx=0;
+const pal=[{c:'#00f0ff',g:'rgba(0,240,255,.5)'},{c:'#c084fc',g:'rgba(192,132,252,.5)'},{c:'#38bdf8',g:'rgba(56,189,248,.5)'},{c:'#34d399',g:'rgba(52,211,153,.5)'},{c:'#fbbf24',g:'rgba(251,191,36,.5)'}];
 
-<div class="epc-toolbar">
-  <div class="toolbar-left">
-    <div class="search-group">
-      <input type="search" id="partSearch" placeholder="搜尋零件號碼或名稱...">
-    </div>
+tzn.textContent=Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop().replace('_',' ');
+function tick(){const d=new Date(),s=d.getSeconds(),m=d.getMinutes(),h=d.getHours();sh.style.transform='rotate('+(s*6)+'deg)';mh.style.transform='rotate('+(m*6+s*.1)+'deg)';hh.style.transform='rotate('+((h%12)*30+m*.5)+'deg)';tzd.textContent=d.toLocaleTimeString('en-GB',{hour12:false})}
+tick();setInterval(tick,1000);
 
-    <!-- V20.31：置頂／回第 1 頁 -->
-    <button type="button" id="btnToTop" class="toolbar-btn" title="回到第一頁" aria-label="回到第一頁">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M5 5h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M12 19V9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M7.5 12.5L12 8l4.5 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </button>
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
 
-    <!-- 縮放控制項 -->
-    <div class="pdf-controls">
-      <button id="btnZoomOut" title="縮小">−</button>
-      <div class="zoom-input-group">
-        <input type="number" id="zoomText" min="20" max="500" step="10" value="100">
-        <span>%</span>
-      </div>
-      <button id="btnZoomIn" title="放大">+</button>
-    </div>
+function buildVisual(item){
+    const box=el('div','orb-ico');
+    if(item.icon){
+        const img=document.createElement('img');
+        img.className='orb-img';
+        const parts=item.icon.split('/').map(encodeURIComponent).join('/');
+        img.src='./'+encodeURIComponent(item.name)+'/'+parts;
+        img.alt=item.name;
+        img.onerror=()=>{box.innerHTML='';box.appendChild(el('span','orb-txt-ico',item.name.slice(0,3).toUpperCase()))};
+        box.appendChild(img);
+    }else{
+        const s=item.name.toLowerCase();
+        const code=s.includes('3d')?'3D':s.includes('pdf')?'PDF':s.includes('win')?'OS':'DIR';
+        box.appendChild(el('span','orb-txt-ico',code));
+    }
+    return box;
+}
 
-        <!-- 零件語言：中 / 英 / 印 / 泰 -->
-    <div class="lang-dropdown">
-      <button type="button" id="btnLangSelect" class="toolbar-btn" title="選擇零件語言">中</button>
-      <div id="langMenu" class="toolbar-dropdown-menu">
-        <button type="button" class="lang-btn" data-lang="zh">中</button>
-        <button type="button" class="lang-btn" data-lang="en">英</button>
-        <button type="button" class="lang-btn" data-lang="id">印</button>
-        <button type="button" class="lang-btn" data-lang="th">泰</button>
-      </div>
-    </div>
+function go(n){location.href=location.protocol==='file:'?'./'+n+'/index.html':'./'+n+'/'}
+function setAuto(s){autoSpin=s;autoBtn.textContent=autoSpin?'ORBIT: ON':'ORBIT: OFF';autoBtn.classList.toggle('paused',!autoSpin)}
+autoBtn.onclick=()=>{targetAngle=null;setAuto(!autoSpin)};
+function stepTo(dir){if(!list.length)return;vel=0;const sd=360/list.length,b=targetAngle!==null?targetAngle:angle;targetAngle=Math.round(b/sd)*sd+dir*sd}
+function focusIndex(i){if(!list.length)return;vel=0;const sd=360/list.length;let d=(-i*sd-angle)%360;if(d>180)d-=360;if(d<-180)d+=360;targetAngle=angle+d}
 
-    <!-- 品牌：Y / H / K -->
-    <div class="brand-dropdown">
-      <button type="button" id="btnBrandSelect" class="toolbar-btn brand-yamaha" title="選擇品牌">Y</button>
-      <div id="brandMenu" class="toolbar-dropdown-menu">
-        <button type="button" class="brand-btn" data-brand="yamaha">Y</button>
-        <button type="button" class="brand-btn" data-brand="honda">H</button>
-        <button type="button" class="brand-btn" data-brand="kawasaki">K</button>
-      </div>
-    </div>
-  </div>
+function init(raw){
+    const arr=Array.isArray(raw)?raw:[];
+    list=arr.map(x=>typeof x==='string'?{name:x,icon:''}:x);
+    stg.querySelectorAll('.orb').forEach(o=>o.remove());dts.innerHTML='';
+    if(!list.length){hnt.textContent='未偵測到資料夾，請先執行更新目錄.bat';return}
+    list.forEach((item,i)=>{
+        const th=pal[i%pal.length],o=el('div','orb');
+        o.style.setProperty('--theme',th.c);o.style.setProperty('--glow',th.g);
+        o.append(el('div','orb-tag','SECTOR '+String(i+1).padStart(2,'0')),buildVisual(item),el('div','orb-title',item.name),el('div','orb-go','直接進入 →'));
+        o.onmouseenter=()=>hoverPause=true;o.onmouseleave=()=>hoverPause=false;
+        o.onclick=()=>go(item.name);stg.appendChild(o);
+        const d=el('div','di');d.onclick=()=>focusIndex(i);dts.appendChild(d);
+    });
+}
 
-  <div class="toolbar-right">
-    <!-- 記憶體/快取監控指示器 (移到右側，確保橫向時可以獨立顯示) -->
-    <div id="ramUsage" class="ram-indicator" title="記憶體用量">快取:0M</div>
+function animate(){
+    const len=list.length;
+    if(len>0){
+        if(Math.abs(vel)>0.01){angle+=vel;vel*=0.88}
+        else if(targetAngle!==null){const diff=targetAngle-angle;angle+=diff*.1;if(Math.abs(diff)<.12){angle=targetAngle;targetAngle=null}}
+        else if(autoSpin&&!hoverPause)angle-=.065;
+        const orbs=stg.querySelectorAll('.orb'),dots=dts.children,sd=360/len,rx=Math.min(295,innerWidth*.34),ry=Math.min(92,innerHeight*.12);
+        let front=0,maxZ=-999;
+        for(let i=0;i<len;i++){
+            const rad=(angle+i*sd)*Math.PI/180,sin=Math.sin(rad),cos=Math.cos(rad);
+            if(cos>maxZ){maxZ=cos;front=i}
+            const sc=.64+(cos+1)*.22,op=.38+(cos+1)*.31;
+            orbs[i].style.transform='translate3d('+(sin*rx).toFixed(1)+'px,'+(cos*ry).toFixed(1)+'px,0) rotateY('+(sin*-14).toFixed(1)+'deg) scale('+sc.toFixed(3)+')';
+            orbs[i].style.opacity=op.toFixed(2);orbs[i].style.zIndex=String(Math.round((cos+1)*50));
+        }
+        cnt.textContent=String(front+1).padStart(2,'0')+' / '+String(len).padStart(2,'0');
+        for(let i=0;i<len;i++){orbs[i].classList.toggle('front',i===front);dots[i].classList.toggle('on',i===front)}
+    }
+    requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
 
-    <div class="upload-dropdown">
-      <button type="button" class="toolbar-btn" id="btnUploadPdf" title="上傳 PDF" aria-label="上傳 PDF">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M14 2H6C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V8L14 2Z" fill="#dc2626"/><path d="M14 2V8H20" stroke="white" stroke-width="1.5"/><text x="4.5" y="17" font-family="Arial" font-size="7" font-weight="bold" fill="white">PDF</text></svg>
-      </button>
-      <div id="uploadMenu" class="toolbar-dropdown-menu" style="display:none;right:0;left:auto;">
-        <button type="button" id="btnUploadPdfDirect" title="上傳 PDF" class="dropdown-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M14 2H6C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V8L14 2Z" fill="#dc2626"/><text x="4.5" y="17" font-size="7" fill="white">PDF</text></svg>
-        </button>
-        <button type="button" id="btnUploadImg" title="上傳圖片 OCR" class="dropdown-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="#2563eb" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="#2563eb"/><path d="M21 15L16 10L5 21" stroke="#2563eb" stroke-width="2"/></svg>
-        </button>
-        <button type="button" id="btnUploadMultiPdf" title="合併多個 PDF" class="dropdown-item">
-          <svg width="22" height="16" viewBox="0 0 32 24" fill="none"><path d="M2 4H10L13 7V20H2V4Z" fill="#dc2626"/><path d="M14 4H22L25 7V20H14V4Z" fill="#b91c1c"/><text x="3" y="16" font-size="5" fill="white">PDF</text><text x="15" y="16" font-size="5" fill="white">PDF</text></svg>
-        </button>
-        <button type="button" id="btnDecrypt" title="解鎖 PDF" class="dropdown-item">🔑</button>
-      </div>
-    </div>
-  </div>
-  
-  <input type="file" id="fileInputAuto" accept=".pdf,application/pdf" style="display:none;">
-  <input type="file" id="fileInputImage" accept="image/*" style="display:none;">
-  <input type="file" id="fileInputMultiPdf" accept=".pdf" multiple style="display:none;">
-  <input type="file" id="fileInputDecrypt" accept=".pdf,application/pdf" style="display:none;">
-</div>
+$('prev').onclick=()=>stepTo(1);$('next').onclick=()=>stepTo(-1);
+onkeydown=e=>{if(e.key==='ArrowLeft')stepTo(1);if(e.key==='ArrowRight')stepTo(-1);if(e.key==='Enter'&&list.length){const f=stg.querySelector('.orb.front');if(f)f.click()}};
+stg.addEventListener('touchstart',e=>{hoverPause=true;tx=e.changedTouches[0].clientX},{passive:true});
+stg.addEventListener('touchend',e=>{hoverPause=false;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>35)stepTo(dx>0?1:-1)},{passive:true});
+addEventListener('wheel',e=>{e.preventDefault();targetAngle=null;const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;vel-=d*0.012;vel=Math.max(-3.5,Math.min(3.5,vel))},{passive:false});
 
-<div class="layout">
-  <div class="left-pane">
-    <div class="pdf-viewport-wrapper">
-      <div class="pdf-viewport" id="pdfViewport">
-        <div id="emptyState">
-          <p>📄</p>
-          <span>請拖曳 PDF 到此處，或點右上角 PDF 圖示上傳</span>
-        </div>
-        <div class="pdf-scale-wrapper" id="pdfScaleWrapper">
-          <div class="pdf-container" id="pdfContainer"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="sidebar">
-    <div class="sidebar-tabs">
-      <button type="button" class="sidebar-collapse-btn" id="btnSidebarCollapse" title="收合／展開清單" style="font-size:16px;padding:2px 6px;">↓</button>
-      <button class="sidebar-tab active" data-view="list">📋 零件清單<span class="cnt" id="listCount">0</span></button>
-      <button class="sidebar-tab" data-view="pick">🛒 PickList<span class="cnt" id="pickCount">0</span></button>
-      <button type="button" class="sidebar-tab" id="btnCalc" title="計算機" style="font-size:12px;padding:2px 6px;min-width:28px;">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="2" width="18" height="20" rx="2" stroke="#475569" stroke-width="1.5" fill="#f1f5f9"/><rect x="6" y="5" width="12" height="4" rx="1" fill="#1e293b"/><circle cx="8" cy="13" r="1.2" fill="#475569"/><circle cx="12" cy="13" r="1.2" fill="#475569"/><circle cx="16" cy="13" r="1.2" fill="#475569"/><circle cx="8" cy="17" r="1.2" fill="#475569"/><circle cx="12" cy="17" r="1.2" fill="#475569"/><circle cx="16" cy="17" r="1.2" fill="#475569"/></svg>
-      </button>
-    </div>
-    <div class="sidebar-body">
-      <div class="panel-view active" id="viewList">
-        <div class="list-page-controls">
-          <button id="btnPrevPage" class="nav-btn" title="上一頁">◀</button>
-          <div class="custom-select-wrapper" id="customSelectWrapper">
-            <div class="custom-select-trigger" id="customSelectTrigger">⭐ 顯示所有零件</div>
-            <div class="custom-options" id="customOptions"></div>
-          </div>
-          <button id="btnNextPage" class="nav-btn" title="下一頁">▶</button>
-        </div>
-        <div class="part-list" id="partList"></div>
-      </div>
-
-      <div class="panel-view" id="viewPick">
-        <div class="picklist-list" id="pickListBox">
-          <div class="pick-empty"><strong>PickList 是空的</strong>從「零件清單」或圖面點擊加入</div>
-        </div>
-        <div class="pick-footer">
-          <div class="pick-summary" id="pickSummary"></div>
-          <div class="pick-actions">
-            <button class="btn-outline-danger" id="btnClearPick" disabled>🗑️ 清空</button>
-            <button class="btn-main" id="btnExportPick">匯出清單</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div id="loading">處理 PDF 中，請稍候…</div>
-
-<div id="modal" class="modal">
-  <div class="modal-box" id="modalBox">
-    <div class="modal-header">
-      <h3 id="modalHeading">PickList 匯出</h3>
-      <button class="modal-close-btn" id="btnClose">✕</button>
-    </div>
-    <div class="modal-body-wrap"><div id="modalBody"></div></div>
-    <div class="modal-actions">
-      <button id="btnCopy" class="btn-success">📋 複製文字</button>
-      <button id="btnPrint">🖨️ 列印 / 存 PDF</button>
-      <button id="btnExcel" class="btn-primary">📊 下載 CSV</button>
-    </div>
-  </div>
-</div>
-<!-- Transfer (i18n) -->
-<script src="i18n/transfer-eng.js"></script>
-<script src="i18n/transfer-jp.js"></script>
-<script src="i18n/transfer-id.js"></script>
-<script src="i18n/transfer-th.js"></script>
-<script src="parsers/yamaha.js"></script>
-<script src="parsers/yamaha-en.js"></script>
-<script src="parsers/yamaha-id.js"></script>
-<script src="parsers/yamaha-th.js"></script>
-<script src="parsers/honda-jp.js"></script>
-<script src="parsers/honda-id.js"></script>
-<script src="parsers/kawasaki-id.js"></script>
-<script src="parsers/kawasaki-th.js"></script>
-<script src="app.js?v=20261125offline1"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+init(window.SERVER_DATA||window.SERVER_FOLDERS);
+</script>
 </body>
 </html>

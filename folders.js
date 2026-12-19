@@ -1,0 +1,1 @@
+window.SERVER_DATA = [{"name":"3D","icon":"","hasIndex":false},{"name":"517","icon":"","hasIndex":false},{"name":"pdf","icon":"icon/android-chrome-512x512.png","hasIndex":true},{"name":"win11","icon":"","hasIndex":false}];
