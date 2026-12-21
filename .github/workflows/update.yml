@@ -1,15 +1,15 @@
-name: Auto Update Hardware Database
+name: Auto Update Folders
 
 on:
   schedule:
-    - cron: '0 4 * * *'   # 每日 UTC 04:00（香港時間 12:00）
-  workflow_dispatch:       # 允許手動觸發
+    - cron: '0 4 * * *'   # 每日 UTC 04:00（香港 12:00）
+  workflow_dispatch:
 
 permissions:
-  contents: write          # 必須，否則無法 push
+  contents: write
 
 jobs:
-  update-db:
+  update-folders:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -20,34 +20,17 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
-        run: |
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-
-      # 1. 執行你原本抓資料嘅腳本（如果有多個，自行加）
-      - name: Fetch specs
-        run: |
-          python fetch_specs.py
-
-      # 2. 合併並產生 HTML/data（按你 repo 實際情況）
-      - name: Merge and build
-        run: |
-          python merge_and_build.py
-
-      # 3. 掃描資料夾、生成 folders.js（對應你 Windows .bat）
       - name: Generate folders.js
-        run: |
-          python generate_folders.py
+        run: python generate_folders.py
 
-      # 4. 自動 commit 並 push
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add folders.js
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Auto update hardware database and folders.js"
+            git commit -m "Auto update folders.js"
             git push
           fi
