@@ -1,0 +1,24 @@
+name: Auto Update Folder
+on:
+  schedule:
+    - cron: '0 4 * * *'   # 每日 UTC 04:00 自動跑
+  workflow_dispatch:       # 允許手動撳掣跑
+
+permissions:
+  contents: write          # 必須有寫入權限先可以自動 push
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run update script
+        run: |
+          python your_script.py   # 換成你更新目錄嘅腳本
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add .
+          git commit -m "Auto update folder" || echo "No changes"
+          git push
