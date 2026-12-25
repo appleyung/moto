@@ -35,7 +35,6 @@
       transition: background 0.3s ease;
     }
 
-    /* 軌道模式下鎖定單頁視窗，網格模式下允許上下捲動 */
     body.mode-orbit {
       height: 100vh;
       overflow: hidden;
@@ -46,7 +45,6 @@
       overflow-y: auto;
     }
 
-    /* ==================== 頂部導航列 ==================== */
     .top-bar {
       position: fixed;
       top: 0;
@@ -119,7 +117,6 @@
       color: #041019;
     }
 
-    /* ==================== 主舞台與卡片容器 ==================== */
     .stage {
       width: 100%;
       min-height: 100vh;
@@ -129,7 +126,6 @@
       justify-content: center;
     }
 
-    /* --- 預設：多欄網格模式 (對應圖片 2 擺法) --- */
     body.mode-grid .stage {
       display: block;
       padding: 96px 40px 80px;
@@ -172,7 +168,6 @@
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(34, 211, 238, 0.2);
     }
 
-    /* --- 切換：圓形軌道模式 (對應圖片 1 擺法) --- */
     body.mode-orbit .cards-wrapper {
       position: relative;
       width: 100%;
@@ -210,7 +205,6 @@
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 32px rgba(34, 211, 238, 0.3);
     }
 
-    /* ==================== 卡片內部元素樣式 ==================== */
     .sector-tag {
       font-size: 11px;
       font-weight: 700;
@@ -244,7 +238,7 @@
     .card-desc {
       font-size: 12px;
       color: var(--text-muted);
-      margin-top: -8px;
+      margin-top: 4px;
     }
 
     .enter-btn {
@@ -267,7 +261,6 @@
       box-shadow: 0 0 18px rgba(34, 211, 238, 0.5);
     }
 
-    /* ==================== 軌道模式專用控制項 ==================== */
     .nav-arrow {
       position: fixed;
       top: 50%;
@@ -357,7 +350,6 @@
       letter-spacing: 0.5px;
     }
 
-    /* 網格模式下隱藏軌道專用元件 */
     body.mode-grid .orbit-only {
       display: none !important;
     }
@@ -365,7 +357,6 @@
 </head>
 <body class="mode-grid">
 
-  <!-- 頂部狀態與切換列 -->
   <header class="top-bar">
     <div class="brand">
       <span class="brand-dot"></span>
@@ -384,29 +375,30 @@
     </div>
   </header>
 
-  <!-- 軌道模式左右切換按鈕 -->
   <button type="button" class="nav-arrow nav-prev orbit-only" id="prevBtn" aria-label="上一張">&#8249;</button>
   <button type="button" class="nav-arrow nav-next orbit-only" id="nextBtn" aria-label="下一張">&#8250;</button>
 
-  <!-- 主卡片區域 -->
   <main class="stage">
     <div class="cards-wrapper" id="cardsWrapper"></div>
   </main>
 
-  <!-- 軌道模式底部控制列 -->
   <footer class="bottom-dock orbit-only">
-ORBIT: ON
+    <div class="dock-pill">
+      <div class="dots-group" id="dotsGroup"></div>
+      <button type="button" class="orbit-status-pill" id="autoOrbitBtn">ORBIT: ON</button>
+    </div>
+    <div class="hint-text">點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換</div>
+  </footer>
 
-點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換
-// 卡片資料清單（可自行替換為你原本的網址與圖示）
-const sectorsData = [
-{ id: "SECTOR 01", icon: "3D", title: "3D", desc: "空間視覺與模型工作區", url: "#3d" },
-{ id: "SECTOR 02", icon: "DIR", title: "517", desc: "檔案目錄與資料索引", url: "#517" },
+  <script>
+    const sectorsData = [
+      { id: "SECTOR 01", icon: "3D", title: "3D", desc: "空間視覺與模型工作區", url: "#3d" },
+      { id: "SECTOR 02", icon: "DIR", title: "517", desc: "檔案目錄與資料索引", url: "#517" },
 { id: "SECTOR 03", icon: "SYS", title: "CORE", desc: "系統監控與硬體狀態", url: "#core" },
 { id: "SECTOR 04", icon: "APP", title: "LAB", desc: "實驗性工具與模擬模組", url: "#lab" },
 { id: "SECTOR 05", icon: "OS", title: "win11", desc: "虛擬桌面環境入口", url: "#win11" }
 ];
-let viewMode = "grid"; // 預設為網格模式 ('grid' 或 'orbit')
+let viewMode = "grid";
 let activeIndex = 0;
 let isAutoOrbit = true;
 let orbitTimer = null;
@@ -415,7 +407,6 @@ const dotsGroup = document.getElementById("dotsGroup");
 const counterText = document.getElementById("counterText");
 const layoutSwitchBtn = document.getElementById("layoutSwitchBtn");
 const autoOrbitBtn = document.getElementById("autoOrbitBtn");
-// 建立卡片與分頁圓點 DOM
 function renderElements() {
 cardsWrapper.innerHTML = "";
 dotsGroup.innerHTML = "";
@@ -423,7 +414,14 @@ sectorsData.forEach((item, index) => {
 const card = document.createElement("div");
 card.className = "sector-card";
 card.dataset.index = index;
-card.innerHTML = <div class="sector-tag">${item.id}</div> <div class="icon-box">${item.icon}</div> <div> <div class="card-title">${item.title}</div> <div class="card-desc">${item.desc}</div> </div> <div class="enter-btn">直接進入 →</div>;
+card.innerHTML =
+'' + item.id + '' +
+'' + item.icon + '' +
+'' +
+'' + item.title + '' +
+'' + item.desc + '' +
+'' +
+'直接進入 →';
 card.addEventListener("click", () => {
 if (viewMode === "orbit" && index !== activeIndex) {
 activeIndex = index;
@@ -438,12 +436,12 @@ dot.className = "dot";
 dotsGroup.appendChild(dot);
 });
 }
-// 計算並更新圓形軌道 3D 座標
 function updateOrbitLayout() {
 const cards = document.querySelectorAll(".sector-card");
 const dots = document.querySelectorAll(".dot");
 const total = cards.length;
-counterText.textContent = ${String(activeIndex + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")};
+counterText.textContent =
+String(activeIndex + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0");
 dots.forEach((dot, idx) => {
 dot.classList.toggle("active", idx === activeIndex);
 });
@@ -461,17 +459,16 @@ const y = Math.abs(offset) * -14;
 const scale = 0.72 + ((Math.cos(angle) + 1) / 2) * 0.34;
 const opacity = 0.35 + ((Math.cos(angle) + 1) / 2) * 0.65;
 const zIndex = Math.round(((Math.cos(angle) + 1) / 2) * 50);
-card.style.transform = translate3d(${x}px, ${y}px, ${z}px) scale(${scale});
+card.style.transform = "translate3d(" + x + "px, " + y + "px, " + z + "px) scale(" + scale + ")";
 card.style.opacity = opacity;
 card.style.zIndex = zIndex;
 card.classList.toggle("is-active", idx === activeIndex);
 });
 }
-// 切換 網格模式 / 軌道模式
 function setViewMode(mode) {
 viewMode = mode;
 document.body.classList.remove("mode-grid", "mode-orbit");
-document.body.classList.add(mode-${mode});
+document.body.classList.add("mode-" + mode);
 if (mode === "grid") {
 layoutSwitchBtn.textContent = "排版：網格模式（切至軌道）";
 stopAutoOrbit();
@@ -503,12 +500,11 @@ clearInterval(orbitTimer);
 orbitTimer = null;
 }
 }
-// 時鐘更新
 function updateClock() {
 const now = new Date();
-document.getElementById("clockText").textContent = now.toTimeString().split(" ")[0];
+const timeStr = now.toTimeString().split(" ")[0];
+document.getElementById("clockText").textContent = timeStr;
 }
-// 綁定事件
 layoutSwitchBtn.addEventListener("click", () => {
 setViewMode(viewMode === "grid" ? "orbit" : "grid");
 });
@@ -520,16 +516,15 @@ autoOrbitBtn.textContent = isAutoOrbit ? "ORBIT: ON" : "ORBIT: OFF";
 if (isAutoOrbit) startAutoOrbit();
 else stopAutoOrbit();
 });
-// 支援鍵盤左右鍵切換軌道卡片
 window.addEventListener("keydown", (e) => {
 if (viewMode !== "orbit") return;
 if (e.key === "ArrowRight") nextCard();
 if (e.key === "ArrowLeft") prevCard();
 });
-// 初始化
 renderElements();
 updateClock();
 setInterval(updateClock, 1000);
 setViewMode("grid");
 
-/* ==================== [1/1] 完整雙模式切換 HTML 檔案 結束 ==================== */
+
+/* ==================== [1/1] 完整可執行雙模式切換 HTML 檔案 結束 ==================== */
