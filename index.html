@@ -1,173 +1,535 @@
+/* ==================== [1/1] 完整雙模式切換 HTML 檔案 ==================== */
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="zh-Hant">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>APPLE // SPATIAL OS</title>
-<script src="./folders.js"></script>
-<style>
-:root{--bg:#060a18;--c1:#00f0ff;--c2:#a855f7;--t:#ffffff;--d:#cbd5e1}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;overscroll-behavior-x:none;overscroll-behavior-y:none;touch-action:none;background-color:#060a18 !important;color:#ffffff !important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei",sans-serif}
-.bg{position:absolute;inset:0;background:radial-gradient(circle at 25% 20%,rgba(0,240,255,.35),transparent 48%),radial-gradient(circle at 78% 25%,rgba(168,85,247,.35),transparent 50%),radial-gradient(circle at 50% 85%,rgba(59,130,246,.35),transparent 55%),radial-gradient(rgba(255,255,255,.14) 1px,transparent 1px);background-size:100% 100%,100% 100%,100% 100%,28px 28px;pointer-events:none;z-index:0}
-.app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:20px}
-.top{display:flex;justify-content:space-between;align-items:center;max-width:1120px;width:100%;margin:0 auto;gap:12px}
-.brand{display:flex;align-items:center;gap:12px;font-size:.95rem;font-weight:800;letter-spacing:2.5px;color:#fff;text-shadow:0 0 18px rgba(0,240,255,.5)}
-.dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 0 15px var(--c1)}
-.hud-r{display:flex;align-items:center;gap:12px}
-.watch{display:flex;align-items:center;gap:12px;background:rgba(20,28,58,.85);border:1px solid rgba(0,240,255,.4);padding:6px 16px 6px 8px;border-radius:99px;backdrop-filter:blur(20px)}
-.dial{position:relative;width:42px;height:42px;border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,.25),rgba(10,15,35,.95));border:2px solid var(--c1);box-shadow:0 0 15px rgba(0,240,255,.45)}
-.dial::after{content:"";position:absolute;top:50%;left:50%;width:5px;height:5px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);z-index:5}
-.tk{position:absolute;inset:2px;border-radius:50%;background:repeating-conic-gradient(from -1deg,rgba(255,255,255,.75) 0 2deg,transparent 2deg 30deg);-webkit-mask:radial-gradient(circle,transparent 68%,black 70%);mask:radial-gradient(circle,transparent 68%,black 70%)}
-.hand{position:absolute;bottom:50%;left:50%;transform-origin:bottom center;border-radius:99px}
-.hh{width:2.5px;height:10px;margin-left:-1.25px;background:#fff;z-index:2}
-.mh{width:2px;height:14px;margin-left:-1px;background:#e2e8f0;z-index:3}
-.sh{width:1.5px;height:17px;margin-left:-.75px;background:var(--c1);box-shadow:0 0 8px var(--c1);z-index:4}
-.tzi{display:flex;flex-direction:column;line-height:1.2;font-family:monospace}
-.tzn{font-size:.66rem;color:var(--c1);font-weight:700}
-.tzd{font-size:.86rem;color:#fff;font-weight:800}
-.pill{font-family:monospace;font-size:.8rem;font-weight:700;color:#fff;background:linear-gradient(135deg,rgba(0,240,255,.25),rgba(168,85,247,.25));border:1px solid rgba(255,255,255,.3);padding:8px 14px;border-radius:99px}
-.stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;perspective:1200px}
-.orbit-ring{position:absolute;width:min(680px,90vw);height:min(250px,33dvh);border-radius:50%;border:1.5px solid rgba(0,240,255,.26);box-shadow:0 0 50px rgba(0,240,255,.12),inset 0 0 50px rgba(168,85,247,.14);pointer-events:none}
-.orbit-ring-2{position:absolute;width:min(540px,74vw);height:min(190px,25dvh);border-radius:50%;border:1px dashed rgba(168,85,247,.32);pointer-events:none}
-.orbit-core{position:absolute;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,.32),rgba(168,85,247,.12) 50%,transparent 75%);filter:blur(12px);pointer-events:none}
-.orb{position:absolute;width:min(220px,54vw);height:min(272px,40dvh);border-radius:54px;background:linear-gradient(160deg,rgba(48,66,125,.88),rgba(16,22,48,.95));border:1.5px solid rgba(255,255,255,.25);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 20px;box-shadow:0 24px 55px rgba(0,0,0,.65),inset 0 1px 1px rgba(255,255,255,.35);cursor:pointer;will-change:transform,opacity;transition:border-color .3s,box-shadow .3s}
-.orb:hover,.orb.front{border-color:var(--theme,var(--c1));box-shadow:0 28px 65px rgba(0,0,0,.75),0 0 48px var(--glow,rgba(0,240,255,.55)),inset 0 1px 2px rgba(255,255,255,.5)}
-.orb-tag{font-family:monospace;font-size:.66rem;font-weight:700;letter-spacing:1.4px;color:var(--theme,var(--c1));background:rgba(255,255,255,.08);padding:4px 12px;border-radius:99px}
-.orb-ico{position:relative;width:82px;height:82px;border-radius:28px;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.2),rgba(255,255,255,.05));border:1.5px solid rgba(255,255,255,.24);display:grid;place-items:center;color:var(--theme,var(--c1));box-shadow:0 10px 25px rgba(0,0,0,.35);overflow:hidden;transition:.3s}
-.orb.front .orb-ico,.orb:hover .orb-ico{border-color:var(--theme,var(--c1));box-shadow:0 0 32px var(--glow,rgba(0,240,255,.65));transform:scale(1.07)}
-.orb-img{width:62px;height:62px;object-fit:contain;border-radius:18px;opacity:.84;filter:drop-shadow(0 4px 12px rgba(0,0,0,.45));transition:.3s}
-.orb.front .orb-img,.orb:hover .orb-img{opacity:.95;transform:scale(1.05)}
-.orb-txt-ico{font-family:monospace;font-size:1.15rem;font-weight:800;letter-spacing:1px}
-.orb-title{font-size:1.5rem;font-weight:800;letter-spacing:-.3px;word-break:break-all;text-align:center;color:#ffffff !important;text-shadow:0 2px 10px rgba(0,0,0,.55)}
-.orb-go{width:100%;text-align:center;font-size:.8rem;font-weight:700;padding:10px 14px;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;transition:.25s}
-.orb.front .orb-go,.orb:hover .orb-go{background:linear-gradient(90deg,var(--theme,var(--c1)),#fff);color:#050816;box-shadow:0 6px 18px var(--glow,rgba(0,240,255,.45))}
-.snav{position:fixed;top:50%;transform:translateY(-50%);z-index:30;width:48px;height:48px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);background:rgba(28,38,72,.85);backdrop-filter:blur(16px);color:#fff;cursor:pointer;font-size:1.5rem;display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,.45);transition:.2s}
-.snav:hover{border-color:var(--c1);background:var(--c1);color:#050816}
-#prev{left:16px}#next{right:16px}
-.bot{display:flex;flex-direction:column;align-items:center;gap:10px}
-.dock{display:flex;align-items:center;gap:12px;background:rgba(20,28,58,.85);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.22);padding:8px 16px;border-radius:99px}
-.dots{display:flex;gap:8px;align-items:center}
-.di{width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.3);transition:.3s;cursor:pointer}
-.di.on{width:24px;background:var(--c1);box-shadow:0 0 12px var(--c1)}
-.abtn{font-family:monospace;font-size:.72rem;font-weight:800;padding:4px 10px;border-radius:99px;border:1px solid var(--c1);background:var(--c1);color:#050816;cursor:pointer;transition:.2s}
-.abtn.paused{background:rgba(255,255,255,.08);color:var(--d);border-color:rgba(255,255,255,.25)}
-.hint{font-size:.78rem;color:var(--d);text-align:center}
-@media(max-width:520px){.brand span:last-child{display:none}.snav{width:38px;height:38px;font-size:1.2rem}#prev{left:8px}#next{right:8px}.orb{padding:16px 14px;border-radius:44px}.orb-ico{width:64px;height:64px;border-radius:22px}.orb-img{width:48px;height:48px}.orb-title{font-size:1.25rem}}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APPLE // SPATIAL OS</title>
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --card-bg: rgba(17, 25, 40, 0.72);
+      --card-border: rgba(56, 189, 248, 0.25);
+      --cyan-glow: #22d3ee;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: var(--bg-dark);
+      background-image: 
+        radial-gradient(circle at 15% 20%, rgba(13, 148, 136, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 85% 30%, rgba(79, 70, 229, 0.22) 0%, transparent 50%),
+        radial-gradient(rgba(148, 163, 184, 0.15) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px;
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.3s ease;
+    }
+
+    /* 軌道模式下鎖定單頁視窗，網格模式下允許上下捲動 */
+    body.mode-orbit {
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body.mode-grid {
+      height: auto;
+      overflow-y: auto;
+    }
+
+    /* ==================== 頂部導航列 ==================== */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 72px;
+      padding: 0 36px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+      background: linear-gradient(to bottom, rgba(7, 11, 20, 0.92), rgba(7, 11, 20, 0));
+      backdrop-filter: blur(6px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #e2e8f0;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--cyan-glow);
+      box-shadow: 0 0 10px var(--cyan-glow);
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .pill-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 12px;
+      font-family: monospace;
+      color: #cbd5e1;
+      backdrop-filter: blur(10px);
+    }
+
+    .layout-switch-btn {
+      cursor: pointer;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid var(--cyan-glow);
+      color: var(--cyan-glow);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 15px rgba(34, 211, 238, 0.2);
+    }
+
+    .layout-switch-btn:hover {
+      background: var(--cyan-glow);
+      color: #041019;
+    }
+
+    /* ==================== 主舞台與卡片容器 ==================== */
+    .stage {
+      width: 100%;
+      min-height: 100vh;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* --- 預設：多欄網格模式 (對應圖片 2 擺法) --- */
+    body.mode-grid .stage {
+      display: block;
+      padding: 96px 40px 80px;
+    }
+
+    body.mode-grid .cards-wrapper {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 24px;
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    body.mode-grid .sector-card {
+      position: relative !important;
+      left: auto !important;
+      top: auto !important;
+      transform: none !important;
+      opacity: 1 !important;
+      filter: none !important;
+      width: 100%;
+      min-height: 280px;
+      border-radius: 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      padding: 26px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      backdrop-filter: blur(14px);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      cursor: pointer;
+    }
+
+    body.mode-grid .sector-card:hover {
+      transform: translateY(-5px) !important;
+      border-color: var(--cyan-glow);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(34, 211, 238, 0.2);
+    }
+
+    /* --- 切換：圓形軌道模式 (對應圖片 1 擺法) --- */
+    body.mode-orbit .cards-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1200px;
+    }
+
+    body.mode-orbit .sector-card {
+      position: absolute;
+      width: 270px;
+      height: 330px;
+      border-radius: 26px;
+      background: var(--card-bg);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 26px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      backdrop-filter: blur(16px);
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.55s ease,
+                  border-color 0.3s ease,
+                  box-shadow 0.3s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    body.mode-orbit .sector-card.is-active {
+      border: 1.5px solid var(--cyan-glow);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 32px rgba(34, 211, 238, 0.3);
+    }
+
+    /* ==================== 卡片內部元素樣式 ==================== */
+    .sector-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--cyan-glow);
+      text-transform: uppercase;
+    }
+
+    .icon-box {
+      width: 78px;
+      height: 78px;
+      border-radius: 20px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--cyan-glow);
+      box-shadow: inset 0 0 18px rgba(34, 211, 238, 0.12);
+    }
+
+    .card-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: -8px;
+    }
+
+    .enter-btn {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.65);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    body.mode-grid .sector-card:hover .enter-btn,
+    body.mode-orbit .sector-card.is-active .enter-btn {
+      background: var(--cyan-glow);
+      border-color: var(--cyan-glow);
+      color: #041019;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.5);
+    }
+
+    /* ==================== 軌道模式專用控制項 ==================== */
+    .nav-arrow {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #f8fafc;
+      font-size: 18px;
+      cursor: pointer;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .nav-arrow:hover {
+      border-color: var(--cyan-glow);
+      background: rgba(34, 211, 238, 0.18);
+    }
+
+    .nav-prev { left: 28px; }
+    .nav-next { right: 28px; }
+
+    .bottom-dock {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 90;
+    }
+
+    .dock-pill {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(12px);
+    }
+
+    .dots-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.4);
+      transition: all 0.3s ease;
+    }
+
+    .dot.active {
+      width: 20px;
+      background: var(--cyan-glow);
+      box-shadow: 0 0 8px var(--cyan-glow);
+    }
+
+    .orbit-status-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--cyan-glow);
+      color: #041019;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      border: none;
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    /* 網格模式下隱藏軌道專用元件 */
+    body.mode-grid .orbit-only {
+      display: none !important;
+    }
+  </style>
 </head>
-<body>
-<div class="bg"></div>
-<button class="snav" id="prev">‹</button>
-<button class="snav" id="next">›</button>
-<div class="app">
-    <div class="top">
-        <div class="brand"><span class="dot"></span><span>APPLE // SPATIAL OS</span></div>
-        <div class="hud-r">
-            <div class="watch">
-                <div class="dial"><div class="tk"></div><div class="hand hh" id="hh"></div><div class="hand mh" id="mh"></div><div class="hand sh" id="sh"></div></div>
-                <div class="tzi"><span class="tzn" id="tzn">LOCAL</span><span class="tzd" id="tzd">00:00:00</span></div>
-            </div>
-            <div class="pill" id="cnt">00 / 00</div>
-        </div>
+<body class="mode-grid">
+
+  <!-- 頂部狀態與切換列 -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>APPLE // SPATIAL OS</span>
     </div>
-    <div class="stage" id="stg">
-        <div class="orbit-ring"></div>
-        <div class="orbit-ring-2"></div>
-        <div class="orbit-core"></div>
+
+    <div class="status-group">
+      <div class="pill-badge">
+        <span>Taipei</span>
+        <span id="clockText">00:00:00</span>
+      </div>
+      <div class="pill-badge" id="counterText">01 / 05</div>
+      <button type="button" class="layout-switch-btn" id="layoutSwitchBtn">
+        排版：網格模式（切至軌道）
+      </button>
     </div>
-    <div class="bot">
-        <div class="dock">
-            <div class="dots" id="dts"></div>
-            <button class="abtn" id="auto">ORBIT: ON</button>
-        </div>
-        <div class="hint" id="hnt">點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換</div>
-    </div>
-</div>
-<script>
-const $=id=>document.getElementById(id),stg=$('stg'),dts=$('dts'),cnt=$('cnt'),hnt=$('hnt'),autoBtn=$('auto'),hh=$('hh'),mh=$('mh'),sh=$('sh'),tzn=$('tzn'),tzd=$('tzd');
-let list=[],angle=0,vel=0,targetAngle=null,autoSpin=true,hoverPause=false,tx=0;
-const pal=[{c:'#00f0ff',g:'rgba(0,240,255,.5)'},{c:'#c084fc',g:'rgba(192,132,252,.5)'},{c:'#38bdf8',g:'rgba(56,189,248,.5)'},{c:'#34d399',g:'rgba(52,211,153,.5)'},{c:'#fbbf24',g:'rgba(251,191,36,.5)'}];
+  </header>
 
-tzn.textContent=Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop().replace('_',' ');
-function tick(){const d=new Date(),s=d.getSeconds(),m=d.getMinutes(),h=d.getHours();sh.style.transform='rotate('+(s*6)+'deg)';mh.style.transform='rotate('+(m*6+s*.1)+'deg)';hh.style.transform='rotate('+((h%12)*30+m*.5)+'deg)';tzd.textContent=d.toLocaleTimeString('en-GB',{hour12:false})}
-tick();setInterval(tick,1000);
+  <!-- 軌道模式左右切換按鈕 -->
+  <button type="button" class="nav-arrow nav-prev orbit-only" id="prevBtn" aria-label="上一張">&#8249;</button>
+  <button type="button" class="nav-arrow nav-next orbit-only" id="nextBtn" aria-label="下一張">&#8250;</button>
 
-function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+  <!-- 主卡片區域 -->
+  <main class="stage">
+    <div class="cards-wrapper" id="cardsWrapper"></div>
+  </main>
 
-function buildVisual(item){
-    const box=el('div','orb-ico');
-    if(item.icon){
-        const img=document.createElement('img');
-        img.className='orb-img';
-        const parts=item.icon.split('/').map(encodeURIComponent).join('/');
-        img.src='./'+encodeURIComponent(item.name)+'/'+parts;
-        img.alt=item.name;
-        img.onerror=()=>{box.innerHTML='';box.appendChild(el('span','orb-txt-ico',item.name.slice(0,3).toUpperCase()))};
-        box.appendChild(img);
-    }else{
-        const s=item.name.toLowerCase();
-        const code=s.includes('3d')?'3D':s.includes('pdf')?'PDF':s.includes('win')?'OS':'DIR';
-        box.appendChild(el('span','orb-txt-ico',code));
-    }
-    return box;
+  <!-- 軌道模式底部控制列 -->
+  <footer class="bottom-dock orbit-only">
+ORBIT: ON
+
+點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換
+// 卡片資料清單（可自行替換為你原本的網址與圖示）
+const sectorsData = [
+{ id: "SECTOR 01", icon: "3D", title: "3D", desc: "空間視覺與模型工作區", url: "#3d" },
+{ id: "SECTOR 02", icon: "DIR", title: "517", desc: "檔案目錄與資料索引", url: "#517" },
+{ id: "SECTOR 03", icon: "SYS", title: "CORE", desc: "系統監控與硬體狀態", url: "#core" },
+{ id: "SECTOR 04", icon: "APP", title: "LAB", desc: "實驗性工具與模擬模組", url: "#lab" },
+{ id: "SECTOR 05", icon: "OS", title: "win11", desc: "虛擬桌面環境入口", url: "#win11" }
+];
+let viewMode = "grid"; // 預設為網格模式 ('grid' 或 'orbit')
+let activeIndex = 0;
+let isAutoOrbit = true;
+let orbitTimer = null;
+const cardsWrapper = document.getElementById("cardsWrapper");
+const dotsGroup = document.getElementById("dotsGroup");
+const counterText = document.getElementById("counterText");
+const layoutSwitchBtn = document.getElementById("layoutSwitchBtn");
+const autoOrbitBtn = document.getElementById("autoOrbitBtn");
+// 建立卡片與分頁圓點 DOM
+function renderElements() {
+cardsWrapper.innerHTML = "";
+dotsGroup.innerHTML = "";
+sectorsData.forEach((item, index) => {
+const card = document.createElement("div");
+card.className = "sector-card";
+card.dataset.index = index;
+card.innerHTML = <div class="sector-tag">${item.id}</div> <div class="icon-box">${item.icon}</div> <div> <div class="card-title">${item.title}</div> <div class="card-desc">${item.desc}</div> </div> <div class="enter-btn">直接進入 →</div>;
+card.addEventListener("click", () => {
+if (viewMode === "orbit" && index !== activeIndex) {
+activeIndex = index;
+updateOrbitLayout();
+} else {
+window.location.href = item.url;
 }
-
-function go(item){
-    const file=item.entry||'index.html';
-    const isIndex=file.toLowerCase()==='index.html';
-    location.href=(location.protocol==='file:'||!isIndex)?'./'+encodeURIComponent(item.name)+'/'+encodeURIComponent(file):'./'+encodeURIComponent(item.name)+'/';
+});
+cardsWrapper.appendChild(card);
+const dot = document.createElement("span");
+dot.className = "dot";
+dotsGroup.appendChild(dot);
+});
 }
-
-function setAuto(s){autoSpin=s;autoBtn.textContent=autoSpin?'ORBIT: ON':'ORBIT: OFF';autoBtn.classList.toggle('paused',!autoSpin)}
-autoBtn.onclick=()=>{targetAngle=null;setAuto(!autoSpin)};
-function stepTo(dir){if(!list.length)return;vel=0;const sd=360/list.length,b=targetAngle!==null?targetAngle:angle;targetAngle=Math.round(b/sd)*sd+dir*sd}
-function focusIndex(i){if(!list.length)return;vel=0;const sd=360/list.length;let d=(-i*sd-angle)%360;if(d>180)d-=360;if(d<-180)d+=360;targetAngle=angle+d}
-
-function init(raw){
-    const arr=Array.isArray(raw)?raw:[];
-    list=arr.map(x=>typeof x==='string'?{name:x,icon:'',entry:'index.html'}:x);
-    stg.querySelectorAll('.orb').forEach(o=>o.remove());dts.innerHTML='';
-    if(!list.length){hnt.textContent='未偵測到資料夾，請先執行更新目錄.bat';return}
-    list.forEach((item,i)=>{
-        const th=pal[i%pal.length],o=el('div','orb');
-        o.style.setProperty('--theme',th.c);o.style.setProperty('--glow',th.g);
-        o.append(el('div','orb-tag','SECTOR '+String(i+1).padStart(2,'0')),buildVisual(item),el('div','orb-title',item.name),el('div','orb-go','直接進入 →'));
-        o.onmouseenter=()=>hoverPause=true;o.onmouseleave=()=>hoverPause=false;
-        o.onclick=()=>go(item);stg.appendChild(o);
-        const d=el('div','di');d.onclick=()=>focusIndex(i);dts.appendChild(d);
-    });
+// 計算並更新圓形軌道 3D 座標
+function updateOrbitLayout() {
+const cards = document.querySelectorAll(".sector-card");
+const dots = document.querySelectorAll(".dot");
+const total = cards.length;
+counterText.textContent = ${String(activeIndex + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")};
+dots.forEach((dot, idx) => {
+dot.classList.toggle("active", idx === activeIndex);
+});
+if (viewMode !== "orbit") return;
+cards.forEach((card, idx) => {
+let offset = idx - activeIndex;
+if (offset > total / 2) offset -= total;
+if (offset < -total / 2) offset += total;
+const angle = offset * ((2 * Math.PI) / total);
+const radiusX = 330;
+const radiusZ = 180;
+const x = Math.sin(angle) * radiusX;
+const z = Math.cos(angle) * radiusZ - radiusZ;
+const y = Math.abs(offset) * -14;
+const scale = 0.72 + ((Math.cos(angle) + 1) / 2) * 0.34;
+const opacity = 0.35 + ((Math.cos(angle) + 1) / 2) * 0.65;
+const zIndex = Math.round(((Math.cos(angle) + 1) / 2) * 50);
+card.style.transform = translate3d(${x}px, ${y}px, ${z}px) scale(${scale});
+card.style.opacity = opacity;
+card.style.zIndex = zIndex;
+card.classList.toggle("is-active", idx === activeIndex);
+});
 }
-
-function animate(){
-    const len=list.length;
-    if(len>0){
-        if(Math.abs(vel)>0.01){angle+=vel;vel*=0.88}
-        else if(targetAngle!==null){const diff=targetAngle-angle;angle+=diff*.1;if(Math.abs(diff)<.12){angle=targetAngle;targetAngle=null}}
-        else if(autoSpin&&!hoverPause)angle-=.065;
-        const orbs=stg.querySelectorAll('.orb'),dots=dts.children,sd=360/len,rx=Math.min(295,innerWidth*.34),ry=Math.min(92,innerHeight*.12);
-        let front=0,maxZ=-999;
-        for(let i=0;i<len;i++){
-            const rad=(angle+i*sd)*Math.PI/180,sin=Math.sin(rad),cos=Math.cos(rad);
-            if(cos>maxZ){maxZ=cos;front=i}
-            const sc=.64+(cos+1)*.22,op=.38+(cos+1)*.31;
-            orbs[i].style.transform='translate3d('+(sin*rx).toFixed(1)+'px,'+(cos*ry).toFixed(1)+'px,0) rotateY('+(sin*-14).toFixed(1)+'deg) scale('+sc.toFixed(3)+')';
-            orbs[i].style.opacity=op.toFixed(2);orbs[i].style.zIndex=String(Math.round((cos+1)*50));
-        }
-        cnt.textContent=String(front+1).padStart(2,'0')+' / '+String(len).padStart(2,'0');
-        for(let i=0;i<len;i++){orbs[i].classList.toggle('front',i===front);dots[i].classList.toggle('on',i===front)}
-    }
-    requestAnimationFrame(animate);
+// 切換 網格模式 / 軌道模式
+function setViewMode(mode) {
+viewMode = mode;
+document.body.classList.remove("mode-grid", "mode-orbit");
+document.body.classList.add(mode-${mode});
+if (mode === "grid") {
+layoutSwitchBtn.textContent = "排版：網格模式（切至軌道）";
+stopAutoOrbit();
+} else {
+layoutSwitchBtn.textContent = "排版：軌道模式（切至網格）";
+updateOrbitLayout();
+if (isAutoOrbit) startAutoOrbit();
 }
-requestAnimationFrame(animate);
+}
+function nextCard() {
+activeIndex = (activeIndex + 1) % sectorsData.length;
+updateOrbitLayout();
+}
+function prevCard() {
+activeIndex = (activeIndex - 1 + sectorsData.length) % sectorsData.length;
+updateOrbitLayout();
+}
+function startAutoOrbit() {
+stopAutoOrbit();
+orbitTimer = setInterval(() => {
+if (viewMode === "orbit" && isAutoOrbit) {
+nextCard();
+}
+}, 3600);
+}
+function stopAutoOrbit() {
+if (orbitTimer) {
+clearInterval(orbitTimer);
+orbitTimer = null;
+}
+}
+// 時鐘更新
+function updateClock() {
+const now = new Date();
+document.getElementById("clockText").textContent = now.toTimeString().split(" ")[0];
+}
+// 綁定事件
+layoutSwitchBtn.addEventListener("click", () => {
+setViewMode(viewMode === "grid" ? "orbit" : "grid");
+});
+document.getElementById("prevBtn").addEventListener("click", prevCard);
+document.getElementById("nextBtn").addEventListener("click", nextCard);
+autoOrbitBtn.addEventListener("click", () => {
+isAutoOrbit = !isAutoOrbit;
+autoOrbitBtn.textContent = isAutoOrbit ? "ORBIT: ON" : "ORBIT: OFF";
+if (isAutoOrbit) startAutoOrbit();
+else stopAutoOrbit();
+});
+// 支援鍵盤左右鍵切換軌道卡片
+window.addEventListener("keydown", (e) => {
+if (viewMode !== "orbit") return;
+if (e.key === "ArrowRight") nextCard();
+if (e.key === "ArrowLeft") prevCard();
+});
+// 初始化
+renderElements();
+updateClock();
+setInterval(updateClock, 1000);
+setViewMode("grid");
 
-$('prev').onclick=()=>stepTo(1);$('next').onclick=()=>stepTo(-1);
-onkeydown=e=>{if(e.key==='ArrowLeft')stepTo(1);if(e.key==='ArrowRight')stepTo(-1);if(e.key==='Enter'&&list.length){const f=stg.querySelector('.orb.front');if(f)f.click()}};
-stg.addEventListener('touchstart',e=>{hoverPause=true;tx=e.changedTouches[0].clientX},{passive:true});
-stg.addEventListener('touchend',e=>{hoverPause=false;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>35)stepTo(dx>0?1:-1)},{passive:true});
-addEventListener('wheel',e=>{e.preventDefault();targetAngle=null;const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;vel-=d*0.012;vel=Math.max(-3.5,Math.min(3.5,vel))},{passive:false});
-
-init(window.SERVER_DATA||window.SERVER_FOLDERS);
-</script>
-</body>
-</html>
+/* ==================== [1/1] 完整雙模式切換 HTML 檔案 結束 ==================== */
