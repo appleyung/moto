@@ -1,10 +1,10 @@
-<!-- ==================== [1/6] HTML 標頭與基礎樣式 ==================== -->
+<!-- ==================== [1/6] HTML 標頭與基礎禁止縮放選取樣式 ==================== -->
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>APPLE // SPATIAL OS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>517's Working Directory</title>
   <script src="folders.js"></script>
   <style>
     :root {
@@ -15,7 +15,12 @@
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
       background-color: var(--bg-dark);
@@ -30,131 +35,147 @@
     }
     body.mode-orbit { height: 100vh; overflow: hidden; }
     body.mode-grid { height: auto; overflow-y: auto; }
-    .top-bar {
-      position: fixed; top: 0; left: 0; right: 0; height: 72px; padding: 0 36px;
-      display: flex; justify-content: space-between; align-items: center; z-index: 100;
-      background: linear-gradient(to bottom, rgba(7, 11, 20, 0.92), rgba(7, 11, 20, 0));
-      backdrop-filter: blur(6px);
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #e2e8f0; }
-    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--cyan-glow); box-shadow: 0 0 10px var(--cyan-glow); }
   </style>
-<!-- ==================== [1/6] HTML 標頭與基礎樣式 結束 ==================== -->
+<!-- ==================== [1/6] HTML 標頭與基礎禁止縮放選取樣式 結束 ==================== -->
 
-<!-- ==================== [2/6] 網格模式 CSS 樣式 ==================== -->
+
+<!-- ==================== [2/6] 頂部導航列、動態圓形時鐘與兩欄網格樣式 ==================== -->
   <style>
-    .status-group { display: flex; align-items: center; gap: 14px; }
-    .pill-badge {
-      display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.25);
-      font-size: 12px; font-family: monospace; color: #cbd5e1; backdrop-filter: blur(10px);
+    .top-bar {
+      position: fixed; top: 0; left: 0; right: 0; min-height: 68px; padding: 10px 18px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; z-index: 100;
+      background: linear-gradient(to bottom, rgba(7, 11, 20, 0.95), rgba(7, 11, 20, 0.4) 80%, transparent);
+      backdrop-filter: blur(8px);
     }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.5px; color: #e2e8f0; }
+    .brand-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background-color: var(--cyan-glow); box-shadow: 0 0 10px var(--cyan-glow); }
+    .status-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .pill-badge {
+      display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 11px; font-family: monospace; color: #cbd5e1; backdrop-filter: blur(10px); white-space: nowrap;
+    }
+    .analog-clock { width: 26px; height: 26px; flex-shrink: 0; }
+    .clock-info { display: flex; flex-direction: column; line-height: 1.15; }
+    .clock-city { font-size: 9px; color: var(--text-muted); }
     .layout-switch-btn {
-      cursor: pointer; padding: 7px 16px; border-radius: 999px;
+      cursor: pointer; padding: 6px 12px; border-radius: 999px; white-space: nowrap;
       background: rgba(34, 211, 238, 0.14); border: 1px solid var(--cyan-glow);
-      color: var(--cyan-glow); font-size: 12px; font-weight: 600; letter-spacing: 1px;
-      transition: all 0.2s ease; box-shadow: 0 0 15px rgba(34, 211, 238, 0.2);
+      color: var(--cyan-glow); font-size: 11px; font-weight: 600; transition: all 0.2s ease;
     }
     .layout-switch-btn:hover { background: var(--cyan-glow); color: #041019; }
     .stage { width: 100%; min-height: 100vh; position: relative; display: flex; align-items: center; justify-content: center; }
-    body.mode-grid .stage { display: block; padding: 96px 40px 80px; }
+    body.mode-grid .stage { display: block; padding: 84px 16px 60px; }
     body.mode-grid .cards-wrapper {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 24px; max-width: 1360px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(2, 1fr);
+      gap: 14px; max-width: 1360px; margin: 0 auto;
     }
+    @media (min-width: 768px) {
+      .top-bar { padding: 12px 36px; }
+      .brand { font-size: 15px; letter-spacing: 1px; }
+      body.mode-grid .stage { padding: 96px 40px 80px; }
+      body.mode-grid .cards-wrapper { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
+    }
+  </style>
+<!-- ==================== [2/6] 頂部導航列、動態圓形時鐘與兩欄網格樣式 結束 ==================== -->
+
+
+<!-- ==================== [3/6] 網格卡片縮放比例與軌道模式樣式 ==================== -->
+  <style>
     body.mode-grid .sector-card {
       position: relative !important; left: auto !important; top: auto !important;
       transform: none !important; opacity: 1 !important; filter: none !important;
-      width: 100%; min-height: 270px; border-radius: 20px; background: var(--card-bg);
-      border: 1px solid var(--card-border); padding: 26px 24px;
+      width: 100%; min-height: 205px; border-radius: 18px; background: var(--card-bg);
+      border: 1px solid var(--card-border); padding: 18px 14px;
       display: flex; flex-direction: column; justify-content: space-between;
       align-items: center; text-align: center; backdrop-filter: blur(14px);
       transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; cursor: pointer;
     }
     body.mode-grid .sector-card:hover {
-      transform: translateY(-5px) !important; border-color: var(--cyan-glow);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(34, 211, 238, 0.2);
+      transform: translateY(-4px) !important; border-color: var(--cyan-glow);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(34, 211, 238, 0.2);
     }
-  </style>
-<!-- ==================== [2/6] 網格模式 CSS 樣式 結束 ==================== -->
-
-<!-- ==================== [3/6] 軌道模式與卡片內部 CSS 樣式 ==================== -->
-  <style>
     body.mode-orbit .cards-wrapper {
       position: relative; width: 100%; height: 100vh;
       display: flex; align-items: center; justify-content: center; perspective: 1200px;
     }
     body.mode-orbit .sector-card {
-      position: absolute; width: 270px; height: 330px; border-radius: 26px;
+      position: absolute; width: 250px; height: 310px; border-radius: 24px;
       background: var(--card-bg); border: 1px solid rgba(148, 163, 184, 0.2);
-      padding: 26px 22px; display: flex; flex-direction: column; justify-content: space-between;
+      padding: 24px 20px; display: flex; flex-direction: column; justify-content: space-between;
       align-items: center; text-align: center; backdrop-filter: blur(16px);
-      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease, border-color 0.3s ease;
-      cursor: pointer; user-select: none;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease, border-color 0.3s ease; cursor: pointer;
     }
     body.mode-orbit .sector-card.is-active {
       border: 1.5px solid var(--cyan-glow);
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 32px rgba(34, 211, 238, 0.3);
     }
-    .sector-tag { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: var(--cyan-glow); text-transform: uppercase; }
+    .sector-tag { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: var(--cyan-glow); text-transform: uppercase; }
     .icon-box {
-      width: 78px; height: 78px; border-radius: 20px; background: rgba(30, 41, 59, 0.75);
+      width: 58px; height: 58px; border-radius: 16px; background: rgba(30, 41, 59, 0.75);
       border: 1px solid rgba(34, 211, 238, 0.35); display: flex; align-items: center; justify-content: center;
-      font-size: 20px; font-weight: 700; color: var(--cyan-glow); box-shadow: inset 0 0 18px rgba(34, 211, 238, 0.12);
-      overflow: hidden;
+      font-size: 17px; font-weight: 700; color: var(--cyan-glow); box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.12); overflow: hidden;
     }
-    .icon-box img { width: 48px; height: 48px; object-fit: contain; border-radius: 10px; }
-    .card-title { font-size: 22px; font-weight: 700; letter-spacing: 0.5px; color: #ffffff; }
-    .card-desc { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-family: monospace; }
+    .icon-box img { width: 38px; height: 38px; object-fit: contain; border-radius: 8px; }
+    .card-title { font-size: 18px; font-weight: 700; color: #ffffff; }
+    .card-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; font-family: monospace; }
     .enter-btn {
-      width: 100%; padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.25);
-      background: rgba(30, 41, 59, 0.65); color: #e2e8f0; font-size: 13px; font-weight: 600; transition: all 0.2s ease;
+      width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.65); color: #e2e8f0; font-size: 12px; font-weight: 600; transition: all 0.2s ease;
     }
     body.mode-grid .sector-card:hover .enter-btn,
     body.mode-orbit .sector-card.is-active .enter-btn {
-      background: var(--cyan-glow); border-color: var(--cyan-glow); color: #041019;
-      box-shadow: 0 0 18px rgba(34, 211, 238, 0.5);
+      background: var(--cyan-glow); border-color: var(--cyan-glow); color: #041019; box-shadow: 0 0 15px rgba(34, 211, 238, 0.45);
     }
   </style>
-<!-- ==================== [3/6] 軌道模式與卡片內部 CSS 樣式 結束 ==================== -->
+<!-- ==================== [3/6] 網格卡片縮放比例與軌道模式樣式 結束 ==================== -->
+
 
 <!-- ==================== [4/6] 軌道控制列樣式與 HTML 主體結構 ==================== -->
   <style>
+    @media (min-width: 768px) {
+      body.mode-grid .sector-card { min-height: 265px; padding: 26px 24px; border-radius: 20px; }
+      .icon-box { width: 76px; height: 76px; border-radius: 20px; font-size: 20px; }
+      .icon-box img { width: 48px; height: 48px; }
+      .card-title { font-size: 22px; }
+      .card-desc { font-size: 12px; margin-top: 4px; }
+      .enter-btn { padding: 10px 16px; font-size: 13px; border-radius: 12px; }
+    }
     .nav-arrow {
-      position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px;
+      position: fixed; top: 50%; transform: translateY(-50%); width: 42px; height: 42px;
       border-radius: 50%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.3);
       color: #f8fafc; font-size: 18px; cursor: pointer; z-index: 90;
       display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px);
     }
-    .nav-arrow:hover { border-color: var(--cyan-glow); background: rgba(34, 211, 238, 0.18); }
-    .nav-prev { left: 28px; }
-    .nav-next { right: 28px; }
-    .bottom-dock {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-      display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 90;
-    }
-    .dock-pill {
-      display: flex; align-items: center; gap: 14px; padding: 8px 18px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148, 163, 184, 0.25); backdrop-filter: blur(12px);
-    }
+    .nav-prev { left: 16px; }
+    .nav-next { right: 16px; }
+    .bottom-dock { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 90; }
+    .dock-pill { display: flex; align-items: center; gap: 14px; padding: 8px 18px; border-radius: 999px; background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148, 163, 184, 0.25); backdrop-filter: blur(12px); }
     .dots-group { display: flex; align-items: center; gap: 6px; }
     .dot { width: 6px; height: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.4); transition: all 0.3s ease; }
     .dot.active { width: 20px; background: var(--cyan-glow); box-shadow: 0 0 8px var(--cyan-glow); }
-    .orbit-status-pill {
-      padding: 4px 10px; border-radius: 999px; background: var(--cyan-glow); color: #041019;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.5px; cursor: pointer; border: none;
-    }
-    .hint-text { font-size: 11px; color: var(--text-muted); letter-spacing: 0.5px; }
+    .orbit-status-pill { padding: 4px 10px; border-radius: 999px; background: var(--cyan-glow); color: #041019; font-size: 11px; font-weight: 800; cursor: pointer; border: none; }
+    .hint-text { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
     body.mode-grid .orbit-only { display: none !important; }
+    @media (max-width: 480px) { .counter-badge { display: none; } .brand { font-size: 12px; } }
   </style>
 </head>
 <body class="mode-grid">
   <header class="top-bar">
-    <div class="brand"><span class="brand-dot"></span><span>APPLE // SPATIAL OS</span></div>
+    <div class="brand"><span class="brand-dot"></span><span>517's Working Directory</span></div>
     <div class="status-group">
-      <div class="pill-badge"><span>Taipei</span><span id="clockText">00:00:00</span></div>
-      <div class="pill-badge" id="counterText">00 / 00</div>
-      <button type="button" class="layout-switch-btn" id="layoutSwitchBtn">排版：網格模式（切至軌道）</button>
+      <div class="pill-badge">
+        <svg class="analog-clock" viewBox="0 0 36 36">
+          <circle cx="18" cy="18" r="16" fill="rgba(15,23,42,0.9)" stroke="#22d3ee" stroke-width="1.5" />
+          <line id="hourHand" x1="18" y1="18" x2="18" y2="10" stroke="#f8fafc" stroke-width="2" stroke-linecap="round" />
+          <line id="minHand" x1="18" y1="18" x2="18" y2="6" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" />
+          <line id="secHand" x1="18" y1="18" x2="18" y2="5" stroke="#22d3ee" stroke-width="1" stroke-linecap="round" />
+          <circle cx="18" cy="18" r="1.8" fill="#22d3ee" />
+        </svg>
+        <div class="clock-info"><span class="clock-city">Taipei</span><span id="clockText">00:00:00</span></div>
+      </div>
+      <div class="pill-badge counter-badge" id="counterText">00 / 00</div>
+      <button type="button" class="layout-switch-btn" id="layoutSwitchBtn">切至軌道</button>
     </div>
   </header>
   <button type="button" class="nav-arrow nav-prev orbit-only" id="prevBtn">&#8249;</button>
@@ -162,25 +183,31 @@
   <main class="stage"><div class="cards-wrapper" id="cardsWrapper"></div></main>
   <footer class="bottom-dock orbit-only">
     <div class="dock-pill"><div class="dots-group" id="dotsGroup"></div><button type="button" class="orbit-status-pill" id="autoOrbitBtn">ORBIT: ON</button></div>
-    <div class="hint-text">點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換</div>
+    <div class="hint-text">點擊卡片進入 · 左右滑動或按鈕切換</div>
   </footer>
 <!-- ==================== [4/6] 軌道控制列樣式與 HTML 主體結構 結束 ==================== -->
 
-<!-- ==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS ==================== -->
+<!-- ==================== [5/6] 讀取 SERVER_DATA、渲染卡片與防止雙擊縮放 JS ==================== -->
   <script>
+    document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+    let lastTouchEnd = 0;
+    document.addEventListener("touchend", function (e) {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) e.preventDefault();
+      lastTouchEnd = now;
+    }, { passive: false });
+
     const rawData = Array.isArray(window.SERVER_DATA) ? window.SERVER_DATA : [];
     const sectorsData = rawData.map((item, idx) => {
       const folderName = item.name || "DIR";
       const entryFile = item.entry || "index.html";
-      const targetUrl = folderName + "/" + entryFile;
-      const iconPath = item.icon ? (folderName + "/" + item.icon) : "";
       return {
         sector: "SECTOR " + String(idx + 1).padStart(2, "0"),
         name: folderName,
-        iconPath: iconPath,
+        iconPath: item.icon ? (folderName + "/" + item.icon) : "",
         fallbackIcon: folderName.toUpperCase().slice(0, 4),
         entry: entryFile,
-        url: targetUrl
+        url: folderName + "/" + entryFile
       };
     });
 
@@ -228,9 +255,9 @@
       counterText.textContent = (sectorsData.length > 0 ? "01" : "00") + " / " + String(sectorsData.length).padStart(2, "0");
     }
   </script>
-<!-- ==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS 結束 ==================== -->
+<!-- ==================== [5/6] 讀取 SERVER_DATA、渲染卡片與防止雙擊縮放 JS 結束 ==================== -->
 
-<!-- ==================== [6/6] 軌道座標計算與模式切換控制 JS ==================== -->
+<!-- ==================== [6/6] 動態圓形時鐘指針、軌道座標與切換控制 JS ==================== -->
   <script>
     function updateOrbitLayout() {
       const cards = document.querySelectorAll(".sector-card");
@@ -242,14 +269,18 @@
       dots.forEach((dot, idx) => dot.classList.toggle("active", idx === activeIndex));
       if (viewMode !== "orbit") return;
 
+      const isMobile = window.innerWidth < 600;
+      const radiusX = isMobile ? 165 : 330;
+      const radiusZ = isMobile ? 120 : 180;
+
       cards.forEach((card, idx) => {
         let offset = idx - activeIndex;
         if (offset > total / 2) offset -= total;
         if (offset < -total / 2) offset += total;
         const angle = offset * ((2 * Math.PI) / total);
-        const x = Math.sin(angle) * 330;
-        const z = Math.cos(angle) * 180 - 180;
-        const y = Math.abs(offset) * -14;
+        const x = Math.sin(angle) * radiusX;
+        const z = Math.cos(angle) * radiusZ - radiusZ;
+        const y = Math.abs(offset) * -12;
         const scale = 0.72 + ((Math.cos(angle) + 1) / 2) * 0.34;
         const opacity = 0.35 + ((Math.cos(angle) + 1) / 2) * 0.65;
         const zIndex = Math.round(((Math.cos(angle) + 1) / 2) * 50);
@@ -266,10 +297,10 @@
       document.body.classList.remove("mode-grid", "mode-orbit");
       document.body.classList.add("mode-" + mode);
       if (mode === "grid") {
-        layoutSwitchBtn.textContent = "排版：網格模式（切至軌道）";
+        layoutSwitchBtn.textContent = "切至軌道";
         if (orbitTimer) { clearInterval(orbitTimer); orbitTimer = null; }
       } else {
-        layoutSwitchBtn.textContent = "排版：軌道模式（切至網格）";
+        layoutSwitchBtn.textContent = "切至網格";
         updateOrbitLayout();
         if (isAutoOrbit && sectorsData.length > 1) {
           if (orbitTimer) clearInterval(orbitTimer);
@@ -280,7 +311,22 @@
 
     function nextCard() { if (sectorsData.length) { activeIndex = (activeIndex + 1) % sectorsData.length; updateOrbitLayout(); } }
     function prevCard() { if (sectorsData.length) { activeIndex = (activeIndex - 1 + sectorsData.length) % sectorsData.length; updateOrbitLayout(); } }
-    function updateClock() { document.getElementById("clockText").textContent = new Date().toTimeString().split(" ")[0]; }
+
+    function updateClock() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const s = now.getSeconds();
+      document.getElementById("clockText").textContent =
+        String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+
+      const secDeg = s * 6;
+      const minDeg = m * 6 + s * 0.1;
+      const hourDeg = (h % 12) * 30 + m * 0.5;
+      document.getElementById("secHand").setAttribute("transform", "rotate(" + secDeg + " 18 18)");
+      document.getElementById("minHand").setAttribute("transform", "rotate(" + minDeg + " 18 18)");
+      document.getElementById("hourHand").setAttribute("transform", "rotate(" + hourDeg + " 18 18)");
+    }
 
     layoutSwitchBtn.addEventListener("click", () => setViewMode(viewMode === "grid" ? "orbit" : "grid"));
     document.getElementById("prevBtn").addEventListener("click", prevCard);
@@ -303,5 +349,4 @@
   </script>
 </body>
 </html>
-<!-- ==================== [6/6] 軌道座標計算與模式切換控制 JS 結束 ==================== -->
-
+<!-- ==================== [6/6] 動態圓形時鐘指針、軌道座標與切換控制 JS 結束 ==================== -->
