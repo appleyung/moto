@@ -1,4 +1,4 @@
-/*==================== [1/6] HTML 標頭與基礎樣式 ====================*/
+<!-- ==================== [1/6] HTML 標頭與基礎樣式 ==================== -->
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -38,10 +38,11 @@
     }
     .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #e2e8f0; }
     .brand-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--cyan-glow); box-shadow: 0 0 10px var(--cyan-glow); }
+  </style>
+<!-- ==================== [1/6] HTML 標頭與基礎樣式 結束 ==================== -->
 
-/*==================== [1/6] HTML 標頭與基礎樣式 結束 ===================*/
-
-/*==================== [2/6] 網格模式 CSS 樣式 ====================*/
+<!-- ==================== [2/6] 網格模式 CSS 樣式 ==================== -->
+  <style>
     .status-group { display: flex; align-items: center; gap: 14px; }
     .pill-badge {
       display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
@@ -74,9 +75,11 @@
       transform: translateY(-5px) !important; border-color: var(--cyan-glow);
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(34, 211, 238, 0.2);
     }
-/*==================== [2/6] 網格模式 CSS 樣式 結束 ====================*/
+  </style>
+<!-- ==================== [2/6] 網格模式 CSS 樣式 結束 ==================== -->
 
-/*==================== [3/6] 軌道模式與卡片內部 CSS 樣式 ====================*/
+<!-- ==================== [3/6] 軌道模式與卡片內部 CSS 樣式 ==================== -->
+  <style>
     body.mode-orbit .cards-wrapper {
       position: relative; width: 100%; height: 100vh;
       display: flex; align-items: center; justify-content: center; perspective: 1200px;
@@ -112,9 +115,11 @@
       background: var(--cyan-glow); border-color: var(--cyan-glow); color: #041019;
       box-shadow: 0 0 18px rgba(34, 211, 238, 0.5);
     }
-/*==================== [3/6] 軌道模式與卡片內部 CSS 樣式 結束 ====================*/
+  </style>
+<!-- ==================== [3/6] 軌道模式與卡片內部 CSS 樣式 結束 ==================== -->
 
-/*==================== [4/6] 軌道控制列樣式與 HTML 主體結構 ====================*/
+<!-- ==================== [4/6] 軌道控制列樣式與 HTML 主體結構 ==================== -->
+  <style>
     .nav-arrow {
       position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px;
       border-radius: 50%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.3);
@@ -159,10 +164,9 @@
     <div class="dock-pill"><div class="dots-group" id="dotsGroup"></div><button type="button" class="orbit-status-pill" id="autoOrbitBtn">ORBIT: ON</button></div>
     <div class="hint-text">點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換</div>
   </footer>
-/*==================== [4/6] 軌道控制列樣式與 HTML 主體結構 結束 ====================*/
+<!-- ==================== [4/6] 軌道控制列樣式與 HTML 主體結構 結束 ==================== -->
 
-
-/*==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS ====================*/
+<!-- ==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS ==================== -->
   <script>
     const rawData = Array.isArray(window.SERVER_DATA) ? window.SERVER_DATA : [];
     const sectorsData = rawData.map((item, idx) => {
@@ -223,9 +227,11 @@
       });
       counterText.textContent = (sectorsData.length > 0 ? "01" : "00") + " / " + String(sectorsData.length).padStart(2, "0");
     }
-/*==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS 結束 ====================*/
+  </script>
+<!-- ==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS 結束 ==================== -->
 
-/*==================== [6/6] 軌道座標計算與模式切換控制 JS ====================*/
+<!-- ==================== [6/6] 軌道座標計算與模式切換控制 JS ==================== -->
+  <script>
     function updateOrbitLayout() {
       const cards = document.querySelectorAll(".sector-card");
       const dots = document.querySelectorAll(".dot");
@@ -297,5 +303,5 @@
   </script>
 </body>
 </html>
-/*==================== [6/6] 軌道座標計算與模式切換控制 JS 結束 ====================*/
+<!-- ==================== [6/6] 軌道座標計算與模式切換控制 JS 結束 ==================== -->
 
