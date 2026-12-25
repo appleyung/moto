@@ -193,7 +193,7 @@
     let lastTouchEnd = 0;
     document.addEventListener("touchend", function (e) {
       const now = Date.now();
-      if (now - lastTouchEnd <= 300) e.preventDefault();
+      if (now - lastTouchEnd <= 300 && !e.target.closest(".sector-card")) e.preventDefault();
       lastTouchEnd = now;
     }, { passive: false });
 
@@ -213,8 +213,13 @@
 
     let viewMode = "grid";
     let activeIndex = 0;
+    let currentPos = 0;
     let isAutoOrbit = true;
     let orbitTimer = null;
+    let isDragging = false;
+    let hasMoved = false;
+    let startX = 0;
+    let dragStartPos = 0;
 
     const cardsWrapper = document.getElementById("cardsWrapper");
     const dotsGroup = document.getElementById("dotsGroup");
@@ -239,9 +244,11 @@
           '<div class="enter-btn">直接進入 →</div>';
 
         card.addEventListener("click", () => {
+          if (hasMoved) return;
           if (viewMode === "orbit" && index !== activeIndex) {
             activeIndex = index;
-            updateOrbitLayout();
+            currentPos = index;
+            updateOrbitLayout(true);
           } else {
             window.location.href = item.url;
           }
@@ -257,39 +264,91 @@
   </script>
 <!-- ==================== [5/6] 讀取 SERVER_DATA、渲染卡片與防止雙擊縮放 JS 結束 ==================== -->
 
-<!-- ==================== [6/6] 動態圓形時鐘指針、軌道座標與切換控制 JS ==================== -->
+<!-- ==================== [6/6] 動態圓形時鐘、手指跟隨軌道與切換控制 JS ==================== -->
   <script>
-    function updateOrbitLayout() {
+    function updateOrbitLayout(smooth) {
       const cards = document.querySelectorAll(".sector-card");
       const dots = document.querySelectorAll(".dot");
       const total = cards.length;
       if (total === 0) return;
 
-      counterText.textContent = String(activeIndex + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0");
-      dots.forEach((dot, idx) => dot.classList.toggle("active", idx === activeIndex));
+      const nearest = ((Math.round(currentPos) % total) + total) % total;
+      activeIndex = nearest;
+      counterText.textContent = String(nearest + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0");
+      dots.forEach((dot, idx) => dot.classList.toggle("active", idx === nearest));
       if (viewMode !== "orbit") return;
 
       const isMobile = window.innerWidth < 600;
       const radiusX = isMobile ? 165 : 330;
-      const radiusZ = isMobile ? 120 : 180;
+      const radiusZ = isMobile ? 90 : 140;
 
       cards.forEach((card, idx) => {
-        let offset = idx - activeIndex;
-        if (offset > total / 2) offset -= total;
-        if (offset < -total / 2) offset += total;
+        let offset = idx - currentPos;
+        while (offset > total / 2) offset -= total;
+        while (offset < -total / 2) offset += total;
+
         const angle = offset * ((2 * Math.PI) / total);
+        const depth = (Math.cos(angle) + 1) / 2;
         const x = Math.sin(angle) * radiusX;
         const z = Math.cos(angle) * radiusZ - radiusZ;
-        const y = Math.abs(offset) * -12;
-        const scale = 0.72 + ((Math.cos(angle) + 1) / 2) * 0.34;
-        const opacity = 0.35 + ((Math.cos(angle) + 1) / 2) * 0.65;
-        const zIndex = Math.round(((Math.cos(angle) + 1) / 2) * 50);
+        const scale = 0.84 + depth * 0.16;
+        const opacity = 0.45 + depth * 0.55;
+        const zIndex = Math.round(depth * 50);
 
-        card.style.transform = "translate3d(" + x + "px, " + y + "px, " + z + "px) scale(" + scale + ")";
+        card.style.transition = smooth ? "transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease" : "none";
+        card.style.transform = "translate3d(" + x + "px, 0px, " + z + "px) scale(" + scale + ")";
         card.style.opacity = opacity;
         card.style.zIndex = zIndex;
-        card.classList.toggle("is-active", idx === activeIndex);
+        card.classList.toggle("is-active", Math.abs(offset) < 0.35);
       });
+    }
+
+    function handleDragStart(clientX) {
+      if (viewMode !== "orbit" || sectorsData.length === 0) return;
+      isDragging = true;
+      hasMoved = false;
+      startX = clientX;
+      dragStartPos = currentPos;
+      if (orbitTimer) { clearInterval(orbitTimer); orbitTimer = null; }
+    }
+
+    function handleDragMove(clientX) {
+      if (!isDragging || viewMode !== "orbit") return;
+      const dx = clientX - startX;
+      if (Math.abs(dx) > 6) hasMoved = true;
+      const sensitivity = window.innerWidth < 600 ? 180 : 280;
+      currentPos = dragStartPos - dx / sensitivity;
+      updateOrbitLayout(false);
+    }
+
+    function handleDragEnd() {
+      if (!isDragging) return;
+      isDragging = false;
+      currentPos = Math.round(currentPos);
+      updateOrbitLayout(true);
+      if (isAutoOrbit && viewMode === "orbit") startAutoTimer();
+      setTimeout(() => { hasMoved = false; }, 60);
+    }
+
+    cardsWrapper.addEventListener("touchstart", (e) => handleDragStart(e.touches[0].clientX), { passive: true });
+    cardsWrapper.addEventListener("touchmove", (e) => {
+      if (viewMode === "orbit") { e.preventDefault(); handleDragMove(e.touches[0].clientX); }
+    }, { passive: false });
+    cardsWrapper.addEventListener("touchend", handleDragEnd);
+    cardsWrapper.addEventListener("mousedown", (e) => handleDragStart(e.clientX));
+    window.addEventListener("mousemove", (e) => handleDragMove(e.clientX));
+    window.addEventListener("mouseup", handleDragEnd);
+
+    function startAutoTimer() {
+      if (orbitTimer) clearInterval(orbitTimer);
+      if (isAutoOrbit && sectorsData.length > 1) {
+        orbitTimer = setInterval(() => {
+          if (viewMode === "orbit" && isAutoOrbit && !isDragging) {
+            currentPos = Math.round(currentPos) + 1;
+            updateOrbitLayout(true);
+          }
+        }, 3600);
+      }
     }
 
     function setViewMode(mode) {
@@ -301,31 +360,23 @@
         if (orbitTimer) { clearInterval(orbitTimer); orbitTimer = null; }
       } else {
         layoutSwitchBtn.textContent = "切至網格";
-        updateOrbitLayout();
-        if (isAutoOrbit && sectorsData.length > 1) {
-          if (orbitTimer) clearInterval(orbitTimer);
-          orbitTimer = setInterval(() => { if (viewMode === "orbit" && isAutoOrbit) nextCard(); }, 3600);
-        }
+        currentPos = activeIndex;
+        updateOrbitLayout(true);
+        startAutoTimer();
       }
     }
 
-    function nextCard() { if (sectorsData.length) { activeIndex = (activeIndex + 1) % sectorsData.length; updateOrbitLayout(); } }
-    function prevCard() { if (sectorsData.length) { activeIndex = (activeIndex - 1 + sectorsData.length) % sectorsData.length; updateOrbitLayout(); } }
+    function nextCard() { if (sectorsData.length) { currentPos = Math.round(currentPos) + 1; updateOrbitLayout(true); } }
+    function prevCard() { if (sectorsData.length) { currentPos = Math.round(currentPos) - 1; updateOrbitLayout(true); } }
 
     function updateClock() {
       const now = new Date();
-      const h = now.getHours();
-      const m = now.getMinutes();
-      const s = now.getSeconds();
+      const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
       document.getElementById("clockText").textContent =
         String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-
-      const secDeg = s * 6;
-      const minDeg = m * 6 + s * 0.1;
-      const hourDeg = (h % 12) * 30 + m * 0.5;
-      document.getElementById("secHand").setAttribute("transform", "rotate(" + secDeg + " 18 18)");
-      document.getElementById("minHand").setAttribute("transform", "rotate(" + minDeg + " 18 18)");
-      document.getElementById("hourHand").setAttribute("transform", "rotate(" + hourDeg + " 18 18)");
+      document.getElementById("secHand").setAttribute("transform", "rotate(" + (s * 6) + " 18 18)");
+      document.getElementById("minHand").setAttribute("transform", "rotate(" + (m * 6 + s * 0.1) + " 18 18)");
+      document.getElementById("hourHand").setAttribute("transform", "rotate(" + ((h % 12) * 30 + m * 0.5) + " 18 18)");
     }
 
     layoutSwitchBtn.addEventListener("click", () => setViewMode(viewMode === "grid" ? "orbit" : "grid"));
@@ -349,4 +400,4 @@
   </script>
 </body>
 </html>
-<!-- ==================== [6/6] 動態圓形時鐘指針、軌道座標與切換控制 JS 結束 ==================== -->
+<!-- ==================== [6/6] 動態圓形時鐘、手指跟隨軌道與切換控制 JS 結束 ==================== -->
