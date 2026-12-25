@@ -116,7 +116,10 @@
       border: 1px solid rgba(34, 211, 238, 0.35); display: flex; align-items: center; justify-content: center;
       font-size: 17px; font-weight: 700; color: var(--cyan-glow); box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.12); overflow: hidden;
     }
-    .icon-box img { width: 38px; height: 38px; object-fit: contain; border-radius: 8px; }
+    .icon-box img {
+      width: 38px; height: 38px; object-fit: contain; border-radius: 8px;
+      pointer-events: none; -webkit-user-drag: none;
+    }
     .card-title { font-size: 18px; font-weight: 700; color: #ffffff; }
     .card-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; font-family: monospace; }
     .enter-btn {
@@ -190,6 +193,7 @@
 <!-- ==================== [5/6] 讀取 SERVER_DATA、渲染卡片與防止雙擊縮放 JS ==================== -->
   <script>
     document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener("dragstart", function (e) { e.preventDefault(); }, { passive: false });
     let lastTouchEnd = 0;
     document.addEventListener("touchend", function (e) {
       const now = Date.now();
@@ -234,7 +238,7 @@
         const card = document.createElement("div");
         card.className = "sector-card";
         const iconHtml = item.iconPath
-          ? '<img src="' + item.iconPath + '" alt="' + item.name + '" onerror="this.parentNode.textContent=\'' + item.fallbackIcon + '\'" />'
+          ? '<img src="' + item.iconPath + '" alt="' + item.name + '" draggable="false" onerror="this.parentNode.textContent=\'' + item.fallbackIcon + '\'" />'
           : item.fallbackIcon;
 
         card.innerHTML =
@@ -263,6 +267,7 @@
     }
   </script>
 <!-- ==================== [5/6] 讀取 SERVER_DATA、渲染卡片與防止雙擊縮放 JS 結束 ==================== -->
+
 
 <!-- ==================== [6/6] 動態圓形時鐘、手指跟隨軌道與切換控制 JS ==================== -->
   <script>
