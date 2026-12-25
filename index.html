@@ -1,11 +1,11 @@
-/*===========================================================第1段==============================================*/
-
+/*==================== [1/6] HTML 標頭與基礎樣式 ====================*/
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>APPLE // SPATIAL OS</title>
+  <script src="folders.js"></script>
   <style>
     :root {
       --bg-dark: #070b14;
@@ -38,9 +38,10 @@
     }
     .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #e2e8f0; }
     .brand-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--cyan-glow); box-shadow: 0 0 10px var(--cyan-glow); }
-/*===========================================================第1段完============================================*/
 
-/*===========================================================第2段==============================================*/
+/*==================== [1/6] HTML 標頭與基礎樣式 結束 ===================*/
+
+/*==================== [2/6] 網格模式 CSS 樣式 ====================*/
     .status-group { display: flex; align-items: center; gap: 14px; }
     .pill-badge {
       display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
@@ -57,13 +58,13 @@
     .stage { width: 100%; min-height: 100vh; position: relative; display: flex; align-items: center; justify-content: center; }
     body.mode-grid .stage { display: block; padding: 96px 40px 80px; }
     body.mode-grid .cards-wrapper {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 24px; max-width: 1360px; margin: 0 auto;
     }
     body.mode-grid .sector-card {
       position: relative !important; left: auto !important; top: auto !important;
       transform: none !important; opacity: 1 !important; filter: none !important;
-      width: 100%; min-height: 280px; border-radius: 20px; background: var(--card-bg);
+      width: 100%; min-height: 270px; border-radius: 20px; background: var(--card-bg);
       border: 1px solid var(--card-border); padding: 26px 24px;
       display: flex; flex-direction: column; justify-content: space-between;
       align-items: center; text-align: center; backdrop-filter: blur(14px);
@@ -73,9 +74,9 @@
       transform: translateY(-5px) !important; border-color: var(--cyan-glow);
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(34, 211, 238, 0.2);
     }
-/*===========================================================第2段完============================================*/
+/*==================== [2/6] 網格模式 CSS 樣式 結束 ====================*/
 
-/*===========================================================第3段==============================================*/
+/*==================== [3/6] 軌道模式與卡片內部 CSS 樣式 ====================*/
     body.mode-orbit .cards-wrapper {
       position: relative; width: 100%; height: 100vh;
       display: flex; align-items: center; justify-content: center; perspective: 1200px;
@@ -97,9 +98,11 @@
       width: 78px; height: 78px; border-radius: 20px; background: rgba(30, 41, 59, 0.75);
       border: 1px solid rgba(34, 211, 238, 0.35); display: flex; align-items: center; justify-content: center;
       font-size: 20px; font-weight: 700; color: var(--cyan-glow); box-shadow: inset 0 0 18px rgba(34, 211, 238, 0.12);
+      overflow: hidden;
     }
+    .icon-box img { width: 48px; height: 48px; object-fit: contain; border-radius: 10px; }
     .card-title { font-size: 22px; font-weight: 700; letter-spacing: 0.5px; color: #ffffff; }
-    .card-desc { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .card-desc { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-family: monospace; }
     .enter-btn {
       width: 100%; padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.25);
       background: rgba(30, 41, 59, 0.65); color: #e2e8f0; font-size: 13px; font-weight: 600; transition: all 0.2s ease;
@@ -109,9 +112,9 @@
       background: var(--cyan-glow); border-color: var(--cyan-glow); color: #041019;
       box-shadow: 0 0 18px rgba(34, 211, 238, 0.5);
     }
-/*===========================================================第3段完============================================*/
+/*==================== [3/6] 軌道模式與卡片內部 CSS 樣式 結束 ====================*/
 
-/*===========================================================第4段==============================================*/
+/*==================== [4/6] 軌道控制列樣式與 HTML 主體結構 ====================*/
     .nav-arrow {
       position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px;
       border-radius: 50%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.3);
@@ -145,7 +148,7 @@
     <div class="brand"><span class="brand-dot"></span><span>APPLE // SPATIAL OS</span></div>
     <div class="status-group">
       <div class="pill-badge"><span>Taipei</span><span id="clockText">00:00:00</span></div>
-      <div class="pill-badge" id="counterText">01 / 05</div>
+      <div class="pill-badge" id="counterText">00 / 00</div>
       <button type="button" class="layout-switch-btn" id="layoutSwitchBtn">排版：網格模式（切至軌道）</button>
     </div>
   </header>
@@ -156,20 +159,26 @@
     <div class="dock-pill"><div class="dots-group" id="dotsGroup"></div><button type="button" class="orbit-status-pill" id="autoOrbitBtn">ORBIT: ON</button></div>
     <div class="hint-text">點擊任意卡片直接進入 · 左右滑動或兩側按鈕切換</div>
   </footer>
+/*==================== [4/6] 軌道控制列樣式與 HTML 主體結構 結束 ====================*/
 
 
-/*===========================================================第4段完============================================*/
-
-
-/*===========================================================第5段==============================================*/
+/*==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS ====================*/
   <script>
-    const sectorsData = [
-      { id: "SECTOR 01", icon: "3D", title: "3D", desc: "空間視覺與模型工作區", url: "#3d" },
-      { id: "SECTOR 02", icon: "DIR", title: "517", desc: "檔案目錄與資料索引", url: "#517" },
-      { id: "SECTOR 03", icon: "SYS", title: "CORE", desc: "系統監控與硬體狀態", url: "#core" },
-      { id: "SECTOR 04", icon: "APP", title: "LAB", desc: "實驗性工具與模擬模組", url: "#lab" },
-      { id: "SECTOR 05", icon: "OS", title: "win11", desc: "虛擬桌面環境入口", url: "#win11" }
-    ];
+    const rawData = Array.isArray(window.SERVER_DATA) ? window.SERVER_DATA : [];
+    const sectorsData = rawData.map((item, idx) => {
+      const folderName = item.name || "DIR";
+      const entryFile = item.entry || "index.html";
+      const targetUrl = folderName + "/" + entryFile;
+      const iconPath = item.icon ? (folderName + "/" + item.icon) : "";
+      return {
+        sector: "SECTOR " + String(idx + 1).padStart(2, "0"),
+        name: folderName,
+        iconPath: iconPath,
+        fallbackIcon: folderName.toUpperCase().slice(0, 4),
+        entry: entryFile,
+        url: targetUrl
+      };
+    });
 
     let viewMode = "grid";
     let activeIndex = 0;
@@ -188,11 +197,14 @@
       sectorsData.forEach((item, index) => {
         const card = document.createElement("div");
         card.className = "sector-card";
-        card.dataset.index = index;
+        const iconHtml = item.iconPath
+          ? '<img src="' + item.iconPath + '" alt="' + item.name + '" onerror="this.parentNode.textContent=\'' + item.fallbackIcon + '\'" />'
+          : item.fallbackIcon;
+
         card.innerHTML =
-          '<div class="sector-tag">' + item.id + '</div>' +
-          '<div class="icon-box">' + item.icon + '</div>' +
-          '<div><div class="card-title">' + item.title + '</div><div class="card-desc">' + item.desc + '</div></div>' +
+          '<div class="sector-tag">' + item.sector + '</div>' +
+          '<div class="icon-box">' + iconHtml + '</div>' +
+          '<div><div class="card-title">' + item.name + '</div><div class="card-desc">' + item.entry + '</div></div>' +
           '<div class="enter-btn">直接進入 →</div>';
 
         card.addEventListener("click", () => {
@@ -209,15 +221,17 @@
         dot.className = "dot";
         dotsGroup.appendChild(dot);
       });
+      counterText.textContent = (sectorsData.length > 0 ? "01" : "00") + " / " + String(sectorsData.length).padStart(2, "0");
     }
+/*==================== [5/6] 讀取 SERVER_DATA 與渲染卡片 JS 結束 ====================*/
 
-/*===========================================================第5段完============================================*/
-
-/*===========================================================第6段==============================================*/
+/*==================== [6/6] 軌道座標計算與模式切換控制 JS ====================*/
     function updateOrbitLayout() {
       const cards = document.querySelectorAll(".sector-card");
       const dots = document.querySelectorAll(".dot");
       const total = cards.length;
+      if (total === 0) return;
+
       counterText.textContent = String(activeIndex + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0");
       dots.forEach((dot, idx) => dot.classList.toggle("active", idx === activeIndex));
       if (viewMode !== "orbit") return;
@@ -251,15 +265,15 @@
       } else {
         layoutSwitchBtn.textContent = "排版：軌道模式（切至網格）";
         updateOrbitLayout();
-        if (isAutoOrbit) {
+        if (isAutoOrbit && sectorsData.length > 1) {
           if (orbitTimer) clearInterval(orbitTimer);
           orbitTimer = setInterval(() => { if (viewMode === "orbit" && isAutoOrbit) nextCard(); }, 3600);
         }
       }
     }
 
-    function nextCard() { activeIndex = (activeIndex + 1) % sectorsData.length; updateOrbitLayout(); }
-    function prevCard() { activeIndex = (activeIndex - 1 + sectorsData.length) % sectorsData.length; updateOrbitLayout(); }
+    function nextCard() { if (sectorsData.length) { activeIndex = (activeIndex + 1) % sectorsData.length; updateOrbitLayout(); } }
+    function prevCard() { if (sectorsData.length) { activeIndex = (activeIndex - 1 + sectorsData.length) % sectorsData.length; updateOrbitLayout(); } }
     function updateClock() { document.getElementById("clockText").textContent = new Date().toTimeString().split(" ")[0]; }
 
     layoutSwitchBtn.addEventListener("click", () => setViewMode(viewMode === "grid" ? "orbit" : "grid"));
@@ -283,6 +297,5 @@
   </script>
 </body>
 </html>
-
-/*===========================================================第6段完============================================*/
+/*==================== [6/6] 軌道座標計算與模式切換控制 JS 結束 ====================*/
 
