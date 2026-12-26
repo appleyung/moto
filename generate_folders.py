@@ -3,8 +3,9 @@ import json, pathlib
 exts = {'.svg', '.png', '.webp', '.jpg', '.jpeg', '.ico'}
 res = []
 root_dir = pathlib.Path('.')
+ignore_dirs = {'assets', 'icons'}  # 排除純放資源嘅資料夾，唔當佢哋係網頁項目
 
-for d in sorted([p for p in root_dir.iterdir() if p.is_dir() and not p.name.startswith('.')]):
+for d in sorted([p for p in root_dir.iterdir() if p.is_dir() and not p.name.startswith('.') and p.name not in ignore_dirs]):
     candidates = []
     for f in d.iterdir():
         if f.is_file() and f.suffix.lower() in exts:
@@ -36,8 +37,19 @@ for d in sorted([p for p in root_dir.iterdir() if p.is_dir() and not p.name.star
 
     res.append({'name': d.name, 'icon': icon, 'entry': entry})
 
-pathlib.Path('folders.js').write_text(
-    'window.SERVER_DATA = ' + json.dumps(res, ensure_ascii=False, separators=(',', ':')) + ';',
-    encoding='utf-8'
+# 同時掃描 icons/ 同 assets/icons/ 內所有圖案檔
+assets_icons = []
+for rel_dir in ('icons', 'assets/icons'):
+    icons_dir = root_dir / rel_dir
+    if icons_dir.is_dir():
+        for f in sorted(icons_dir.iterdir()):
+            if f.is_file() and f.suffix.lower() in exts:
+                assets_icons.append(f'{rel_dir}/{f.name}')
+
+output_js = (
+    'window.SERVER_DATA = ' + json.dumps(res, ensure_ascii=False, separators=(',', ':')) + ';\n'
+    'window.ASSETS_ICONS = ' + json.dumps(assets_icons, ensure_ascii=False, separators=(',', ':')) + ';'
 )
-print(f'✅ 掃描完成，共 {len(res)} 個資料夾')
+
+pathlib.Path('folders.js').write_text(output_js, encoding='utf-8')
+print(f'✅ 掃描完成，共 {len(res)} 個資料夾，{len(assets_icons)} 個圖案')
