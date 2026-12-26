@@ -1,1 +1,2 @@
-window.SERVER_DATA = [{"name":"3D","icon":"","entry":"stl.html"},{"name":"517","icon":"","entry":"price.html"},{"name":"cpu","icon":"","entry":"index.html"},{"name":"pdf","icon":"icons/icon-192.png","entry":"index.html"},{"name":"win11","icon":"","entry":"win11.html"}];
+window.SERVER_DATA = [{"name":"3D","icon":"","entry":"stl.html"},{"name":"517","icon":"","entry":"price.html"},{"name":"cpu","icon":"","entry":"index.html"},{"name":"editor","icon":"","entry":"index.html"},{"name":"pdf","icon":"icons/icon-192.png","entry":"index.html"},{"name":"win11","icon":"","entry":"win11.html"}];
+window.ASSETS_ICONS = [];
