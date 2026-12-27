@@ -1,0 +1,50 @@
+<!-- ======== [1/1] HTML 主頁面結構 ======== -->
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>香港交通本地查詢 PWA</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <header id="app-header" class="app-header">九巴 KMB 交通查詢</header>
+  <main class="container">
+    <section class="card security-bar">
+      <label class="switch-label">
+        <input type="checkbox" id="allow-fetch-toggle">
+        <span>允許即時政府 API 連線 (預設關閉)</span>
+      </label>
+    </section>
+    <nav class="tabs" id="op-tabs">
+      <button class="tab-btn active" data-op="KMB">九巴</button>
+      <button class="tab-btn" data-op="CTB">城巴</button>
+      <button class="tab-btn" data-op="MTR">港鐵巴士</button>
+      <button class="tab-btn" data-op="LOCAL">本地檔</button>
+    </nav>
+    <section class="card" id="control-panel">
+      <div id="online-controls">
+        <input type="text" id="route-input" placeholder="輸入路線 (例: 1A, 968, K51)">
+        <select id="route-select"><option value="">請先開啟連線或載入路線</option></select>
+        <div id="dir-group" class="dir-group"></div>
+        <select id="stop-select" class="hidden"></select>
+      </div>
+      <div id="local-controls" class="hidden">
+        <input type="file" id="local-file-input" accept=".csv,.json">
+        <p class="hint">支援本地匯入政府開放數據 CSV / JSON 檔案</p>
+      </div>
+    </section>
+    <section class="card hidden" id="result-card">
+      <div class="result-header">
+        <strong id="result-title">查詢結果</strong>
+        <button id="refresh-btn" class="btn-small">刷新</button>
+      </div>
+      <div id="result-list"></div>
+    </section>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
+<!-- ======== [1/1] END ======== -->
