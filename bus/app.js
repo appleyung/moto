@@ -10,12 +10,12 @@ const state = {
   nearStops: []
 };
 
-const KMB_HOST = 'data.etabus.gov.hk';
-const RT_HOST = 'rt.data.gov.hk';
+const KMB_HOST = 'data.etabus' + '.gov.hk';
+const RT_HOST = 'rt.data' + '.gov.hk';
 const API = {
-  KMB: `https://${KMB_HOST}/v1/transport/kmb`,
-  CTB: `https://${RT_HOST}/v2/transport/citybus`,
-  MTR: `https://${RT_HOST}/v1/transport/mtr/bus/getSchedule`
+  KMB: 'https://' + KMB_HOST + '/v1/transport/kmb',
+  CTB: 'https://' + RT_HOST + '/v2/transport/citybus',
+  MTR: 'https://' + RT_HOST + '/v1/transport/mtr/bus/getSchedule'
 };
 
 const OP_INFO = {
@@ -43,6 +43,7 @@ function initAppleIcon() {
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 // ======== [1/4] END ========
+
 
 // ======== [2/4] 巴士公司路線與車站 API 讀取函式 ========
 async function ensureKmbStops() {
@@ -234,7 +235,15 @@ async function boot() {
   };
   $('stop-select').onchange = updateRouteEta;
   $('refresh-btn').onclick = () => state.op === 'NEARBY' ? window.pickRadarStop($('nearby-stop-select').selectedIndex) : updateRouteEta();
-  try { await loadRoutes('KMB'); renderRoutes(''); } catch (err) { $('route-select').innerHTML = `<option value="">載入失敗: ${err.message}</option>`; }
+  try {
+    await loadRoutes('KMB');
+    renderRoutes('');
+  } catch (err) {
+    $('route-select').innerHTML = `<option value="">失敗: ${err.message}</option>`;
+    $('result-card').classList.remove('hidden');
+    $('result-title').textContent = '連線診斷資訊';
+    $('result-list').innerHTML = `<p style="font-size:0.85rem;word-break:break-all;">目標網址：${API.KMB}/route/<br>錯誤訊息：${err.message}</p>`;
+  }
 }
 
 boot();
