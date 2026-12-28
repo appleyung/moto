@@ -1,103 +1,173 @@
-// ======== [1/3] 狀態管理、安全連線開關與手機 SVG 圖示轉檔 ========
+// ======== [1/4] 全域狀態、API 端點定義與 SVG 手機圖示 ========
 const state = {
-  allowFetch: false,
+  allowFetch: true,
   op: 'KMB',
   routes: [],
-  kmbStops: null,
+  kmbStopsList: [],
+  kmbStopsMap: {},
   ctbStops: {},
   mtrStops: [],
-  timer: null
+  map: null,
+  markers: []
+};
+
+const API = {
+  KMB: 'https://etabus.gov.hk',
+  CTB: 'https://data.gov.hk',
+  MTR: 'https://data.gov.hk'
 };
 
 const OP_INFO = {
   KMB: { title: '九巴 KMB 交通查詢', color: '#e31937' },
+  NEARBY: { title: '附近巴士站地圖 (KMB)', color: '#059669' },
   CTB: { title: '城巴 CTB 交通查詢', color: '#d97706' },
-  MTR: { title: '港鐵巴士 交通查詢', color: '#1d4ed8' },
-  LOCAL: { title: '本地 CSV/JSON 分析', color: '#059669' }
+  MTR: { title: '港鐵巴士 交通查詢', color: '#1d4ed8' }
 };
 
 function safeFetch(url, opt = {}) {
-  if (!state.allowFetch) return Promise.reject(new Error('連線已鎖定'));
+  if (!state.allowFetch) return Promise.reject(new Error('已關閉連線'));
   return fetch(url, opt);
 }
 
-function initAppleTouchIcon() {
-  const svg = `<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e31937"/><rect x="22" y="18" width="56" height="54" rx="10" fill="#ffffff"/><rect x="28" y="26" width="44" height="22" rx="4" fill="#1f2937"/><circle cx="34" cy="61" r="5" fill="#1f2937"/><circle cx="66" cy="61" r="5" fill="#1f2937"/><rect x="29" y="72" width="10" height="9" rx="2" fill="#ffffff"/><rect x="61" y="72" width="10" height="9" rx="2" fill="#ffffff"/></svg>`;
+function initAppleIcon() {
+  const svg = `<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e31937"/><rect x="22" y="18" width="56" height="54" rx="10" fill="#fff"/><rect x="28" y="26" width="44" height="22" rx="4" fill="#1f2937"/><circle cx="34" cy="61" r="5" fill="#1f2937"/><circle cx="66" cy="61" r="5" fill="#1f2937"/><rect x="29" y="72" width="10" height="9" rx="2" fill="#fff"/><rect x="61" y="72" width="10" height="9" rx="2" fill="#fff"/></svg>`;
   const img = new Image();
   img.onload = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 180;
-    canvas.height = 180;
-    canvas.getContext('2d').drawImage(img, 0, 0);
+    const c = document.createElement('canvas');
+    c.width = 180; c.height = 180;
+    c.getContext('2d').drawImage(img, 0, 0);
     const link = document.getElementById('apple-icon');
-    if (link) link.href = canvas.toDataURL('image/png');
+    if (link) link.href = c.toDataURL('image/png');
   };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
-// ======== [1/3] END ========
+// ======== [1/4] END ========
 
-// ======== [2/3] 巴士 API 數據抓取與本地檔案解析函式 ========
-async function loadRoutesByOp(op) {
-  if (op === 'KMB') {
-    const res = await safeFetch('https://etabus.gov.hk');
+// ======== [2/4] 巴士公司路線與車站 API 讀取函式 ========
+async function ensureKmbStops() {
+  if (state.kmbStopsList.length > 0) return;
+  const res = await safeFetch(`${API.KMB}/stop`);
+  state.kmbStopsList = (await res.json()).data || [];
+  state.kmbStopsList.forEach(s => { state.kmbStopsMap[s.stop] = s.name_tc; });
+}
+
+async function loadRoutes(op) {
+  if (op === 'KMB' || op === 'NEARBY') {
+    const res = await safeFetch(`${API.KMB}/route/`);
     state.routes = (await res.json()).data || [];
-    if (!state.kmbStops) {
-      const sRes = await safeFetch('https://etabus.gov.hk');
-      state.kmbStops = {};
-      ((await sRes.json()).data || []).forEach(s => { state.kmbStops[s.stop] = s.name_tc; });
-    }
+    await ensureKmbStops();
   } else if (op === 'CTB') {
-    const res = await safeFetch('https://data.gov.hk');
+    const res = await safeFetch(`${API.CTB}/route/ctb`);
     state.routes = (await res.json()).data || [];
   } else if (op === 'MTR') {
     const list = ['506','K12','K14','K17','K18','K51','K51A','K52','K52A','K53','K54','K58','K65','K66','K68','K73','K74','K75A','K76'];
-    state.routes = list.map(r => ({ route: r, orig_tc: '港鐵接駁巴士', dest_tc: '' }));
+    state.routes = list.map(r => ({ route: r, orig_tc: '港鐵巴士', dest_tc: '' }));
   }
 }
 
-async function fetchStopsData(route, dirVal) {
+async function fetchStops(route, dirVal) {
   if (state.op === 'KMB') {
     const dir = dirVal === 'O' ? 'outbound' : 'inbound';
-    const res = await safeFetch(`https://etabus.gov.hk{route}/${dir}/1`);
-    return ((await res.json()).data || []).map(s => ({ id: s.stop, name: `${s.seq}. ${state.kmbStops[s.stop] || s.stop}` }));
+    const res = await safeFetch(`${API.KMB}/route-stop/${route}/${dir}/1`);
+    return ((await res.json()).data || []).map(s => ({ id: s.stop, name: `${s.seq}. ${state.kmbStopsMap[s.stop] || s.stop}` }));
   }
   if (state.op === 'CTB') {
-    const res = await safeFetch(`https://data.gov.hk{route}/${dirVal}`);
+    const res = await safeFetch(`${API.CTB}/route-stop/ctb/${route}/${dirVal}`);
     const list = (await res.json()).data || [];
     return Promise.all(list.map(async s => {
       if (!state.ctbStops[s.stop]) {
-        const sr = await safeFetch(`https://data.gov.hk{s.stop}`);
+        const sr = await safeFetch(`${API.CTB}/stop/${s.stop}`);
         const sj = await sr.json();
         state.ctbStops[s.stop] = sj.data ? sj.data.name_tc : s.stop;
       }
       return { id: s.stop, name: `${s.seq}. ${state.ctbStops[s.stop]}` };
     }));
   }
-  const res = await safeFetch('https://data.gov.hk', {
+  const res = await safeFetch(API.MTR, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ language: 'zh', routeName: route })
   });
   state.mtrStops = (await res.json()).busStop || [];
   return state.mtrStops.map((s, i) => ({ id: s.busStopId, name: `${i + 1}. 站點 ${s.busStopId}` }));
 }
-// ======== [2/3] END ========
+// ======== [2/4] END ========
 
+// ======== [3/4] 附近巴士站地圖與 GPS 距離計算模組 ========
+function calcDist(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
-// ======== [3/3] 到站時間更新與 DOM 互動事件綁定 ========
+function initMap(lat = 22.2849, lng = 114.2165) {
+  if (typeof L === 'undefined') return;
+  if (!state.map) {
+    state.map = L.map('map').setView([lat, lng], 16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(state.map);
+    state.map.on('click', e => findNearbyStops(e.latlng.lat, e.latlng.lng));
+  } else {
+    state.map.setView([lat, lng], 16);
+  }
+  setTimeout(() => state.map.invalidateSize(), 200);
+}
+
+async function findNearbyStops(lat, lng) {
+  await ensureKmbStops();
+  initMap(lat, lng);
+  state.markers.forEach(m => state.map.removeLayer(m));
+  state.markers = [];
+  if (state.map) {
+    state.markers.push(L.circleMarker([lat, lng], { radius: 8, color: '#2563eb', fillOpacity: 0.9 }).addTo(state.map).bindPopup('你所在位置'));
+  }
+  const near = state.kmbStopsList
+    .map(s => ({ ...s, dist: Math.round(calcDist(lat, lng, parseFloat(s.lat), parseFloat(s.long))) }))
+    .filter(s => s.dist <= 350)
+    .sort((a, b) => a.dist - b.dist);
+  const sel = document.getElementById('nearby-stop-select');
+  sel.classList.remove('hidden');
+  if (near.length === 0) {
+    sel.innerHTML = '<option value="">350米內無九巴站，請點擊地圖其他位置</option>';
+    return;
+  }
+  sel.innerHTML = near.map(s => `<option value="${s.stop}">${s.name_tc} (${s.dist}米)</option>`).join('');
+  near.forEach(s => {
+    if (!state.map) return;
+    const mk = L.marker([parseFloat(s.lat), parseFloat(s.long)]).addTo(state.map).bindPopup(`${s.name_tc} (${s.dist}米)`);
+    mk.on('click', () => { sel.value = s.stop; loadStopAllEta(s.stop, s.name_tc); });
+    state.markers.push(mk);
+  });
+  loadStopAllEta(near[0].stop, near[0].name_tc);
+}
+// ======== [3/4] END ========
+
+// ======== [4/4] 實時到站渲染與事件初始化 ========
 const $ = id => document.getElementById(id);
 
-async function updateEtaDisplay() {
-  const route = $('route-select').value;
-  const dir = $('dir-select').value;
-  const stopId = $('stop-select').value;
-  if (!route || !stopId) return;
+async function loadStopAllEta(stopId, stopTitle) {
   $('result-card').classList.remove('hidden');
+  $('result-title').textContent = `${stopTitle} - 經過路線`;
+  const res = await safeFetch(`${API.KMB}/stop-eta/${stopId}`);
+  const list = ((await res.json()).data || []).filter(x => x.eta);
+  const now = Date.now();
+  $('result-list').innerHTML = list.slice(0, 12).map(x => {
+    const mins = Math.max(0, Math.round((new Date(x.eta) - now) / 60000));
+    return `<div style="padding:8px 0;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;"><span><strong>${x.route}</strong> 往 ${x.dest_tc}</span><strong style="color:#e31937;">${mins === 0 ? '即將抵達' : mins + ' 分鐘'}</strong></div>`;
+  }).join('') || '<p style="color:#6b7280;padding:8px 0;">此站暫無即將到站班次</p>';
+}
+
+async function updateRouteEta() {
+  const rt = $('route-select').value, dir = $('dir-select').value, stopId = $('stop-select').value;
+  if (!rt || !stopId) return;
+  $('result-card').classList.remove('hidden');
+  $('result-title').textContent = `${rt} 實時到站`;
   let items = [];
   if (state.op === 'KMB') {
-    const r = await safeFetch(`https://etabus.gov.hk{stopId}/${route}/1`);
+    const r = await safeFetch(`${API.KMB}/eta/${stopId}/${rt}/1`);
     items = ((await r.json()).data || []).filter(x => x.dir === dir && x.eta).map(x => ({ t: x.eta, r: x.rmk_tc }));
   } else if (state.op === 'CTB') {
-    const r = await safeFetch(`https://data.gov.hk{stopId}/${route}`);
+    const r = await safeFetch(`${API.CTB}/eta/ctb/${stopId}/${rt}`);
     const tgt = dir === 'outbound' ? 'O' : 'I';
     items = ((await r.json()).data || []).filter(x => x.dir === tgt && x.eta).map(x => ({ t: x.eta, r: x.rmk_tc }));
   } else if (state.op === 'MTR') {
@@ -111,11 +181,16 @@ async function updateEtaDisplay() {
   }).join('') || '<p style="color:#6b7280;padding:8px 0;">暫無班次資料</p>';
 }
 
-function bindEvents() {
-  initAppleTouchIcon();
+function renderRoutes(kw) {
+  const uniq = [...new Set(state.routes.filter(r => r.route.includes(kw)).map(r => r.route))];
+  $('route-select').innerHTML = `<option value="">-- 選擇路線 (${uniq.length}) --</option>` + uniq.map(r => `<option value="${r}">${r}</option>`).join('');
+}
+
+async function initApp() {
+  initAppleIcon();
   $('fetch-toggle').onchange = async e => {
     state.allowFetch = e.target.checked;
-    if (state.allowFetch && state.op !== 'LOCAL') { await loadRoutesByOp(state.op); renderRoutes(''); }
+    if (state.allowFetch) { await loadRoutes(state.op); renderRoutes(''); }
   };
   $('op-tabs').onclick = async e => {
     if (!e.target.dataset.op) return;
@@ -123,50 +198,47 @@ function bindEvents() {
     document.documentElement.style.setProperty('--theme', OP_INFO[state.op].color);
     $('header-title').textContent = OP_INFO[state.op].title;
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.op === state.op));
-    $('online-box').classList.toggle('hidden', state.op === 'LOCAL');
-    $('local-box').classList.toggle('hidden', state.op !== 'LOCAL');
-    if (state.allowFetch && state.op !== 'LOCAL') { await loadRoutesByOp(state.op); renderRoutes(''); }
+    $('search-box').classList.toggle('hidden', state.op === 'NEARBY');
+    $('nearby-box').classList.toggle('hidden', state.op !== 'NEARBY');
+    $('result-card').classList.add('hidden');
+    if (state.op === 'NEARBY') { initMap(); $('locate-btn').click(); }
+    else if (state.allowFetch) { await loadRoutes(state.op); renderRoutes(''); }
   };
+  $('locate-btn').onclick = () => {
+    $('geo-status').textContent = '正在取得 GPS 位置...';
+    navigator.geolocation.getCurrentPosition(
+      p => { $('geo-status').textContent = '已定位！點擊地圖標記或下拉選單查看站點'; findNearbyStops(p.coords.latitude, p.coords.longitude); },
+      () => { $('geo-status').textContent = '無法取得 GPS，已顯示預設位置（可點擊地圖任意處）'; findNearbyStops(22.2849, 114.2165); }
+    );
+  };
+  $('nearby-stop-select').onchange = e => loadStopAllEta(e.target.value, e.target.options[e.target.selectedIndex].text);
   $('route-input').oninput = e => renderRoutes(e.target.value.trim().toUpperCase());
-  $('route-select').onchange = onRoutePicked;
-  $('dir-select').onchange = onDirPicked;
-  $('stop-select').onchange = updateEtaDisplay;
-  $('refresh-btn').onclick = updateEtaDisplay;
-  $('file-input').onchange = e => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const rd = new FileReader();
-    rd.onload = ev => { $('result-card').classList.remove('hidden'); $('result-list').innerHTML = `<pre style="font-size:0.8rem;overflow:auto;">${ev.target.result.slice(0, 1500)}</pre>`; };
-    rd.readAsText(f);
+  $('route-select').onchange = async () => {
+    const rt = $('route-select').value;
+    if (!rt) return;
+    const dirEl = $('dir-select');
+    dirEl.classList.remove('hidden');
+    if (state.op === 'KMB') {
+      dirEl.innerHTML = state.routes.filter(r => r.route === rt && r.service_type === '1').map(r => `<option value="${r.bound}">往 ${r.dest_tc}</option>`).join('');
+    } else if (state.op === 'CTB') {
+      const info = state.routes.find(r => r.route === rt);
+      dirEl.innerHTML = `<option value="outbound">往 ${info.dest_tc}</option><option value="inbound">往 ${info.orig_tc}</option>`;
+    } else { dirEl.classList.add('hidden'); }
+    const stops = await fetchStops(rt, dirEl.value);
+    $('stop-select').classList.remove('hidden');
+    $('stop-select').innerHTML = stops.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    updateRouteEta();
   };
+  $('dir-select').onchange = async () => {
+    const stops = await fetchStops($('route-select').value, $('dir-select').value);
+    $('stop-select').innerHTML = stops.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    updateRouteEta();
+  };
+  $('stop-select').onchange = updateRouteEta;
+  $('refresh-btn').onclick = () => state.op === 'NEARBY' ? $('nearby-stop-select').onchange({ target: $('nearby-stop-select') }) : updateRouteEta();
+  await loadRoutes('KMB');
+  renderRoutes('');
 }
 
-function renderRoutes(kw) {
-  const uniq = [...new Set(state.routes.filter(r => r.route.includes(kw)).map(r => r.route))];
-  $('route-select').innerHTML = `<option value="">-- 選擇路線 (${uniq.length}) --</option>` + uniq.map(r => `<option value="${r}">${r}</option>`).join('');
-}
-
-async function onRoutePicked() {
-  const rt = $('route-select').value;
-  if (!rt) return;
-  const dirEl = $('dir-select');
-  dirEl.classList.remove('hidden');
-  if (state.op === 'KMB') {
-    const ms = state.routes.filter(r => r.route === rt && r.service_type === '1');
-    dirEl.innerHTML = ms.map(r => `<option value="${r.bound}">往 ${r.dest_tc}</option>`).join('');
-  } else if (state.op === 'CTB') {
-    const info = state.routes.find(r => r.route === rt);
-    dirEl.innerHTML = `<option value="outbound">往 ${info.dest_tc}</option><option value="inbound">往 ${info.orig_tc}</option>`;
-  } else { dirEl.classList.add('hidden'); }
-  await onDirPicked();
-}
-
-async function onDirPicked() {
-  const stops = await fetchStopsData($('route-select').value, $('dir-select').value);
-  $('stop-select').classList.remove('hidden');
-  $('stop-select').innerHTML = stops.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-  updateEtaDisplay();
-}
-
-bindEvents();
-// ======== [3/3] END ========
+initApp();
+// ======== [4/4] END ========
