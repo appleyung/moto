@@ -1,4 +1,4 @@
-// ======== [1/4] 全域狀態、防截斷政府 API 端點與 SVG 圖示 ========
+// ======== [1/4] 全域狀態、防空回應 JSON 抓取與 SVG 圖示 ========
 const state = {
   allowFetch: true,
   op: 'KMB',
@@ -25,17 +25,18 @@ const OP_INFO = {
   MTR: { title: '港鐵巴士 交通查詢', color: '#1d4ed8' }
 };
 
-async function safeFetch(url, opt = {}, retries = 2) {
+async function safeFetch(url, opt = {}, retries = 3) {
   if (!state.allowFetch) throw new Error('已關閉連線');
-  const finalOpt = { mode: 'cors', cache: 'no-store', credentials: 'omit', ...opt };
   for (let i = 0; i <= retries; i++) {
     try {
-      const res = await fetch(url, finalOpt);
+      const res = await fetch(url, opt);
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res;
+      const text = await res.text();
+      if (!text || text.trim() === '') throw new Error('伺服器回傳空白內容');
+      return { json: async () => JSON.parse(text) };
     } catch (err) {
       if (i === retries) throw err;
-      await new Promise(r => setTimeout(r, 400));
+      await new Promise(r => setTimeout(r, 500));
     }
   }
 }
@@ -53,8 +54,6 @@ function initAppleIcon() {
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 // ======== [1/4] END ========
-
-
 
 // ======== [2/4] 巴士公司路線與車站 API 讀取函式 ========
 async function ensureKmbStops() {
