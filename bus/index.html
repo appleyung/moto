@@ -1,4 +1,4 @@
-<!-- ======== [1/1] HTML 主頁面、SVG 圖示與附近車站雷達圖 ======== -->
+<!-- ======== [1/1] HTML 主頁面、九巴智能鍵盤與首頁附近巴士 ======== -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -16,13 +16,17 @@
     header { background: var(--theme); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; }
     .wrap { max-width: 460px; margin: 0 auto; padding: 12px; }
     .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
-    .tab { padding: 10px 4px; border: 2px solid transparent; border-radius: 8px; background: var(--card); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .tab { padding: 10px 4px; border: 2px solid transparent; border-radius: 8px; background: var(--card); font-weight: 700; font-size: 0.9rem; cursor: pointer; }
     .tab.active { border-color: var(--theme); color: var(--theme); }
-    input[type="text"], select { width: 100%; padding: 10px; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
-    .btn { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
-    .btn-primary { background: var(--theme); color: #fff; border: none; width: 100%; }
-    .radar-box { display: flex; justify-content: center; margin: 10px 0; }
+    .route-display { display: flex; justify-content: space-between; align-items: center; border: 2px solid var(--theme); border-radius: 10px; padding: 8px 12px; font-size: 1.35rem; font-weight: 800; letter-spacing: 2px; background: #fff; }
+    .kmb-pad { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; margin-top: 10px; }
+    .num-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .alpha-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 175px; overflow-y: auto; }
+    .key-btn { padding: 10px 0; border: 1px solid var(--border); border-radius: 8px; background: #f9fafb; font-weight: 700; font-size: 1rem; cursor: pointer; }
+    .key-btn:disabled { opacity: 0.25; cursor: not-allowed; background: #e5e7eb; }
+    select { width: 100%; padding: 10px; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
+    .btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -32,39 +36,44 @@
     <span id="header-title">九巴 KMB 交通查詢</span>
   </header>
   <main class="wrap">
-    <section class="card">
-      <label style="display:flex;align-items:center;gap:8px;font-size:0.9rem;font-weight:600;">
-        <input type="checkbox" id="fetch-toggle" checked> <span>允許即時政府 API 連線 (預設開啟)</span>
-      </label>
-    </section>
     <nav class="tabs" id="op-tabs">
-      <button class="tab active" data-op="KMB">九巴</button>
-      <button class="tab" data-op="NEARBY">附近車站</button>
-      <button class="tab" data-op="CTB">城巴</button>
+      <button class="tab active" data-op="KMB">九巴 KMB</button>
+      <button class="tab" data-op="CTB">城巴 CTB</button>
       <button class="tab" data-op="MTR">港鐵巴士</button>
     </nav>
-    <section class="card" id="search-box">
-      <input type="text" id="route-input" placeholder="搜尋路線 (例: 1A, 968, K51)">
-      <select id="route-select"><option value="">正在初始化程式...</option></select>
+    <section class="card">
+      <div class="route-display">
+        <span id="typed-route" style="color:#9ca3af;">輸入路線號碼</span>
+        <div>
+          <button id="back-btn" class="btn">⌫ 退格</button>
+          <button id="clear-btn" class="btn">清除</button>
+        </div>
+      </div>
+      <div class="kmb-pad">
+        <div class="num-grid" id="num-pad"></div>
+        <div class="alpha-grid" id="alpha-pad"></div>
+      </div>
       <select id="dir-select" class="hidden"></select>
       <select id="stop-select" class="hidden"></select>
+      <div id="route-eta-box" class="hidden" style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px;"></div>
     </section>
-    <section class="card hidden" id="nearby-box">
-      <button id="locate-btn" class="btn btn-primary">重新定位我附近 350 米內巴士站</button>
-      <p id="geo-status" style="font-size:0.8rem;color:#6b7280;margin-top:6px;text-align:center;">點擊圖中紅點或下方選單查看該站班次</p>
-      <div class="radar-box"><svg id="radar-svg" width="240" height="240" viewBox="-120 -120 240 240" style="background:#f8fafc;border-radius:50%;border:1px solid #cbd5e1;"></svg></div>
-      <select id="nearby-stop-select" class="hidden"></select>
-      <a id="apple-map-link" href="#" target="_blank" style="display:block;text-align:center;margin-top:8px;font-size:0.85rem;color:#059669;font-weight:600;">在 Apple 地圖開啟步行導航 ↗</a>
-    </section>
-    <section class="card hidden" id="result-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong id="result-title">實時到站時間</strong>
-        <button id="refresh-btn" class="btn">刷新</button>
+    <section class="card" id="nearby-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>📍 附近巴士站 (350米內)</strong>
+        <button id="locate-btn" class="btn">重新定位</button>
       </div>
-      <div id="result-list"></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+        <svg id="radar-svg" width="90" height="90" viewBox="-120 -120 240 240" style="flex-shrink:0;background:#f8fafc;border-radius:50%;border:1px solid #cbd5e1;"></svg>
+        <div style="flex:1;">
+          <p id="geo-status" style="font-size:0.8rem;color:#6b7280;">正在定位附近車站...</p>
+          <select id="nearby-stop-select"></select>
+          <a id="apple-map-link" href="#" target="_blank" style="display:inline-block;margin-top:6px;font-size:0.8rem;color:#e31937;font-weight:600;">Apple 地圖步行導航 ↗</a>
+        </div>
+      </div>
+      <div id="nearby-eta-list" style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:6px;"></div>
     </section>
   </main>
-  <script src="app.js?v=20261228"></script>
+  <script src="app.js?v=20261229"></script>
 </body>
 </html>
 <!-- ======== [1/1] END ======== -->
