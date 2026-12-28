@@ -1,82 +1,14 @@
-<!-- ======== [1/1] HTML 雙平台響應式版面、地圖與九巴鍵盤 ======== -->
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html>
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="HK交通">
-  <title>香港交通本地查詢</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e31937'/%3E%3Crect x='22' y='20' width='56' height='52' rx='10' fill='%23fff'/%3E%3Crect x='28' y='28' width='44' height='22' rx='4' fill='%23e31937'/%3E%3Ccircle cx='34' cy='62' r='5' fill='%23e31937'/%3E%3Ccircle cx='66' cy='62' r='5' fill='%23e31937'/%3E%3C/svg%3E">
-  <link rel="apple-touch-icon" id="apple-icon">
-  <link rel="stylesheet" href="https://unpkg.com" crossorigin="">
-  <style>
-    :root { --theme: #e31937; --bg: #f4f5f7; --card: #fff; --border: #e5e7eb; }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
-    html, body { max-width: 100%; overflow-x: hidden; background: var(--bg); color: #1f2937; padding-bottom: env(safe-area-inset-bottom); }
-    header { background: var(--theme); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 1rem; }
-    .wrap { width: 100%; max-width: 402px; margin: 0 auto; padding: 10px; display: grid; grid-template-columns: 1fr; gap: 10px; }
-    @media (min-width: 768px) { .wrap { max-width: 960px; grid-template-columns: 1fr 1fr; align-items: start; } }
-    .card { background: var(--card); border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); width: 100%; }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-    .tab { padding: 8px 4px; border: 2px solid transparent; border-radius: 8px; background: #f9fafb; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
-    .tab.active { border-color: var(--theme); color: var(--theme); background: #fff; }
-    #map { height: 210px; width: 100%; border-radius: 10px; margin: 8px 0; z-index: 1; border: 1px solid var(--border); }
-    .route-display { display: flex; justify-content: space-between; align-items: center; border: 2px solid var(--theme); border-radius: 10px; padding: 6px 10px; font-size: 1.25rem; font-weight: 800; }
-    .kmb-pad { display: grid; grid-template-columns: 3fr 2fr; gap: 6px; margin-top: 8px; }
-    .num-grid, .alpha-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-    .alpha-grid { max-height: 162px; overflow-y: auto; }
-    .key-btn { padding: 9px 0; border: 1px solid var(--border); border-radius: 8px; background: #f9fafb; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
-    .key-btn:disabled { opacity: 0.25; cursor: not-allowed; }
-    .dir-row { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
-    select { width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; background: #fff; }
-    .btn { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
-    .hidden { display: none !important; }
-  </style>
+  <title>正在前往 BUS 系統...</title>
+  <script>
+    var target = "https://" + "appleyung.github.io" + "/hkbus/";
+    location.replace(target);
+  </script>
 </head>
 <body>
-  <header>
-    <svg width="24" height="24" viewBox="0 0 100 100" xmlns="http://w3.org"><rect width="100" height="100" rx="22" fill="#fff" fill-opacity="0.2"/><rect x="22" y="18" width="56" height="54" rx="10" fill="#fff"/><rect x="28" y="26" width="44" height="22" rx="4" fill="#1f2937"/><circle cx="34" cy="61" r="5" fill="#1f2937"/><circle cx="66" cy="61" r="5" fill="#1f2937"/></svg>
-    <span id="header-title">九巴 KMB 交通查詢</span>
-  </header>
-  <main class="wrap">
-    <!-- 上方 / 左側：附近巴士站地圖與實時班次 -->
-    <section class="card" id="nearby-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong>📍 附近巴士站 (350米內)</strong>
-        <button id="locate-btn" class="btn">重新定位</button>
-      </div>
-      <p id="geo-status" style="font-size:0.78rem;color:#6b7280;margin-top:4px;">正在定位中... 可點擊地圖任意街道</p>
-      <div id="map"></div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <select id="nearby-stop-select"></select>
-        <a id="apple-map-link" href="#" target="_blank" class="btn" style="color:#e31937;text-decoration:none;">導航 ↗</a>
-      </div>
-      <div id="nearby-eta-list" style="margin-top:8px;border-top:1px solid #e5e7eb;padding-top:4px;"></div>
-    </section>
-    <!-- 下方 / 右側：營辦商切換與九巴智能鍵盤 -->
-    <section class="card">
-      <nav class="tabs" id="op-tabs">
-        <button class="tab active" data-op="KMB">九巴 KMB</button>
-        <button class="tab" data-op="CTB">城巴 CTB</button>
-        <button class="tab" data-op="MTR">港鐵巴士</button>
-      </nav>
-      <div class="route-display">
-        <span id="typed-route" style="color:#9ca3af;">輸入路線</span>
-        <div><button id="back-btn" class="btn">⌫</button> <button id="clear-btn" class="btn">清除</button></div>
-      </div>
-      <div class="kmb-pad"><div class="num-grid" id="num-pad"></div><div class="alpha-grid" id="alpha-pad"></div></div>
-      <div class="dir-row hidden" id="dir-row">
-        <select id="dir-select"></select>
-        <button id="flip-dir-btn" class="btn" title="調轉方向">⇅ 調轉</button>
-      </div>
-      <select id="stop-select" class="hidden" style="margin-top:8px;"></select>
-      <div id="route-eta-box" class="hidden" style="margin-top:8px;border-top:1px solid #e5e7eb;padding-top:6px;"></div>
-    </section>
-  </main>
-  <script src="https://unpkg.com" crossorigin=""></script>
-  <script src="app.js?v=20261230"></script>
+  <p>正在跳轉至 BUS 系統...</p>
 </body>
 </html>
-<!-- ======== [1/1] END ======== -->
-
