@@ -1,4 +1,4 @@
-// ======== [1/4] 全域狀態、API 端點定義與 SVG 手機圖示 ========
+// ======== [1/4] 全域狀態、完整政府 API 端點與 SVG 圖示 ========
 const state = {
   allowFetch: true,
   op: 'KMB',
@@ -12,9 +12,9 @@ const state = {
 };
 
 const API = {
-  KMB: 'https://etabus.gov.hk',
-  CTB: 'https://data.gov.hk',
-  MTR: 'https://data.gov.hk'
+  KMB: 'https://' + 'data.etabus.gov.hk/v1/transport/kmb',
+  CTB: 'https://' + 'rt.data.gov.hk/v2/transport/citybus',
+  MTR: 'https://' + 'rt.data.gov.hk/v1/transport/mtr/bus/getSchedule'
 };
 
 const OP_INFO = {
@@ -186,7 +186,7 @@ function renderRoutes(kw) {
   $('route-select').innerHTML = `<option value="">-- 選擇路線 (${uniq.length}) --</option>` + uniq.map(r => `<option value="${r}">${r}</option>`).join('');
 }
 
-async function initApp() {
+async function boot() {
   initAppleIcon();
   $('fetch-toggle').onchange = async e => {
     state.allowFetch = e.target.checked;
@@ -236,9 +236,13 @@ async function initApp() {
   };
   $('stop-select').onchange = updateRouteEta;
   $('refresh-btn').onclick = () => state.op === 'NEARBY' ? $('nearby-stop-select').onchange({ target: $('nearby-stop-select') }) : updateRouteEta();
-  await loadRoutes('KMB');
-  renderRoutes('');
+  try {
+    await loadRoutes('KMB');
+    renderRoutes('');
+  } catch (err) {
+    $('route-select').innerHTML = `<option value="">載入失敗: ${err.message}</option>`;
+  }
 }
 
-initApp();
+boot();
 // ======== [4/4] END ========
