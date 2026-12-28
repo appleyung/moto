@@ -1,4 +1,4 @@
-// ======== [1/4] 全域狀態、政府 API 網址與 SVG 圖示 ========
+// ======== [1/4] 全域狀態、防截斷政府 API 端點與 SVG 圖示 ========
 const state = {
   allowFetch: true,
   op: 'KMB',
@@ -7,19 +7,20 @@ const state = {
   kmbStopsMap: {},
   ctbStops: {},
   mtrStops: [],
-  map: null,
-  markers: []
+  nearStops: []
 };
 
+const KMB_HOST = 'data.etabus.gov.hk';
+const RT_HOST = 'rt.data.gov.hk';
 const API = {
-  KMB: 'https://etabus.gov.hk',
-  CTB: 'https://data.gov.hk',
-  MTR: 'https://data.gov.hk'
+  KMB: `https://${KMB_HOST}/v1/transport/kmb`,
+  CTB: `https://${RT_HOST}/v2/transport/citybus`,
+  MTR: `https://${RT_HOST}/v1/transport/mtr/bus/getSchedule`
 };
 
 const OP_INFO = {
   KMB: { title: '九巴 KMB 交通查詢', color: '#e31937' },
-  NEARBY: { title: '附近巴士站地圖 (KMB)', color: '#059669' },
+  NEARBY: { title: '附近巴士站雷達 (KMB)', color: '#059669' },
   CTB: { title: '城巴 CTB 交通查詢', color: '#d97706' },
   MTR: { title: '港鐵巴士 交通查詢', color: '#1d4ed8' }
 };
@@ -30,7 +31,7 @@ function safeFetch(url, opt = {}) {
 }
 
 function initAppleIcon() {
-  const svg = `<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e31937"/><rect x="22" y="18" width="56" height="54" rx="10" fill="#fff"/><rect x="28" y="26" width="44" height="22" rx="4" fill="#1f2937"/><circle cx="34" cy="61" r="5" fill="#1f2937"/><circle cx="66" cy="61" r="5" fill="#1f2937"/><rect x="29" y="72" width="10" height="9" rx="2" fill="#fff"/><rect x="61" y="72" width="10" height="9" rx="2" fill="#fff"/></svg>`;
+  const svg = `<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e31937"/><rect x="22" y="18" width="56" height="54" rx="10" fill="#fff"/><rect x="28" y="26" width="44" height="22" rx="4" fill="#1f2937"/><circle cx="34" cy="61" r="5" fill="#1f2937"/><circle cx="66" cy="61" r="5" fill="#1f2937"/></svg>`;
   const img = new Image();
   img.onload = () => {
     const c = document.createElement('canvas');
@@ -93,7 +94,7 @@ async function fetchStops(route, dirVal) {
 }
 // ======== [2/4] END ========
 
-// ======== [3/4] 附近巴士站地圖與 GPS 距離計算模組 ========
+// ======== [3/4] 附近巴士站 SVG 雷達圖與 GPS 方位計算 ========
 function calcDist(lat1, lon1, lat2, lon2) {
   const rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad;
@@ -102,46 +103,48 @@ function calcDist(lat1, lon1, lat2, lon2) {
   return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function initMap(lat = 22.2849, lng = 114.2165) {
-  if (typeof L === 'undefined') return;
-  if (!state.map) {
-    state.map = L.map('map').setView([lat, lng], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(state.map);
-    state.map.on('click', e => findNearbyStops(e.latlng.lat, e.latlng.lng));
-  } else {
-    state.map.setView([lat, lng], 16);
-  }
-  setTimeout(() => state.map.invalidateSize(), 200);
+function renderRadarSvg(lat, lng, stops) {
+  const svg = document.getElementById('radar-svg');
+  let html = `<circle cx="0" cy="0" r="55" fill="none" stroke="#cbd5e1" stroke-dasharray="4"/>`;
+  html += `<circle cx="0" cy="0" r="110" fill="none" stroke="#cbd5e1"/>`;
+  html += `<text x="0" y="-102" font-size="10" text-anchor="middle" fill="#64748b">北 N</text>`;
+  html += `<circle cx="0" cy="0" r="6" fill="#2563eb"/>`;
+  stops.forEach((s, idx) => {
+    const dy = (parseFloat(s.lat) - lat) * 111000;
+    const dx = (parseFloat(s.long) - lng) * 111000 * Math.cos(lat * Math.PI / 180);
+    const x = Math.max(-105, Math.min(105, (dx / 350) * 110));
+    const y = Math.max(-105, Math.min(105, -(dy / 350) * 110));
+    html += `<g style="cursor:pointer" onclick="pickRadarStop(${idx})"><circle cx="${x}" cy="${y}" r="8" fill="#e31937"/><text x="${x}" y="${y + 3}" font-size="9" text-anchor="middle" fill="#fff">${idx + 1}</text></g>`;
+  });
+  svg.innerHTML = html;
 }
+
+window.pickRadarStop = idx => {
+  const s = state.nearStops[idx];
+  if (!s) return;
+  document.getElementById('nearby-stop-select').value = s.stop;
+  document.getElementById('apple-map-link').href = `https://apple.com{s.lat},${s.long}&dirflg=w`;
+  loadStopAllEta(s.stop, `${idx + 1}. ${s.name_tc}`);
+};
 
 async function findNearbyStops(lat, lng) {
   await ensureKmbStops();
-  initMap(lat, lng);
-  state.markers.forEach(m => state.map.removeLayer(m));
-  state.markers = [];
-  if (state.map) {
-    state.markers.push(L.circleMarker([lat, lng], { radius: 8, color: '#2563eb', fillOpacity: 0.9 }).addTo(state.map).bindPopup('你所在位置'));
-  }
-  const near = state.kmbStopsList
+  state.nearStops = state.kmbStopsList
     .map(s => ({ ...s, dist: Math.round(calcDist(lat, lng, parseFloat(s.lat), parseFloat(s.long))) }))
     .filter(s => s.dist <= 350)
     .sort((a, b) => a.dist - b.dist);
+  renderRadarSvg(lat, lng, state.nearStops);
   const sel = document.getElementById('nearby-stop-select');
   sel.classList.remove('hidden');
-  if (near.length === 0) {
-    sel.innerHTML = '<option value="">350米內無九巴站，請點擊地圖其他位置</option>';
+  if (state.nearStops.length === 0) {
+    sel.innerHTML = '<option value="">350米內無九巴站</option>';
     return;
   }
-  sel.innerHTML = near.map(s => `<option value="${s.stop}">${s.name_tc} (${s.dist}米)</option>`).join('');
-  near.forEach(s => {
-    if (!state.map) return;
-    const mk = L.marker([parseFloat(s.lat), parseFloat(s.long)]).addTo(state.map).bindPopup(`${s.name_tc} (${s.dist}米)`);
-    mk.on('click', () => { sel.value = s.stop; loadStopAllEta(s.stop, s.name_tc); });
-    state.markers.push(mk);
-  });
-  loadStopAllEta(near[0].stop, near[0].name_tc);
+  sel.innerHTML = state.nearStops.map((s, i) => `<option value="${s.stop}">${i + 1}. ${s.name_tc} (${s.dist}米)</option>`).join('');
+  window.pickRadarStop(0);
 }
 // ======== [3/4] END ========
+
 
 // ======== [4/4] 實時到站渲染與事件初始化 ========
 const $ = id => document.getElementById(id);
@@ -189,10 +192,7 @@ function renderRoutes(kw) {
 
 async function boot() {
   initAppleIcon();
-  $('fetch-toggle').onchange = async e => {
-    state.allowFetch = e.target.checked;
-    if (state.allowFetch) { await loadRoutes(state.op); renderRoutes(''); }
-  };
+  $('fetch-toggle').onchange = async e => { state.allowFetch = e.target.checked; if (state.allowFetch) { await loadRoutes(state.op); renderRoutes(''); } };
   $('op-tabs').onclick = async e => {
     if (!e.target.dataset.op) return;
     state.op = e.target.dataset.op;
@@ -202,29 +202,26 @@ async function boot() {
     $('search-box').classList.toggle('hidden', state.op === 'NEARBY');
     $('nearby-box').classList.toggle('hidden', state.op !== 'NEARBY');
     $('result-card').classList.add('hidden');
-    if (state.op === 'NEARBY') { initMap(); $('locate-btn').click(); }
+    if (state.op === 'NEARBY') $('locate-btn').click();
     else if (state.allowFetch) { await loadRoutes(state.op); renderRoutes(''); }
   };
   $('locate-btn').onclick = () => {
     $('geo-status').textContent = '正在取得 GPS 位置...';
     navigator.geolocation.getCurrentPosition(
-      p => { $('geo-status').textContent = '已定位！點擊地圖標記或下拉選單查看站點'; findNearbyStops(p.coords.latitude, p.coords.longitude); },
-      () => { $('geo-status').textContent = '無法取得 GPS，已顯示預設位置（可點擊地圖任意處）'; findNearbyStops(22.2849, 114.2165); }
+      p => { $('geo-status').textContent = '已定位！藍點為你，紅點為附近巴士站'; findNearbyStops(p.coords.latitude, p.coords.longitude); },
+      () => { $('geo-status').textContent = '未授權 GPS，已顯示太古城中心預設位置'; findNearbyStops(22.2862, 114.2175); }
     );
   };
-  $('nearby-stop-select').onchange = e => loadStopAllEta(e.target.value, e.target.options[e.target.selectedIndex].text);
+  $('nearby-stop-select').onchange = e => window.pickRadarStop(e.target.selectedIndex);
   $('route-input').oninput = e => renderRoutes(e.target.value.trim().toUpperCase());
   $('route-select').onchange = async () => {
     const rt = $('route-select').value;
     if (!rt) return;
     const dirEl = $('dir-select');
     dirEl.classList.remove('hidden');
-    if (state.op === 'KMB') {
-      dirEl.innerHTML = state.routes.filter(r => r.route === rt && r.service_type === '1').map(r => `<option value="${r.bound}">往 ${r.dest_tc}</option>`).join('');
-    } else if (state.op === 'CTB') {
-      const info = state.routes.find(r => r.route === rt);
-      dirEl.innerHTML = `<option value="outbound">往 ${info.dest_tc}</option><option value="inbound">往 ${info.orig_tc}</option>`;
-    } else { dirEl.classList.add('hidden'); }
+    if (state.op === 'KMB') dirEl.innerHTML = state.routes.filter(r => r.route === rt && r.service_type === '1').map(r => `<option value="${r.bound}">往 ${r.dest_tc}</option>`).join('');
+    else if (state.op === 'CTB') { const i = state.routes.find(r => r.route === rt); dirEl.innerHTML = `<option value="outbound">往 ${i.dest_tc}</option><option value="inbound">往 ${i.orig_tc}</option>`; }
+    else dirEl.classList.add('hidden');
     const stops = await fetchStops(rt, dirEl.value);
     $('stop-select').classList.remove('hidden');
     $('stop-select').innerHTML = stops.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
@@ -236,13 +233,8 @@ async function boot() {
     updateRouteEta();
   };
   $('stop-select').onchange = updateRouteEta;
-  $('refresh-btn').onclick = () => state.op === 'NEARBY' ? $('nearby-stop-select').onchange({ target: $('nearby-stop-select') }) : updateRouteEta();
-  try {
-    await loadRoutes('KMB');
-    renderRoutes('');
-  } catch (err) {
-    $('route-select').innerHTML = `<option value="">載入失敗: ${err.message}</option>`;
-  }
+  $('refresh-btn').onclick = () => state.op === 'NEARBY' ? window.pickRadarStop($('nearby-stop-select').selectedIndex) : updateRouteEta();
+  try { await loadRoutes('KMB'); renderRoutes(''); } catch (err) { $('route-select').innerHTML = `<option value="">載入失敗: ${err.message}</option>`; }
 }
 
 boot();
