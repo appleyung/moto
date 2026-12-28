@@ -1,4 +1,4 @@
-<!-- ======== [1/1] HTML 主頁面、SVG 圖示與互動地圖結構 ======== -->
+<!-- ======== [1/1] HTML 主頁面、自動清舊快取與完整地圖結構 ======== -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -9,7 +9,7 @@
   <title>香港交通本地查詢</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e31937'/%3E%3Crect x='22' y='20' width='56' height='52' rx='10' fill='%23ffffff'/%3E%3Crect x='28' y='28' width='44' height='22' rx='4' fill='%23e31937'/%3E%3Ccircle cx='34' cy='62' r='5' fill='%23e31937'/%3E%3Ccircle cx='66' cy='62' r='5' fill='%23e31937'/%3E%3Crect x='28' y='72' width='10' height='8' rx='2' fill='%23ffffff'/%3E%3Crect x='62' y='72' width='10' height='8' rx='2' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" id="apple-icon">
-  <link rel="stylesheet" href="https://unpkg.com" onerror="this.href='vendor/leaflet.css'">
+  <link rel="stylesheet" href="https://unpkg.com" crossorigin="">
   <style>
     :root { --theme: #e31937; --bg: #f4f5f7; --card: #ffffff; --border: #e5e7eb; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -46,7 +46,7 @@
     </nav>
     <section class="card" id="search-box">
       <input type="text" id="route-input" placeholder="搜尋路線 (例: 1A, 968, K51)">
-      <select id="route-select"><option value="">正在載入路線...</option></select>
+      <select id="route-select"><option value="">正在初始化程式...</option></select>
       <select id="dir-select" class="hidden"></select>
       <select id="stop-select" class="hidden"></select>
     </section>
@@ -64,8 +64,16 @@
       <div id="result-list"></div>
     </section>
   </main>
-  <script src="https://unpkg.com" onerror="this.src='vendor/leaflet.js'"></script>
-  <script src="app.js"></script>
+  <script src="https://unpkg.com" crossorigin=""></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
+    }
+    const s = document.createElement('script');
+    s.src = './app.js?v=' + Date.now();
+    s.onerror = () => { document.getElementById('route-select').innerHTML = '<option>錯誤：找不到 app.js 檔案</option>'; };
+    document.body.appendChild(s);
+  </script>
 </body>
 </html>
 <!-- ======== [1/1] END ======== -->
