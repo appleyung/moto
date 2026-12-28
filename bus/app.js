@@ -1,4 +1,4 @@
-// ======== [1/4] 全域狀態、完整政府 API 端點與 SVG 圖示 ========
+// ======== [1/4] 全域狀態、政府 API 網址與 SVG 圖示 ========
 const state = {
   allowFetch: true,
   op: 'KMB',
@@ -12,9 +12,9 @@ const state = {
 };
 
 const API = {
-  KMB: 'https://' + 'data.etabus.gov.hk/v1/transport/kmb',
-  CTB: 'https://' + 'rt.data.gov.hk/v2/transport/citybus',
-  MTR: 'https://' + 'rt.data.gov.hk/v1/transport/mtr/bus/getSchedule'
+  KMB: 'https://etabus.gov.hk',
+  CTB: 'https://data.gov.hk',
+  MTR: 'https://data.gov.hk'
 };
 
 const OP_INFO = {
@@ -52,6 +52,7 @@ async function ensureKmbStops() {
 }
 
 async function loadRoutes(op) {
+  document.getElementById('route-select').innerHTML = '<option value="">正在下載政府數據...</option>';
   if (op === 'KMB' || op === 'NEARBY') {
     const res = await safeFetch(`${API.KMB}/route/`);
     state.routes = (await res.json()).data || [];
