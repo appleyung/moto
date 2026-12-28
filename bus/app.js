@@ -25,9 +25,19 @@ const OP_INFO = {
   MTR: { title: '港鐵巴士 交通查詢', color: '#1d4ed8' }
 };
 
-function safeFetch(url, opt = {}) {
-  if (!state.allowFetch) return Promise.reject(new Error('已關閉連線'));
-  return fetch(url, opt);
+async function safeFetch(url, opt = {}, retries = 2) {
+  if (!state.allowFetch) throw new Error('已關閉連線');
+  const finalOpt = { mode: 'cors', cache: 'no-store', credentials: 'omit', ...opt };
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await fetch(url, finalOpt);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res;
+    } catch (err) {
+      if (i === retries) throw err;
+      await new Promise(r => setTimeout(r, 400));
+    }
+  }
 }
 
 function initAppleIcon() {
@@ -43,6 +53,7 @@ function initAppleIcon() {
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 // ======== [1/4] END ========
+
 
 
 // ======== [2/4] 巴士公司路線與車站 API 讀取函式 ========
