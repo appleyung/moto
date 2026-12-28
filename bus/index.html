@@ -1,4 +1,4 @@
-<!-- ======== [1/1] HTML 主頁面與內嵌 SVG 手機圖示 ======== -->
+<!-- ======== [1/1] HTML 主頁面、SVG 圖示與互動地圖結構 ======== -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -9,6 +9,7 @@
   <title>香港交通本地查詢</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e31937'/%3E%3Crect x='22' y='20' width='56' height='52' rx='10' fill='%23ffffff'/%3E%3Crect x='28' y='28' width='44' height='22' rx='4' fill='%23e31937'/%3E%3Ccircle cx='34' cy='62' r='5' fill='%23e31937'/%3E%3Ccircle cx='66' cy='62' r='5' fill='%23e31937'/%3E%3Crect x='28' y='72' width='10' height='8' rx='2' fill='%23ffffff'/%3E%3Crect x='62' y='72' width='10' height='8' rx='2' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" id="apple-icon">
+  <link rel="stylesheet" href="https://unpkg.com" onerror="this.href='vendor/leaflet.css'">
   <style>
     :root { --theme: #e31937; --bg: #f4f5f7; --card: #ffffff; --border: #e5e7eb; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -20,54 +21,50 @@
     .tab { padding: 10px 4px; border: 2px solid transparent; border-radius: 8px; background: var(--card); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
     .tab.active { border-color: var(--theme); color: var(--theme); }
     input[type="text"], select, input[type="file"] { width: 100%; padding: 10px; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
-    .btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer; font-size: 0.85rem; }
+    .btn { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+    .btn-primary { background: var(--theme); color: #fff; border: none; width: 100%; margin-top: 8px; }
+    #map { height: 240px; width: 100%; border-radius: 10px; margin-top: 8px; z-index: 1; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <header>
-    <svg id="app-svg-logo" width="28" height="28" viewBox="0 0 100 100" xmlns="http://w3.org">
-      <rect width="100" height="100" rx="22" fill="#ffffff" fill-opacity="0.2"/>
-      <rect x="22" y="18" width="56" height="54" rx="10" fill="#ffffff"/>
-      <rect x="28" y="26" width="44" height="22" rx="4" fill="#1f2937"/>
-      <circle cx="34" cy="61" r="5" fill="#1f2937"/>
-      <circle cx="66" cy="61" r="5" fill="#1f2937"/>
-      <rect x="29" y="72" width="10" height="9" rx="2" fill="#ffffff"/>
-      <rect x="61" y="72" width="10" height="9" rx="2" fill="#ffffff"/>
-    </svg>
+    <svg width="26" height="26" viewBox="0 0 100 100" xmlns="http://w3.org"><rect width="100" height="100" rx="22" fill="#fff" fill-opacity="0.2"/><rect x="22" y="18" width="56" height="54" rx="10" fill="#fff"/><rect x="28" y="26" width="44" height="22" rx="4" fill="#1f2937"/><circle cx="34" cy="61" r="5" fill="#1f2937"/><circle cx="66" cy="61" r="5" fill="#1f2937"/><rect x="29" y="72" width="10" height="9" rx="2" fill="#fff"/><rect x="61" y="72" width="10" height="9" rx="2" fill="#fff"/></svg>
     <span id="header-title">九巴 KMB 交通查詢</span>
   </header>
   <main class="wrap">
     <section class="card">
       <label style="display:flex;align-items:center;gap:8px;font-size:0.9rem;font-weight:600;">
-        <input type="checkbox" id="fetch-toggle"> <span>允許即時政府 API 連線 (預設關閉)</span>
+        <input type="checkbox" id="fetch-toggle" checked> <span>允許即時政府 API 連線 (預設開啟)</span>
       </label>
     </section>
     <nav class="tabs" id="op-tabs">
       <button class="tab active" data-op="KMB">九巴</button>
+      <button class="tab" data-op="NEARBY">附近車站</button>
       <button class="tab" data-op="CTB">城巴</button>
       <button class="tab" data-op="MTR">港鐵巴士</button>
-      <button class="tab" data-op="LOCAL">本地檔</button>
     </nav>
-    <section class="card">
-      <div id="online-box">
-        <input type="text" id="route-input" placeholder="搜尋路線 (例: 1A, 968, K51)">
-        <select id="route-select"><option value="">請先勾選上方允許連線</option></select>
-        <select id="dir-select" class="hidden"></select>
-        <select id="stop-select" class="hidden"></select>
-      </div>
-      <div id="local-box" class="hidden">
-        <input type="file" id="file-input" accept=".csv,.json">
-      </div>
+    <section class="card" id="search-box">
+      <input type="text" id="route-input" placeholder="搜尋路線 (例: 1A, 968, K51)">
+      <select id="route-select"><option value="">正在載入路線...</option></select>
+      <select id="dir-select" class="hidden"></select>
+      <select id="stop-select" class="hidden"></select>
+    </section>
+    <section class="card hidden" id="nearby-box">
+      <button id="locate-btn" class="btn btn-primary">定位我附近 350 米內巴士站</button>
+      <p id="geo-status" style="font-size:0.8rem;color:#6b7280;margin-top:6px;">提示：亦可直接點擊地圖查看該處附近巴士站</p>
+      <div id="map"></div>
+      <select id="nearby-stop-select" class="hidden"></select>
     </section>
     <section class="card hidden" id="result-card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong id="result-title">實時到站</strong>
+        <strong id="result-title">實時到站時間</strong>
         <button id="refresh-btn" class="btn">刷新</button>
       </div>
       <div id="result-list"></div>
     </section>
   </main>
+  <script src="https://unpkg.com" onerror="this.src='vendor/leaflet.js'"></script>
   <script src="app.js"></script>
 </body>
 </html>
