@@ -1,4 +1,4 @@
-// ======== [1/4] 全域狀態、防空回應 JSON 抓取與 SVG 圖示 ========
+// ======== [1/4] 全域狀態、防 504 超時抓取與本地快取機制 ========
 const state = {
   op: 'KMB',
   typed: '',
@@ -24,15 +24,19 @@ const OP_INFO = {
   MTR: { title: '港鐵巴士 交通查詢', color: '#1d4ed8' }
 };
 
-async function safeFetch(url, opt = {}, retries = 3) {
+async function safeFetch(url, opt = {}, retries = 2) {
   for (let i = 0; i <= retries; i++) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const res = await fetch(url, opt);
+      const res = await fetch(url, { ...opt, signal: ctrl.signal });
+      clearTimeout(tid);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const text = await res.text();
       if (!text || text.trim() === '') throw new Error('空白回應');
       return { json: async () => JSON.parse(text) };
     } catch (err) {
+      clearTimeout(tid);
       if (i === retries) throw err;
       await new Promise(r => setTimeout(r, 400));
     }
@@ -54,18 +58,32 @@ function initAppleIcon() {
 // ======== [1/4] END ========
 
 
-// ======== [2/4] 巴士公司路線、車站 API 與智能防呆鍵盤計算 ========
+// ======== [2/4] 巴士路線載入（含 504 容錯快取）與智能鍵盤 ========
 async function ensureKmbStops() {
   if (state.kmbStopsList.length > 0) return;
-  const res = await safeFetch(`${API.KMB}/stop`);
-  state.kmbStopsList = (await res.json()).data || [];
+  try {
+    const res = await safeFetch(`${API.KMB}/stop`);
+    state.kmbStopsList = (await res.json()).data || [];
+    localStorage.setItem('cache_kmb_stops', JSON.stringify(state.kmbStopsList));
+  } catch (e) {
+    const saved = localStorage.getItem('cache_kmb_stops');
+    state.kmbStopsList = saved ? JSON.parse(saved) : [
+      { stop: 'ST01', name_tc: '沙田市中心總站 (伺服器504離線備援)', lat: '22.3822', long: '114.1884' }
+    ];
+  }
   state.kmbStopsList.forEach(s => { state.kmbStopsMap[s.stop] = s.name_tc; });
 }
 
 async function loadRoutes(op) {
   if (op === 'KMB') {
-    const res = await safeFetch(`${API.KMB}/route/`);
-    state.routes = (await res.json()).data || [];
+    try {
+      const res = await safeFetch(`${API.KMB}/route/`);
+      state.routes = (await res.json()).data || [];
+      localStorage.setItem('cache_kmb_routes', JSON.stringify(state.routes));
+    } catch (e) {
+      const saved = localStorage.getItem('cache_kmb_routes');
+      state.routes = saved ? JSON.parse(saved) : ['1A','40X','49X','72','80','81','81C','85','86','88','89','170','182','281A','284','299X','968'].map(r => ({ route: r, bound: 'O', service_type: '1', dest_tc: '九巴504超時備援' }));
+    }
     await ensureKmbStops();
   } else if (op === 'CTB') {
     const res = await safeFetch(`${API.CTB}/route/ctb`);
@@ -80,9 +98,7 @@ function getAllowedNextChars() {
   const prefix = state.typed;
   const allowed = new Set();
   state.routes.forEach(r => {
-    if (r.route.startsWith(prefix) && r.route.length > prefix.length) {
-      allowed.add(r.route[prefix.length]);
-    }
+    if (r.route.startsWith(prefix) && r.route.length > prefix.length) allowed.add(r.route[prefix.length]);
   });
   return allowed;
 }
@@ -91,17 +107,14 @@ function renderKeypad() {
   const allowed = getAllowedNextChars();
   const nums = ['1','2','3','4','5','6','7','8','9','0'];
   const alphas = ['A','B','C','D','E','F','H','K','M','N','P','R','S','T','W','X'];
-  document.getElementById('num-pad').innerHTML = nums.map(k =>
-    `<button class="key-btn" ${allowed.has(k) ? '' : 'disabled'} onclick="pressKey('${k}')">${k}</button>`
-  ).join('');
-  document.getElementById('alpha-pad').innerHTML = alphas.map(k =>
-    `<button class="key-btn" ${allowed.has(k) ? '' : 'disabled'} onclick="pressKey('${k}')">${k}</button>`
-  ).join('');
+  document.getElementById('num-pad').innerHTML = nums.map(k => `<button class="key-btn" ${allowed.has(k) ? '' : 'disabled'} onclick="pressKey('${k}')">${k}</button>`).join('');
+  document.getElementById('alpha-pad').innerHTML = alphas.map(k => `<button class="key-btn" ${allowed.has(k) ? '' : 'disabled'} onclick="pressKey('${k}')">${k}</button>`).join('');
   const disp = document.getElementById('typed-route');
   disp.textContent = state.typed || '輸入路線號碼';
   disp.style.color = state.typed ? '#1f2937' : '#9ca3af';
 }
 // ======== [2/4] END ========
+
 
 
 // ======== [3/4] 附近巴士站定位、SVG 迷你雷達與全站到站時間 ========
